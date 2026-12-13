@@ -22,7 +22,8 @@
 - `--uv-build`：调用 `uv build mcp-server --out-dir dist`。
 - `--uv-tool-install [--force]`：安装 `dist/` 中与项目版本匹配的 wheel。
 - `--skills-*` 和 `--agents-*`：用 `uv python find` 查找已安装的 Python 3.11 或更新版本，直接运行源码中的文档管理模块。`--agents-*` 默认读取 `instructions/codex-global.md`，可用 `--source` 指定其他模板。
-- `--mcp-client-build` 和 `--mcp-client-install`：构建及安装 MCP Client 发行包。`--mcp-client` 调用已安装的 CLI，按客户端注册表启动本地服务。
+
+[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 在独立仓库构建和安装。Toolkit 通过已安装的 `dev_agent_toolkit_mcp_client_cli` 和客户端注册表调用本地服务。
 
 文档安装、更新及预览共用源码入口。交付边界与路径见 [交付边界与发行包](distribution.md)。
 

@@ -3,16 +3,14 @@
 # 从项目根目录定位实现，使入口不依赖调用者的工作目录。
 script_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
 
-install_tool_wheel() {
-    local project_dir="$1" wheel_prefix="$2" build_option="$3"
+install_server_wheel() {
     local version wheel
-    shift 3
     if [[ $# -eq 0 || ( $# -eq 1 && $1 == --force ) ]]; then
-        version="$(uv version --short --project "$project_dir")" || exit $?
-        wheel="$script_dir/dist/$wheel_prefix-$version-py3-none-any.whl"
+        version="$(uv version --short --project "$script_dir/mcp-server")" || exit $?
+        wheel="$script_dir/dist/dev_agent_toolkit_tools-$version-py3-none-any.whl"
         if [[ ! -f "$wheel" ]]; then
-            printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-agent-toolkit %s。\n  %s\n' \
-                "$build_option" "$wheel" >&2
+            printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-agent-toolkit --mcp-server-build。\n  %s\n' \
+                "$wheel" >&2
             exit 1
         fi
         set -- "$@" "$wheel"
@@ -27,29 +25,7 @@ case "${1:-}" in
         ;;
     --mcp-server-install|--uv-tool-install)
         shift
-        install_tool_wheel "$script_dir/mcp-server" dev_agent_toolkit_tools --mcp-server-build "$@"
-        ;;
-    --mcp-client-build)
-        shift
-        exec uv build --managed-python "$script_dir/mcp-client" --out-dir "$script_dir/dist" "$@"
-        ;;
-    --mcp-client-install)
-        shift
-        install_tool_wheel "$script_dir/mcp-client" dev_agent_toolkit_mcp_client --mcp-client-build "$@"
-        ;;
-    --codex-mcp-client-install)
-        shift
-        exec uv run --managed-python -- "$script_dir/scripts/setup-codex-mcp-client.py" "$@"
-        ;;
-    --mcp-client)
-        shift
-        tool_bin="$(uv tool dir --bin)" || exit $?
-        client="$tool_bin/dev_agent_toolkit_mcp_client_cli"
-        if [[ ! -x "$client" ]]; then
-            printf '找不到已安装的 MCP Client，请先运行 /bin/bash ./dev-agent-toolkit --codex-mcp-client-install 或 --mcp-client-install。\n' >&2
-            exit 1
-        fi
-        exec "$client" "$@"
+        install_server_wheel "$@"
         ;;
     --skills-install|--skills-update|--skills-show|--agents-install|--agents-update|--agents-show)
         operation="$1"
@@ -74,13 +50,6 @@ dev_agent_toolkit_tools（MCP Server）
   --mcp-server-install [--force]  安装 dist/ 中与服务端版本匹配的 wheel
   --mcp-server-install [uv 选项] <wheel 路径>  安装指定服务端 wheel
   --uv-build 和 --uv-tool-install 分别是服务端构建和安装的别名
-
-dev_agent_toolkit_mcp_client（MCP Client CLI）
-  --mcp-client-build  构建 mcp-client 发行包，输出到仓库的 dist/
-  --mcp-client-install [--force]  安装 dist/ 中与客户端版本匹配的 wheel
-  --mcp-client-install [uv 选项] <wheel 路径>  安装指定客户端 wheel
-  --codex-mcp-client-install [--force] [--dry-run]  从当前源码安装并验证供 Codex 调用的 CLI
-  --mcp-client [CLI 参数]  调用已安装的 dev_agent_toolkit_mcp_client_cli
 
 Skill 与全局指令
   --skills-install  安装技能（Skill）
