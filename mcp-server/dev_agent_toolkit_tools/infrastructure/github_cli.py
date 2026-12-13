@@ -3,7 +3,9 @@
 import json
 import tempfile
 from pathlib import Path
+from subprocess import CompletedProcess
 from typing import Any
+from urllib.parse import quote
 
 from ..policy import REPO_PATTERN
 from .process import _run_fixed
@@ -72,13 +74,87 @@ def _gh_current_login(cwd: str) -> tuple[str, None] | tuple[None, str]:
 
 
 def _gh_object(args: list[str], cwd: str) -> tuple[Any, str | None]:
-    result = _run_fixed(args, cwd=cwd)
+    return _parse_gh_json(_run_fixed(args, cwd=cwd))
+
+
+def _parse_gh_json(result: CompletedProcess[str]) -> tuple[Any, str | None]:
     if result.returncode != 0:
         return None, f"GitHub CLI operation failed (exit {result.returncode})"
     try:
         return json.loads(result.stdout), None
     except json.JSONDecodeError:
         return None, "GitHub CLI returned invalid JSON"
+
+
+def _gh_required_checks(
+    repo: str, pr_number: int, *, head: str, base: str, cwd: str
+) -> tuple[Any, str | None]:
+    result = _run_fixed(
+        [
+            "gh",
+            "pr",
+            "checks",
+            str(pr_number),
+            "--repo",
+            repo,
+            "--required",
+            "--json",
+            "name,bucket",
+        ],
+        cwd=cwd,
+    )
+    # gh 在没有检查或只有可选检查时，可能在输出 JSON 前以 1 退出。
+    no_reports = (
+        f"no checks reported on the '{head}' branch",
+        f"no required checks reported on the '{head}' branch",
+    )
+    if (
+        result.returncode == 1
+        and not result.stdout.strip()
+        and head
+        and base
+        and result.stderr.strip() in no_reports
+    ):
+        error = _confirm_no_required_checks(repo, base, cwd=cwd)
+        return (None, error) if error else ([], None)
+    return _parse_gh_json(result)
+
+
+def _confirm_no_required_checks(repo: str, base: str, *, cwd: str) -> str | None:
+    """区分未配置必需检查和已配置但尚未上报，核对传统分支保护和生效的规则集。"""
+    branch = quote(base, safe="")
+    info, error = _gh_api_json(f"repos/{repo}/branches/{branch}", cwd=cwd)
+    if info is None:
+        return error
+    protection = info.get("protection")
+    if info.get("name") != base or not isinstance(protection, dict):
+        return "无法确认目标分支的保护配置"
+    required = protection.get("required_status_checks")
+    if (
+        not isinstance(required, dict)
+        or not {"enforcement_level", "contexts"} <= required.keys()
+    ):
+        return "目标分支的必需检查配置不完整"
+    if (
+        required["enforcement_level"] != "off"
+        or required["contexts"] != []
+        or required.get("checks", []) != []
+    ):
+        return "目标分支的必需检查尚未上报或配置无效"
+
+    rules, error = _gh_object(
+        ["gh", "api", f"repos/{repo}/rules/branches/{branch}"], cwd
+    )
+    if error:
+        return error
+    if not isinstance(rules, list):
+        return "目标分支规则响应格式无效"
+    for rule in rules:
+        if not isinstance(rule, dict) or not isinstance(rule.get("type"), str):
+            return "目标分支规则响应格式无效"
+        if rule["type"] in ("required_status_checks", "workflows"):
+            return "目标分支规则要求的检查尚未上报"
+    return None
 
 
 def _read_draft_file(path: Path, field: str) -> str:
