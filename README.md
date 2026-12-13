@@ -4,7 +4,7 @@
 
 ## 安装与构建
 
-构建发行包、安装或更新 uv tool 和 Skill、配置 MCP Client 注册表，以及管理全局指令，见 [安装与构建指南](INSTALL.md)。
+构建发行包、安装或更新 uv tool 和 Skill、安装 [MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 并配置注册表，以及管理全局指令，见 [安装与构建指南](INSTALL.md)。
 
 ## 使用
 

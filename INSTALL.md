@@ -26,7 +26,7 @@
    /bin/bash -c 'uv tool list --show-paths && tool_bin=$(uv tool dir --bin) && "$tool_bin/dev-agent-toolkit" --help'
    ```
 
-4. 安装 [MCP Client CLI](#独立-mcp-client)，将已安装的 `dev-agent-toolkit-tools` 登记到客户端注册表。用 `uv tool dir --bin` 核对实际可执行文件路径，在客户端中登记为 `dev-agent-toolkit-tools`，或复用已有服务 ID。配置示例见 [登记下游服务](mcp-client/README.md#注册-server)。
+4. 安装 [MCP Client CLI](#独立-mcp-client)，将已安装的 `dev-agent-toolkit-tools` 登记到客户端注册表。用 `uv tool dir --bin` 核对实际可执行文件路径，在客户端中登记为 `dev-agent-toolkit-tools`，或复用已有服务 ID。配置示例见 [登记下游服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)。
 
 5. 通过客户端调用只读工具，核对实际处理请求的服务版本。已有注册项使用其实际服务 ID。
 
@@ -43,35 +43,14 @@
 
 ## 独立 MCP Client
 
-### 从源码安装 CLI
-
-从仓库根目录执行以下命令。安装会从当前源码刷新 uv tool，包括版本号未变化的情况，并验证 `dev_agent_toolkit_mcp_client_cli`。
+[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 已迁至独立仓库。已有安装可以继续使用，命令名、Python 导入路径和注册表位置保持不变。首次安装时运行以下命令。
 
 ```bash
-/bin/bash ./dev-agent-toolkit --codex-mcp-client-install --dry-run
-/bin/bash ./dev-agent-toolkit --codex-mcp-client-install
-/bin/bash ./dev-agent-toolkit --mcp-client --help
+/bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
+/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
 ```
 
-强制重装时加 `--force`。也可直接执行安装脚本。
-
-```bash
-/bin/bash -c 'exec uv run --managed-python -- scripts/setup-codex-mcp-client.py'
-```
-
-Code Agent 在终端运行 `dev_agent_toolkit_mcp_client_cli`，通过客户端注册表调用本地 STDIO 服务。Serena 和 `dev-agent-toolkit-tools` 的配置示例见 [登记下游服务](mcp-client/README.md#注册-server)。
-
-### 从 wheel 安装
-
-在 macOS 或 Linux 上，从仓库根目录构建并安装 `dev_agent_toolkit_mcp_client`，再通过启动器检查 CLI。
-
-```bash
-/bin/bash ./dev-agent-toolkit --mcp-client-build
-/bin/bash ./dev-agent-toolkit --mcp-client-install
-/bin/bash ./dev-agent-toolkit --mcp-client --help
-```
-
-构建后的 sdist 和 wheel 位于仓库的 `dist/`。`--mcp-client-install` 默认安装 Client 当前版本对应的 wheel，重装时可加 `--force`，也可显式传入 wheel 路径和 `uv tool install` 选项。`--mcp-client` 将后续参数转发给 uv 已安装的 Client，例如 `/bin/bash ./dev-agent-toolkit --mcp-client registry list`。Server 注册、请求参数和 Python API 见 [独立 MCP Client](mcp-client/README.md)。
+原启动器的客户端构建、安装和转发选项已移除。直接使用 `dev_agent_toolkit_mcp_client_cli` 调用已登记的服务。源码安装、wheel 构建和 Python API 见 [客户端文档](https://github.com/john-z-huang/mcp-client-cli#安装)。
 
 ## 独立安装 Skill
 

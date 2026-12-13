@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-核对源码 checkout、目标项目的 `pyproject.toml` 版本及 `uv tool dir --bin` 对应的安装环境。构建写入仓库的 `dist/`，安装写入 uv tool 环境。构建或解析依赖可能联网。在源码根目录按目标项目选择命令。
+先确认目标项目。服务端使用 Toolkit 仓库，客户端使用 [mcp-client-cli](https://github.com/john-z-huang/mcp-client-cli) 仓库。核对源码 checkout、目标项目的 `pyproject.toml` 版本及 `uv tool dir --bin` 对应的安装环境。构建写入仓库的 `dist/`，安装写入 uv tool 环境。构建或解析依赖可能联网。在源码根目录按目标项目选择命令。
 
 ### MCP Server
 
@@ -17,18 +17,20 @@
 
 旧命令 `--uv-build` 和 `--uv-tool-install` 分别是 Server 构建与安装命令的别名。
 
+每次将一个操作参数放在首位。`/bin/bash ./dev-agent-toolkit` 无参数只打印帮助。可在所选操作后加 `--help`。从其他目录调用时用 `dev-agent-toolkit` 的绝对路径，保持入口和源码组件的相对布局。
+
+安装命令默认使用 `dist/` 中与服务端当前版本匹配的 wheel。重装同版本时加 `--force`。指定其他 wheel 时，传入 uv 选项和 wheel 路径。显式相对路径以调用目录为准。
+
 ### MCP Client
 
+首次安装客户端时，可直接从独立仓库安装并检查 CLI。
+
 ```bash
-/bin/bash ./dev-agent-toolkit --mcp-client-build
-/bin/bash ./dev-agent-toolkit --mcp-client-install
+/bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
+/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
 ```
 
-两个安装命令都默认使用 `dist/` 中与所选项目及其当前版本匹配的 wheel。缺少对应 wheel 时，安装命令会提示先构建所选项目。更新或重装同版本 wheel 时，在对应安装命令后加 `--force`。指定其他 wheel 时，传入 uv 选项和 wheel 路径。显式相对路径以调用目录为准。
-
-供 Codex 通过终端调用时，可用 `/bin/bash ./dev-agent-toolkit --codex-mcp-client-install` 从当前源码刷新 uv tool 并验证 `dev_agent_toolkit_mcp_client_cli`。可用 `--dry-run` 预览，或用 `--force` 强制重装。通过 `/bin/bash ./dev-agent-toolkit --mcp-client --help` 查看 CLI 用法。
-
-每次将一个操作参数放在首位。`/bin/bash ./dev-agent-toolkit` 无参数只打印帮助。可在所选操作后加 `--help`。从其他目录调用时用 `dev-agent-toolkit` 的绝对路径，保持入口和源码组件的相对布局。Skill 和全局指令预览依赖已安装的管理 CLI。选择安装前核对它的来源。
+已有安装可继续使用原命令和注册表。需要从源码刷新工具或构建 wheel 时，按[客户端安装与构建说明](https://github.com/john-z-huang/mcp-client-cli#安装)在客户端仓库执行。
 
 ### 登记本地服务
 
