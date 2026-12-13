@@ -28,6 +28,7 @@ from ..infrastructure.git import (
 from ..infrastructure.github_cli import (
     _gh_current_login,
     _gh_object,
+    _gh_required_checks,
     _read_draft_title,
     _read_markdown_body,
     _resolve_repo,
@@ -1133,7 +1134,7 @@ def merge_github_pull_request(
     pr_number: int,
     merge_method: Literal["squash", "merge", "rebase"],
 ) -> dict[str, Any]:
-    """在明确授权合并后运行固定 `gh pr merge <number> --<merge_method>`，先核验 PR OPEN/MERGEABLE 和 required checks 全部通过。base 为 main 时只允许 squash；不使用 --admin、--auto、--delete-branch。副作用：远端合并并关闭 PR。成功执行合并命令后返回合并前的 `pre_merge_head_oid`，供后续本地分支清理核验。需要 适用的宿主写入审批（Codex 使用 writes approval；Pi 遵守其实际权限机制）。"""
+    """在明确授权合并后运行固定 `gh pr merge <number> --<merge_method>`，先核验 PR OPEN/MERGEABLE，必需检查须全部通过或确认未配置。base 为 main 时只允许 squash，不使用 --admin、--auto、--delete-branch。远端合并并关闭 PR 后返回合并前的 `pre_merge_head_oid`，供后续本地分支清理核验。需要适用的宿主写入审批（Codex 使用 writes approval，Pi 遵守其实际权限机制）。"""
     root, error = _validated_repo_path(repo_path)
     if root is None:
         return {"ok": False, "error": error}
@@ -1160,19 +1161,12 @@ def merge_github_pull_request(
         return {"ok": False, "error": "目标 base 为 main，按策略只能 squash merge"}
     if pr.get("reviewDecision") == "CHANGES_REQUESTED":
         return {"ok": False, "error": "PR 有 changes requested review"}
-    checks, error = _gh_object(
-        [
-            "gh",
-            "pr",
-            "checks",
-            str(pr_number),
-            "--repo",
-            repo,
-            "--required",
-            "--json",
-            "name,bucket",
-        ],
-        root,
+    checks, error = _gh_required_checks(
+        repo,
+        pr_number,
+        head=pr.get("headRefName"),
+        base=pr.get("baseRefName"),
+        cwd=root,
     )
     if error:
         return {"ok": False, "error": error}

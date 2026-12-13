@@ -241,6 +241,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     ),
     "merge_github_pull_request": (
         "在明确授权后合并 GitHub PR；仅用于已审查且允许合并的目标，不会使用 admin/auto 或删远端分支。先联网核验 PR OPEN/MERGEABLE、reviewDecision、required checks。base 为 main 时只允许 squash。"
+        "当 gh 提示当前 PR 分支没有上报检查或没有上报必需检查时，工具会查询目标分支的保护配置和生效规则。仅在确认未要求检查时继续，查询失败或结果不明时停止。"
         "repo_path 为绝对仓库根目录，repo 为 owner/repo，pr_number 正数；merge_method 只能 squash/merge/rebase。ok=true 且 merged=true 表示命令后回读 MERGED 和 base 成功；失败检查 error/checks。成功响应提供合并前 pre_merge_head_oid，供本地清理时精确比对。"
         "会联网并改变远端 GitHub 状态、关闭 PR；需明确用户授权和 适用的宿主写入审批（Codex 使用 writes approval；Pi 遵守其实际权限机制）。"
     ),
@@ -434,7 +435,7 @@ PARAMETER_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "merge_github_pull_request": {
         "repo_path": "用于 gh 调用的仓库绝对根路径。",
         "repo": "PR 所属 GitHub 仓库，精确 owner/repo。",
-        "pr_number": "待合并正数 PR 编号；必须 OPEN、MERGEABLE 且 required checks 均通过。",
+        "pr_number": "待合并正数 PR 编号。PR 必须 OPEN、MERGEABLE，且必需检查全部通过或已确认没有必需检查。",
         "merge_method": "合并方式：squash、merge 或 rebase；base 为 main 时只能 squash。",
     },
     "push_fork_main_fast_forward": {
