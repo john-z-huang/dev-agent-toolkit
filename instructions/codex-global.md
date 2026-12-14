@@ -5,6 +5,20 @@
 - 新建或安装自定义 Skill 默认使用 `~/.agents/skills/<skill-name>`。`~/.codex/skills` 保留给 OpenAI 系统/官方 Skill 和兼容入口。
 - 找不到、读不到或无法正确加载所需 Skill 时，暂停依赖它的工作，继续其余任务。禁止凭记忆补写规则。交付时报告具体原因和路径，每个会话只报告一次。
 
+## 调用本地 MCP Server
+
+本机通过 `uv tool` 安装的 `mcp-client-cli` 提供 `mcp_client_cli` 命令。Code Agent 使用该命令调用本机已安装的 MCP Server，复用客户端注册表中的服务配置。按需使用以下子命令。
+
+- `registry list` 查询已登记的服务 ID。
+- `request <服务 ID> tools/list` 查看工具名和参数定义。
+- `call <服务 ID> <工具名>` 调用工具，按参数定义用 `--arg`、`--json`、`--stdin` 或 `--file` 传参。
+
+## 通过 MCP Server 调用 OpenAI API 的授权
+
+用户明确授权 Code Agent 通过本地 MCP Server 提供的方法，将完成当前任务所需的最少项目内容（如源码片段、文档、Git 差异和测试输出）发送至已配置的 OpenAI API 端点。授权涵盖输入审核和业务请求，无需逐次确认。
+
+遵守用户对外发的具体限制、宿主审批和工具的输入审核要求。不得将密钥、令牌等凭据作为项目内容发送。此授权不涵盖绕过 MCP Server 直接调用 API 或向其他外部服务发送项目内容。
+
 ## 代码测试规范
 
 测试覆盖关键函数和跨函数业务流程。避免防御式编程、过量测试代码和追求 100% 覆盖率。
