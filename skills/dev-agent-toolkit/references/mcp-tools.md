@@ -48,7 +48,7 @@ Toolkit 对同一个草稿执行分支、暂存区和提交信息检查，再通
 |---|---|---|
 | `web_search` | `request` 含必填的公开 `query`、可选的域名白名单和回答语言 | 联网返回摘要、行内引用和来源，详见 [公开网络搜索](web-search.md)。 |
 | `check_api_input` | `request` 只含必填的 `purpose` 和拟发送的完整 `content` | 先本地检查，再按默认许可联网审核。查看 `passed`、状态和安全修订提示。许可范围及实际出站复检见 [API 输入审核](api-input-review.md)。 |
-| `decide_codex_session_action` | 强类型 `request`：历史读取状态、事实覆盖、保存限制和新增事实来源 | Decisions 的查询与持久化分支；不能用当前新事实更新历史摘要。 |
+| [会话动作判断](openai-workflow-tools.md#会话事实输入) | `request` 包含历史读取状态、事实覆盖、保存限制和新增事实来源 | 通过 `lookup_action` 和 `persistence_action` 建议查询与保存方式。当前新事实不能写入历史摘要。 |
 | `start_issue_pr_draft` / `revise_issue_pr_draft` | 首轮完整draft；修订携带会话ID、版本、唯一请求ID、反馈及显式证据变更 | 进程内有界修订，生成与独立审查；反馈不等于证据，重启失效。详见[多轮协议](openai-workflow-tools.md#issuepr-多轮修订草稿)。 |
 | `get_issue_pr_draft` / `close_issue_pr_draft` | 草稿会话ID | 离线回读/释放进程状态，不发布或写Memory；运行中close拒绝。 |
 | `generate_git_commit_message` | 先暂存本次改动，只传 `repo_path` | 读取暂存差异并返回候选、`adoptable`、路径和指纹。须审阅并调用 `check_commit_message`。详见[提交信息](check-commit-message.md)。 |
@@ -56,23 +56,25 @@ Toolkit 对同一个草稿执行分支、暂存区和提交信息检查，再通
 
 `check_branch_names`、`check_commit_message`、`audit_issue_pr_policy` 先做本地硬校验，通过后调用 Decisions。采纳条件见 [判断工具与硬校验](openai-workflow-tools.md#判断工具与硬校验)。
 
-## Codex 会话事实辅助工具
+## 会话事实辅助工具
 
-三项助手均为离线只读，默认问题与模板随 Python 包发布。它们处理调用者提供的数据，不读取原会话或调用 Serena。Codex 来源与 Pi 适用范围见 [会话事实](codex-session-facts.md#宿主适用范围)。
+以下三项助手均为离线只读，只处理调用方提供的数据。默认问题与模板随 Python 包发布。读取原文所需的权限和能力见[宿主适用范围](session-facts.md#宿主适用范围)。
+
+用 [MCP Client CLI](#通过本地-mcp-client-调用) 的 `tools/list` 按用途和输入字段查找会话工具的实际名称，再用 `tools/schema` 核对参数。
 
 | 工具 | 输入 | 用途 |
 |---|---|---|
-| `get_codex_session_summary_guidance` | `custom_questions?`, `custom_template?` | 返回默认阅读清单和 Markdown 模板；自定义问题或模板替换对应默认内容，不强加默认章节。 |
-| `order_codex_session_sources` | `sources` | 对来源去重并按创建时间倒序分组；缺时间、时间相等或同一会话元数据冲突时标明歧义，不推断优先级。 |
-| `prepare_codex_session_memory` | `repo_path`, `source`, `summary`, `evidence_refs`, `topic?`, `persistence_allowed?`, `existing_memory_name?` | 校验项目、来源和安全名称，生成 Serena `write_memory` 的参数。用户禁止保存时跳过，不生成写入载荷。已有记录可保留原名。 |
+| 获取摘要指引 | `custom_questions?`, `custom_template?` | 返回默认阅读清单和 Markdown 模板；自定义问题或模板替换对应默认内容，不强加默认章节。 |
+| 整理会话来源 | `sources` | 对来源去重并按创建时间倒序分组；缺时间、时间相等或同一会话元数据冲突时标明歧义，不推断优先级。 |
+| 准备摘要写入参数 | `repo_path`, `source`, `summary`, `evidence_refs`, `topic?`, `persistence_allowed?`, `existing_memory_name?` | 校验项目、来源和安全名称，生成 Serena `write_memory` 的参数。用户禁止保存时跳过，不生成写入载荷。已有记录可保留原名。 |
 
-`source`/`sources` 的必填字段为 `source_link`，可选字段为 `thread_id`、`created_at`、`ended_at`、`title`。这些数据由调用者从宿主会话读取结果提取。链接严格使用 `codex://threads/<小写标准UUID>`；时间使用带时区、包含秒且小数最多六位的 ISO 8601，缺少结束元数据时不推算结束时间。工具只检查调用者提供的数据，不证明这些元数据来自宿主，也不证明事实或证据引用真实。时间排序只用于已读取来源的事实优先级，不能据此宣布原会话没有相关事实或允许跳过原文查询。
+`source`/`sources` 的必填字段为 `source_link`，可选字段为 `thread_id`、`created_at`、`ended_at`、`title`。这些数据由调用者从宿主会话读取结果提取。仅接受 `source_link` 字段说明中规定的 URI 格式，链接中的会话 ID 必须为小写标准 UUID。时间使用带时区、包含秒且小数最多六位的 ISO 8601，缺少结束元数据时不推算结束时间。工具只检查调用者提供的数据，不证明这些元数据来自宿主，也不证明事实或证据引用真实。时间排序只用于已读取来源的事实优先级，不能据此宣布原会话没有相关事实或允许跳过原文查询。
 
 排序工具返回 `priority_groups`、`missing_created_at`、`ambiguities` 和 `ready`；`ready=false` 表示需要澄清，不能把组内列表顺序当作优先级。同一会话的冲突元数据会报错。准备工具在允许保存时另要求非空 `title`、明确的 `created_at`、非空 `summary` 和 `evidence_refs`；成功返回 `status=prepared` 及 `payload={memory_name, content}`，禁止保存时返回 `status=skipped`、`payload=null`，项目路径校验失败时返回 `ok=false`、`error`、`payload=null`。
 
-`summary` 是 Code Agent 按默认模板或用户指定结构撰写的完整 Markdown 文档。准备工具令 `payload.content` 与其精确一致，来源元数据单独放在响应的 `metadata`；其中 `memory_project_root` 只表示当前 Serena 的目标项目，不能当作原会话的 `project_scope`。Code Agent 必须逐项核对 `evidence_refs` 与原会话，确保未混入当前会话的新事实。默认 `topic` 为 `codex-sessions`，禁止绝对路径、路径穿越和 `global` 跨项目主题；主题每段最多 100 个 UTF-8 字节，已有条目的名称须为同主题下以相同 thread ID 结尾的安全名称，并计入 Serena 自动添加的 `.md` 长度。`persistence_allowed` 只是调用参数，不能替代用户指令或实际权限。
+`summary` 是 Code Agent 按默认模板或用户指定结构撰写的完整 Markdown 文档。准备工具令 `payload.content` 与其精确一致，来源元数据单独放在响应的 `metadata`；其中 `memory_project_root` 只表示当前 Serena 的目标项目，不能当作原会话的 `project_scope`。Code Agent 必须逐项核对 `evidence_refs` 与原会话，确保未混入当前会话的新事实。`topic` 的默认值见工具 Schema。禁止绝对路径、路径穿越和 `global` 跨项目主题；主题每段最多 100 个 UTF-8 字节，已有条目的名称须为同主题下以相同 thread ID 结尾的安全名称，并计入 Serena 自动添加的 `.md` 长度。`persistence_allowed` 只是调用参数，不能替代用户指令或实际权限。
 
-摘要的原文核对、去重、保存与回读见 [Serena Memory 位置与创建](codex-session-facts.md#serena-memory-位置与创建)。
+摘要的原文核对、去重、保存与回读见 [Serena Memory 位置与创建](session-facts.md#serena-memory-位置与创建)。
 
 ## 项目 Memory 只读工具
 
@@ -168,7 +170,7 @@ Toolkit 对同一个草稿执行分支、暂存区和提交信息检查，再通
 
 ### 原地创建工作分支
 
-先调用 `audit_repository_state` 核对准确 checkout、HEAD 状态和仓库范围；在用户已授权原地创建工作分支且适用的宿主写入审批放行后调用（Pi 见上文兼容边界） `create_repository_branch`。与切换已有分支、新建 worktree 分开选择，不把此工具当作同步默认分支或 Fork 初始化工具。
+先调用 `audit_repository_state` 核对准确 checkout、HEAD 状态和仓库范围；在用户已授权原地创建工作分支且适用的宿主写入审批放行后调用 `create_repository_branch`。与切换已有分支、新建 worktree 分开选择，不把此工具当作同步默认分支或 Fork 初始化工具。
 
 - `repo_path`：当前 checkout 的绝对 Git 根路径，必填；不接受子目录或相邻 worktree 代替目标。
 - `branch_name`：必填的新本地工作分支名，须符合项目规则及 Git 引用语法，不得已存在，不新建 `main`/`master`。没有强制覆盖、任意 base 或其他 checkout 路径参数。

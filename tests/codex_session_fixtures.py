@@ -9,7 +9,7 @@ from dev_agent_toolkit_tools.services.codex_session_facts import (
 
 ROOT = Path(__file__).parents[1]
 
-DOC = ROOT / "skills" / "dev-agent-toolkit" / "references" / "codex-session-facts.md"
+DOC = ROOT / "skills" / "dev-agent-toolkit" / "references" / "session-facts.md"
 
 
 def tool_json(result) -> dict:

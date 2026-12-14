@@ -35,17 +35,19 @@ Python MCP Server 通过 OpenAI Python SDK 执行规约分支判断和内容生�
 | `check_branch_names` | 维持原来的 `branch_names` / `repo_path` | 本地名称规则先检查；通过后才请求 Decisions。模型不能把本地失败改为通过。 |
 | `check_commit_message` | 维持原来的 `message` | 本地检查类型、中文说明及禁止署名；通过后再请求 Decisions，API 异常不能返回通过。 |
 | `audit_issue_pr_policy` | 维持原来的仓库、Issue/PR 编号和预期 base/head | 先通过既有只读审计，再提交精简规则事实判断；不发送整份 PR 内容，不创建或修改 GitHub 资源。 |
-| `decide_codex_session_action` | `request`：来源可访问性、读取覆盖、事实是否存在、保存限制和新增事实来源 | 分别返回查询动作和持久化动作；原文不可读不能当作无事实，当前新事实不能写入历史摘要，禁止保存时不能生成保存分支。 |
+| [会话动作判断](#会话事实输入) | `request`：来源可访问性、读取覆盖、事实是否存在、保存限制和新增事实来源 | 分别返回查询动作和持久化动作；原文不可读不能当作无事实，当前新事实不能写入历史摘要，禁止保存时不能生成保存分支。 |
 
 原检查工具保留本地检查结果，并补充 API 判断信息。本地失败无需发送 API；API 拒绝、超时、错误、返回未知选项或缺少答案时均不能通过。判断返回固定枚举，不使用自由文本猜测分支，也不把置信度当作授权或验证证据。
 
-路径、精确名称和格式规则、创建时间排序、Git 写操作前置条件仍由本地代码执行。`get_codex_session_summary_guidance`、`order_codex_session_sources` 和 `prepare_codex_session_memory` 继续作为不联网的确定性助手；固定 Git 写工具及 Hook 不会因为模型的肯定结果而跳过自身检查。
+路径、精确名称和格式规则、创建时间排序、Git 写操作前置条件仍由本地代码执行。[会话事实辅助工具](mcp-tools.md#会话事实辅助工具)离线运行。模型的判断不影响 Git 写工具和 Hook 的前置检查。
 
 ### 会话事实输入
 
-`decide_codex_session_action` 的 `request` 包含 `user_request`、`has_relevant_sources`、`history_accessible`、`history_fully_read`、`relevant_facts_found`、`persistence_allowed`、`existing_summary`、`new_fact_origin`。`relevant_facts_found` 未知时传 `null`，不能把未读或无法访问写成 `false`；`new_fact_origin` 使用 `original_session`、`current_session` 或 `none`。
+通过 [MCP 工具目录](mcp-tools.md#通过本地-mcp-client-调用)中的 `tools/list` 查找返回 `lookup_action` 和 `persistence_action` 的会话动作判断工具。
 
-Code Agent 必须从真实读取结果填写这些条件。工具只判断提供的数据，不核验宿主会话或重放历史操作。完整事实边界见 [`codex-session-facts.md`](codex-session-facts.md)。
+`request` 包含 `user_request`、`has_relevant_sources`、`history_accessible`、`history_fully_read`、`relevant_facts_found`、`persistence_allowed`、`existing_summary`、`new_fact_origin`。`relevant_facts_found` 未知时传 `null`，不能把未读或无法访问写成 `false`；`new_fact_origin` 使用 `original_session`、`current_session` 或 `none`。
+
+Code Agent 必须从真实读取结果填写这些条件。工具只判断提供的数据，不核验宿主会话或重放历史操作。完整事实边界见 [会话事实与摘要](session-facts.md)。
 
 ## 生成工具输入
 
@@ -59,7 +61,7 @@ Code Agent 必须从真实读取结果填写这些条件。工具只判断提供
 | `focus_questions` | 用户明确要求查询或总结的问题；优先于默认问题清单。 |
 | `output_format` | 可选。省略或传 `null` 使用工具的默认布局。用户指定或目标仓库要求自定义结构时传入，仍须遵守事实与格式规则。Issue/PR 的英文模板不构成语言覆盖。 |
 | `language_override` | 仅 Issue/PR 可用。省略/null 默认中文；其他语言须提供 `{language, instruction_ref}`，后者引用本次 evidence 中 `origin=user_provided` 的用户语言指令原文。本地检查引用来源，模型核对其是否确为用户的明确语言要求；其他 kind 禁止此字段。 |
-| `source` | 历史会话摘要必须提供相应的 `CodexSessionSource` 元数据；其他类型可省略。 |
+| `source` | 历史会话摘要必须提供符合工具 Schema 的[会话来源元数据](mcp-tools.md#会话事实辅助工具)，包括真实链接、创建时间和标题。其他类型可省略。 |
 
 `origin` 为 `provided_session`、`current_observation` 或 `user_provided`。历史摘要只接收 `provided_session` 证据，且每项 `source_thread_id` 必须与 `source` 相同；禁止将当前观察或其他会话的事实混入历史摘要。普通开发文案可以使用当前观察，但必须如实区分已验证、未验证和待决定事项。
 
@@ -161,7 +163,7 @@ Issue/PR 在本地硬校验后，另用 `Responses.parse` 和 `medium` 强度作
 
 生成与审查的缺失事实和审阅提示合并去重。`ok=true` 仅代表有效草稿与有效审查，不保证适合发布；仅所有审查项为真且合并 `missing_facts` 为空时 `adoptable=true`、`quality_status=ready_for_agent_review`。其余返回 `adoptable=false`、`quality_status=needs_revision`，须修订或补证后重新审阅。审查异常返回 `ok=false`、安全 `error_code`、`adoptable=false`，不返回可采纳候选；超出发现项上限同样失败关闭。模型审查不证明实际事实正确，通过仍需人工核对且不授予写入权限。离线 mock 仅验证流程、规则和结构，不证明真实语言质量；真实生成验证须另行授权最小脱敏数据。
 
-Code Agent 对照证据检查候选内容后，可修改或直接采纳。生成正文不自动写文件、Serena Memory、Issue 或 PR；需要持久化时继续使用对应的专用工具，并遵守当前用户授权。历史摘要通过 [`prepare_codex_session_memory`](mcp-tools.md) 准备写入参数，实际写入仍由 Serena 完成。
+Code Agent 对照证据检查候选内容后，可修改或直接采纳。生成正文不自动写文件、Serena Memory、Issue 或 PR；需要持久化时继续使用对应的专用工具，并遵守当前用户授权。历史摘要通过 [会话事实辅助工具](mcp-tools.md#会话事实辅助工具)准备写入参数，实际写入仍由 Serena 完成。
 
 ## 原生异步执行
 

@@ -76,7 +76,7 @@ async def call_updated_local_mcp(
     if executable is None:
         return _failure("installation_unavailable")
 
-    # Keep the launch independent of the Codex connection, its forwarded API
+    # Keep the launch independent of the host connection, its forwarded API
     # credentials, and the repository serving as the caller's working directory.
     params = StdioServerParameters(
         command=str(executable),

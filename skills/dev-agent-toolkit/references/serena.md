@@ -102,7 +102,7 @@ initial_prompt: |
 - 项目激活、onboarding 和 Memory 写入是不同步骤。当前源码在没有项目 Memory 且 onboarding 工具可用时，返回“询问用户是否执行”的提示；不会自动完成项目调查或写出全部记忆。按当前提示先征询用户，已有明确授权则沿用；本任务不需要 onboarding 时记录跳过并继续必要查询，不把它设为所有任务的前置条件。
 - `list_memories` 列出可见记忆，不是专用 onboarding 状态接口。已有记忆不证明调查完整；空列表也可能受过滤或配置影响。`no-onboarding` / `no-memories` 可禁用相应功能；不要为满足固定顺序自行启用。获准后每个会话最多调用一次 `onboarding`，读取其维护说明与调查步骤；调用本身可能种下维护记忆，返回调查提示不等于后续调查、写入已完成。
 - 写入任何 Memory 前，先用 `list_memories` 查找维护说明：若存在 `global/memory_maintenance`，优先用 `read_memory` 读取它；否则读取项目的 `memory_maintenance`。只有全局和项目 Memory 都没有维护说明时，onboarding 才在项目 Memory 中生成该说明；其他 onboarding 记忆写入项目的 `.serena/memories/`。
-- 遵守维护说明，先用 `list_memories` 和 `read_memory` 检查相关记忆、避免重复，再用 `write_memory` 将可复用的项目说明、约定及用户要求保存的精简会话交接写入 Serena Memory。历史 Codex 会话事实的保存与更新只按 [`codex-session-facts.md`](codex-session-facts.md) 执行；一般交接只记录有复用价值的目标、已确认决定、相关路径、验证结果、未决事项和下一步，不记录逐条工具日志。面向后续 Agent 阅读的内容使用简体中文；技术术语、符号名、命令、路径和 `mem:` 引用保留 canonical 原文，跨记忆引用写作 `` `mem:NAME` ``。
+- 遵守维护说明，先用 `list_memories` 和 `read_memory` 检查相关记忆、避免重复，再用 `write_memory` 将可复用的项目说明、约定及用户要求保存的精简会话交接写入 Serena Memory。历史会话事实的保存与更新只按 [会话事实与摘要](session-facts.md) 执行；一般交接只记录有复用价值的目标、已确认决定、相关路径、验证结果、未决事项和下一步，不记录逐条工具日志。面向后续 Agent 阅读的内容使用简体中文；技术术语、符号名、命令、路径和 `mem:` 引用保留 canonical 原文，跨记忆引用写作 `` `mem:NAME` ``。
 - 一般 Serena Memory 是项目文档的补充，不替代仓库规范、代码或父 Session 的实时任务状态；mode/count、分配、当前 slice 和授权由父 Session 持有。用户要求持久化的历史会话事实摘要是特定来源的事实记录，依其专门规约参与代码/项目背景事实查询，不受一般 Memory 这条规则排除。不得写入凭据、秘密、原始对话转录、完整日志或完整 diff。项目 Memory 是否进入版本控制由仓库忽略和协作约定决定；不要为保存 Memory 擅自修改 `.gitignore`。
 - Memory 默认在项目 `.serena/memories/`；`modules/auth` 这样的逻辑名对应主题子目录并由 Serena 添加 `.md`。遵守配置的数据目录、`read_only_memory_patterns` 和 `ignored_memory_patterns`；列表不可见不表示磁盘上不存在，不通过普通文件工具绕过隐藏或只读限制。`global/` 是跨项目作用域，仅在明确要求时写入；维护说明优先级不授予修改全局记忆的权限。
 - 需要重命名/移动 Memory 时，优先使用已暴露且获准的 `rename_memory`，其会维护规范的 `mem:` 引用，但不改写只读记忆。删除 Memory 仅在用户明确指示或授权后调用 `delete_memory`。更名、删除及覆盖前核对目标和引用，不因一般写入授权扩大操作范围。
@@ -120,7 +120,7 @@ initial_prompt: |
 
 - Serena 未暴露、项目激活失败、语言服务器未就绪或符号分析失败时，记录失败工具、目标路径、原因和证据限制，再用适当的普通文件工具做限定范围的降级；无需为可降级查询安装依赖、修改配置或反复重试同一失败调用。激活失败后不得继续使用其他项目的符号结果。
 - 工具降级本身不阻塞不依赖符号关系的任务；如果任务必须依赖调用链、类型关系或影响范围，而现有工具无法提供足够证据，应报告 `BLOCKED` 或 `SKIPPED` 及其影响，不得把未完成的理解标记为通过。
-- 历史会话事实流程所需 Memory 工具未暴露时，按 [`codex-session-facts.md`](codex-session-facts.md) 核实是否有覆盖相同存储语义的 CLI 入口；实际失败不得绕过，也不把代码符号查询当成会话事实。普通代码理解任务仍按本节的 Serena 降级规则处理。
+- 历史会话事实流程所需 Memory 工具未暴露时，按 [会话事实与摘要](session-facts.md) 核实是否有覆盖相同存储语义的 CLI 入口；实际失败不得绕过，也不把代码符号查询当成会话事实。普通代码理解任务仍按本节的 Serena 降级规则处理。
 - Serena 的诊断、引用和实现结果只能辅助代码检查，不能替代测试、构建、lint、类型检查或集成验证。
 
 ## Worktree 规则

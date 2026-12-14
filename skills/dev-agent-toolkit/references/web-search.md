@@ -18,7 +18,7 @@
 
 实际搜索用 `gpt-6.2-sol` 和 Responses API 的 `web_search`，设置 `tool_choice="required"`、`external_web_access=true`、`include=["web_search_call.action.sources"]`、`store=false`；搜索上下文为 `medium`，输出预算随推理强度为4096/8192/16384 token（包含推理 token，不代表正文长度）。不使用旧搜索模型或 `web_search_preview`。通常有分类审核、分类、搜索审核、搜索四个 API 请求阶段；复用统一配置、脱敏、代理、180秒超时和仅超时重试规则，见 [请求边界](openai-workflow-tools.md#配置与请求边界)。外层 MCP 时限应覆盖所有阶段；`api_timeout` 已耗尽内部预算，不自动重跑整工具。
 
-每次实际请求从环境读取非空 `OPENAI_API_KEY`、`OPENAI_BASE_URL` 并显式传 SDK；不加载凭据文件或回退地址。Codex/Pi 环境传递遵循现有服务配置，不自动安装或重启 MCP，不要求 Pi 具备 Codex 专属审批。
+每次实际请求从环境读取非空 `OPENAI_API_KEY`、`OPENAI_BASE_URL` 并显式传 SDK；不加载凭据文件或回退地址。环境变量按现有服务配置传递，遵守[宿主审批要求](../SKILL.md#宿主审批兼容)，不自动安装或重启 MCP。
 
 成功返回 `ok=true`、`model`、`reasoning_effort`、带引用的 `answer`、原始 `text_blocks`、`citations`、`sources` 和 `search_call_count`。引用的 `block_index` 为从0开始的分块索引，`start_index/end_index` 为该分块内左闭右开的字符偏移；`url/title` 直接来自 API 引用元数据。`answer` 由各分块用两个换行拼接，偏移不能直接用于拼接后的全文。`sources` 是 API 返回的去重来源 URL，可能多于行内引用，不保证来源数量或排名。展示结果应保留可点击引用；自行改写时用对应 URL 引用事实，不能复用原文偏移。
 

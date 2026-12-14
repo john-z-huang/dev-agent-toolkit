@@ -1,37 +1,25 @@
 # 已归档的 TypeScript MCP 实现
 
-此目录包含历史 TypeScript MCP v2 stdio 实现。该实现已归档且不再支持；它不是当前维护的 MCP 服务，也不会由当前设置安装或注册。当前维护的本机 Codex MCP 服务是 [`../../mcp-server`](../../mcp-server) 中的 Python 包，通过 `uv tool` 安装。当前工具 schema、输入、副作用和授权边界见 [`../../references/mcp-tools.md`](../../references/mcp-tools.md)。
+此目录包含历史 TypeScript MCP v2 stdio 实现，已停止维护。当前的[安装流程](../../INSTALL.md)仅安装和注册 [Python MCP 服务](../../mcp-server)。工具输入、副作用和授权边界见 [MCP 工具目录](../../skills/dev-agent-toolkit/references/mcp-tools.md)。
 
-历史 TypeScript 服务面向 Codex，需要 Node.js 20 或更高版本，并暴露与 Python 服务相同的 25 个工具名，每个名称末尾追加 `_ts`。下文仅为参考而保留工具映射和历史设置步骤。请勿使用这些步骤配置当前安装。
+历史 TypeScript 服务需要 Node.js 20 或更高版本。下文仅供查阅旧配置和工具映射。
 
 ## 历史构建和注册说明
 
-旧流程会在仓库根目录安装锁定的依赖并构建服务：
+旧流程从仓库根目录安装锁定的依赖并构建服务。
 
 ```bash
-npm --prefix ./archive/mcp-server-ts ci
-npm --prefix ./archive/mcp-server-ts run build
+/bin/bash -c 'exec npm --prefix ./archive/mcp-server-ts ci'
+/bin/bash -c 'exec npm --prefix ./archive/mcp-server-ts run build'
 ```
 
-旧注册流程使用 ChatGPT Desktop 捆绑的 Node 可执行文件绝对路径，以及构建后入口文件的绝对路径。其 server id 为 `dev-workflow-standards-ts`：
-
-```bash
-CHATGPT_APP="${CHATGPT_APP:-/Applications/ChatGPT.app}"
-NODE="$CHATGPT_APP/Contents/Resources/cua_node/bin/node"
-test -x "$NODE" || { echo "ChatGPT Desktop bundled Node not found: $NODE" >&2; exit 1; }
-SERVER="$(cd ./archive/mcp-server-ts && pwd)/dist/server.js"
-codex mcp add dev-workflow-standards-ts -- \
-  "$NODE" \
-  "$SERVER"
-```
-
-以上仅为历史示例，并非受支持的安装流程。运行时会写入本机 Codex MCP 配置。旧说明使用 `codex mcp get dev-workflow-standards-ts` 检查该条目，并用 `codex mcp list` 列出已配置的服务。如果新服务未加载，旧说明建议重启 Codex 桌面应用。服务直接启动 `dist/server.js`，以免 npm 启动脚本横幅干扰 stdio MCP 通信。
+旧服务在宿主的 MCP 配置中登记为 `dev-workflow-standards-ts`。注册项使用 Node 可执行文件和构建入口 `dist/server.js` 的绝对路径，直接启动服务，避免 npm 的启动提示干扰 stdio 通信。
 
 旧开发说明还提到，可编辑安装的 Python uv tool 指向活动检出目录，而此 TypeScript MCP 注册项指向单独的 worktree。因此，旧说明建议在移动检出目录前重新安装可编辑工具，并在集成完成前保留 worktree，因为已注册的服务和活动 Skill 文档当时尚未切换。这些是特定检出目录的历史说明，不代表当前注册了 TypeScript 服务。
 
 ## 历史工具名映射
 
-旧 TypeScript 服务在对应的 Python 工具名后追加 `_ts`。当前行为和安全说明见 [`../../references/mcp-tools.md`](../../references/mcp-tools.md)。
+旧 TypeScript 服务在对应的 Python 工具名后追加 `_ts`。
 
 | Python 工具 | 历史 TypeScript 工具 |
 |---|---|
@@ -61,4 +49,4 @@ codex mcp add dev-workflow-standards-ts -- \
 | `copy_untracked_files_to_worktree` | `copy_untracked_files_to_worktree_ts` |
 | `configure_project_hooks_path` | `configure_project_hooks_path_ts` |
 
-历史说明曾称两种实现的输入、行为和安全边界保持一致。旧工具目录记载：只读工具带有 `read_only_hint`，其他工具带有写入/破坏性注解，Codex 使用 `default_tools_approval_mode="writes"`；同时说明，这些注解和 Codex 确认均不能替代 Skill 中用户授权的前置要求。绑定仓库的工具要求目标仓库的绝对 `repo_path`，且操作范围限于该 Git 根目录/worktree。GitHub CLI 集成使用本机 `gh` 授权，不接收或返回令牌。当前以 Python 服务的说明为准；本归档不保证 TypeScript 实现仍与其兼容。
+旧版只读工具带有 `read_only_hint`，其他工具带有写入或破坏性操作注解。工具注解和宿主审批均不能替代用户授权。绑定仓库的工具要求目标仓库的绝对 `repo_path`，操作范围限于该 Git 根目录或 worktree。GitHub CLI 集成使用本机 `gh` 授权，不接收或返回令牌。归档实现与当前 Python 服务的兼容性未经验证。

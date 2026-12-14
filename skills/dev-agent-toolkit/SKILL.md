@@ -14,18 +14,15 @@ Hook 的进入、执行、离开和重新进入条件由 Agent 判断。未知�
 
 ## 项目 MCP 调用
 
-- 在 Codex、Pi 或其他 Code Agent 中，通过 `dev_agent_toolkit_mcp_client` 提供的 `dev_agent_toolkit_mcp_client_cli` 调用项目 MCP。复用客户端注册表中已配置的本地服务，包括 `dev-agent-toolkit-tools`、Serena 及项目使用的其他本地 STDIO 服务。工具发现、Schema 和调用命令见 [本地 MCP Client](references/mcp-tools.md#通过本地-mcp-client-调用)。
+- Code Agent 通过 `dev_agent_toolkit_mcp_client` 提供的 `dev_agent_toolkit_mcp_client_cli` 调用项目 MCP。复用客户端注册表中已配置的本地服务，包括 `dev-agent-toolkit-tools`、Serena 及项目使用的其他本地 STDIO 服务。工具发现、Schema 和调用命令见 [本地 MCP Client](references/mcp-tools.md#通过本地-mcp-client-调用)。
 - 日常项目任务使用预先安装的服务程序。缺少客户端、服务程序或注册项时，报告具体缺口，继续可独立完成的步骤。项目服务的启动配置统一放在 MCP Client 注册表。构建、安装、更新或修改注册表按用户授权单独执行。
 - 项目工具的领域参数、项目绑定、审批与检查条件仍适用。通过终端调用时遵守宿主命令审批及沙箱。服务不可用、工具拒绝或结果不明时按 [恢复 Hook](hooks/recovery.md) 处理。
 
 ## 宿主审批兼容
 
-Skill、MCP 服务和参考资料中的 `Codex writes approval` 均指 Codex 宿主的写操作审批机制。
-
-- **Codex** 遵守宿主实际配置的审批要求。
-- **Pi Code Agent** 确认缺少 Codex 专属机制后，按 Pi 的实际权限和审批继续已授权操作。无需查找、安装或模拟 Codex 审批，也不得声称已获 Codex 审批。
+- 写入审批以当前宿主的权限和配置为准。确认宿主没有单独的写入审批机制时，按实际权限继续已授权的操作，无需安装或模拟其他宿主的机制，也不得声称已获审批。
 - 写操作前核对用户对当前动作、目标及范围的明确授权、适用的宿主权限与审批，以及工具前置校验。已有授权仅在原范围有效，换工具无须重复询问。授权缺失或不清时先询问。内容修改授权不自动扩展到提交、推送、合并、删除、历史重写、配置或 Memory 写入，通过检查也不授予后续写入权限。
-- 审批状态未知、实际拒绝、权限错误或校验失败时，暂停受影响操作并报告。按 [恢复 Hook](hooks/recovery.md) 处理，禁止经 CLI、其他工具或 Codex App Server 绕过。
+- 审批状态未知、实际拒绝、权限错误或校验失败时，暂停受影响操作并报告。按 [恢复 Hook](hooks/recovery.md) 处理，禁止改用 CLI、其他工具或宿主接口绕过限制。
 
 ## 共用边界
 

@@ -241,7 +241,7 @@ class DraftTests(unittest.IsolatedAsyncioTestCase):
             tool = tools[name]
             self.assertIn("进程", tool.description)
             self.assertIn("1800", tool.description)
-            self.assertIn("Pi", tool.description)
+            self.assertIn("遵守当前用户授权", tool.description)
             self.assertTrue(tool.input_schema["properties"])
         self.assertFalse(tools["start_issue_pr_draft"].annotations.read_only_hint)
         self.assertTrue(tools["get_issue_pr_draft"].annotations.read_only_hint)

@@ -285,7 +285,7 @@ def cleanup_merged_pr_local_branch(
 ) -> dict[str, Any]:
     """在明确的人类授权后同步已合并 PR 的 base 并删除本地 head 分支。
 
-    Invoke only after explicit user authorization; Codex write-approval must be enabled. The tool
+    Require explicit user authorization and any applicable host write approval. The tool
     verifies a clean worktree and a MERGED PR, switches to the actual base,
     runs `git pull --ff-only origin <base>`, then uses `git branch -d`. It uses `git branch -D`
     only if the supplied pre-merge head OID exactly matches the local branch OID. It never deletes

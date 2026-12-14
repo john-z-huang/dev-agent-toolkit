@@ -88,7 +88,7 @@ _register_adapter(
 
 
 def main() -> None:
-    """Start the local Codex MCP server using stdio transport."""
+    """Start the local MCP server using stdio transport."""
     mcp.run(transport="stdio")
 
 
