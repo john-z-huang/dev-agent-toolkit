@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from unittest.mock import patch
 
 import httpx2
-from dev_agent_toolkit_tools.infrastructure import openai_client
+from dev_agent_toolkit_tools.openai import openai_client
 from pydantic import BaseModel
 
 
@@ -86,7 +86,7 @@ class OpenAITimeoutTests(unittest.IsolatedAsyncioTestCase):
                 self.subTest(api=api),
                 self.transport(handler) as clients,
                 patch(
-                    "dev_agent_toolkit_tools.services.api_input_review.review_api_input",
+                    "dev_agent_toolkit_tools.openai.api_input_review.review_api_input",
                     return_value={"passed": True},
                 ) as review,
             ):

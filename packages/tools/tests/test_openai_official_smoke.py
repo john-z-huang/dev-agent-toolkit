@@ -1,28 +1,18 @@
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
-import sys
 import unittest
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.infrastructure.openai_client import (
+from dev_agent_toolkit_tools.openai.openai_client import (
     GPT_SOL_MODEL,
     GPT_TERRA_MODEL,
 )
 from pydantic import BaseModel
 
-ROOT = Path(__file__).parents[1]
-SCRIPT = ROOT / "tests" / "openai_official_smoke.py"
-SPEC = importlib.util.spec_from_file_location("openai_official_smoke", SCRIPT)
-assert SPEC is not None and SPEC.loader is not None
-smoke = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = smoke
-SPEC.loader.exec_module(smoke)
-
+from packages.tools.tests import openai_official_smoke as smoke
 
 TEST_KEY = "sk-test-official-key-value"
 TEST_BASE_URL = "https://official.synthetic.invalid/v1"

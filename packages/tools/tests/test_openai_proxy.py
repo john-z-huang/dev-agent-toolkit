@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import ClassVar
 from unittest.mock import AsyncMock, patch
 
-from dev_agent_toolkit_tools.infrastructure import openai_client
+from dev_agent_toolkit_tools.openai import openai_client
 from pydantic import BaseModel
 
 
@@ -180,7 +180,7 @@ class OpenAIProxyTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.dict(os.environ, env, clear=True),
             patch(
-                "dev_agent_toolkit_tools.services.api_input_review.review_api_input",
+                "dev_agent_toolkit_tools.openai.api_input_review.review_api_input",
                 return_value={"passed": True},
             ),
         ):
@@ -203,7 +203,7 @@ class OpenAIProxyTests(unittest.IsolatedAsyncioTestCase):
             ),
             client_patch,
             patch(
-                "dev_agent_toolkit_tools.services.api_input_review.review_api_input",
+                "dev_agent_toolkit_tools.openai.api_input_review.review_api_input",
                 return_value={"passed": True},
             ),
         ):

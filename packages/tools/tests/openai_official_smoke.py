@@ -9,9 +9,9 @@ import os
 import sys
 from typing import Any, Literal
 
-from dev_agent_toolkit_tools.infrastructure.openai_client import (
-    OpenAIWorkflowError,
+from dev_agent_toolkit_tools.openai.openai_client import (
     RESPONSES_MODEL_NAME,
+    OpenAIWorkflowError,
     parse_response,
 )
 from pydantic import BaseModel, ConfigDict

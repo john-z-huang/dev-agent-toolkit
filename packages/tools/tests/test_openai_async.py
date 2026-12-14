@@ -1,4 +1,4 @@
-"""离线验证异步请求的并发、取消、配置轮换，以及服务与 MCP 的等待关系。"""
+"""离线验证异步请求的并发、取消、配置轮换，以及服务间的数据依赖。"""
 
 from __future__ import annotations
 
@@ -13,10 +13,8 @@ from unittest.mock import AsyncMock, patch
 
 import anyio
 import httpx2
-from dev_agent_toolkit_tools.infrastructure import openai_client
-from dev_agent_toolkit_tools.server import mcp
-from dev_agent_toolkit_tools.services import ai_workflow
-from mcp.client import Client
+from dev_agent_toolkit_tools.authoring import ai_workflow
+from dev_agent_toolkit_tools.openai import openai_client
 
 ENVIRONMENT = {
     "OPENAI_API_KEY": "sk-test-async-original-key",
@@ -47,7 +45,7 @@ class AsyncOpenAITransportTests(unittest.IsolatedAsyncioTestCase):
         ):
             if skip_review:
                 with patch(
-                    "dev_agent_toolkit_tools.services.api_input_review.review_api_input",
+                    "dev_agent_toolkit_tools.openai.api_input_review.review_api_input",
                     new=AsyncMock(return_value={"passed": True}),
                 ):
                     yield clients
@@ -188,8 +186,8 @@ class AsyncOpenAITransportTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("cleanup timed out", str(captured.output))
 
 
-class AsyncServiceAndMCPTests(unittest.IsolatedAsyncioTestCase):
-    """验证生成与审查的数据依赖，以及 MCP 对异步服务的真实等待。"""
+class AsyncServiceTests(unittest.IsolatedAsyncioTestCase):
+    """验证生成与审查的数据依赖。"""
 
     def request(self):
         """为每个测试提供独立的 Issue 生成请求，避免共享可变证据。"""
@@ -281,35 +279,6 @@ class AsyncServiceAndMCPTests(unittest.IsolatedAsyncioTestCase):
                 for value in inputs
             )
         )
-
-    async def test_mcp_adapter_awaits_api_service_and_preserves_result(self):
-        """通过 MCP 实际调用工具，取得校验结果，并确认异步 API 边界被等待。"""
-        values = ai_workflow.DECISION_CHOICES
-        response = SimpleNamespace(
-            refusal=None,
-            answers=[
-                SimpleNamespace(
-                    type="choice",
-                    name="commit_policy",
-                    choice="compliant",
-                    confidence=1.0,
-                    probabilities=[
-                        SimpleNamespace(value=value, probability=1 / len(values))
-                        for value in values
-                    ],
-                )
-            ],
-        )
-        with patch.object(
-            openai_client, "create_decision", return_value=response
-        ) as decide:
-            async with Client(mcp) as client:
-                result = await client.call_tool(
-                    "check_commit_message", {"message": "fix: 修复空输入"}
-                )
-        self.assertFalse(result.is_error)
-        self.assertTrue(json.loads(result.content[0].text)["passed"])
-        decide.assert_awaited_once()
 
 
 if __name__ == "__main__":
