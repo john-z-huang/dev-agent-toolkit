@@ -2,7 +2,7 @@
 
 ## 进入条件
 
-准备访问 GitHub 资源或在 GitHub 上创建、修改 Issue，推送分支，创建、修改或合并 PR 时适用。Git Hook 配置和历史重写分别按 [Git Hook](../references/git-hooks.md) 与 [历史维护](../references/rewrite-weather-commit-subjects.md) 核对授权。
+准备访问 GitHub 资源或在 GitHub 上创建、修改 Issue，推送分支，创建、修改或合并 PR 时适用。保留 Git 原生校验。配置 Hook 和重写历史需单独授权。
 
 ## 执行条件
 

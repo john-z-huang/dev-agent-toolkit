@@ -7,7 +7,7 @@
 ## 确认目标与授权
 
 - 用 `audit_repository_state` 核对准确的需求 checkout 根路径、仓库身份、默认分支和 Fork parent；用 `list_repository_worktrees` 确认分支所在路径。所有 repo-bound 工具明确传入该目标的绝对 `repo_path`。
-- 已有 PR 使用核验过的实际 base；尚无 PR 时，使用用户批准的依赖分支或仓库约定。Fork 按 [`fork-maintenance.md`](fork-maintenance.md) 使用个人维护基线；不得机械地选择 `main`。堆叠 PR 另读 [`stacked-pr.md`](stacked-pr.md)。
+- 已有 PR 使用核验过的实际 base；尚无 PR 时，使用用户批准的依赖分支或仓库约定。Fork 核实上游后使用只允许快进的个人维护基线；不得机械地选择 `main`。堆叠 PR 另查实际父分支与旧分叉点，核实 squash 后的提交范围。
 - 区分只读审计、fetch 的本地引用写入、merge/rebase 的工作区及历史写入、推送与 PR 更新。只读结果、工具可用或同步成功都不授予后续写入权限；沿用已有明确授权，不扩大到其他分支、checkout 或外部动作。
 
 ## 获取基线与审计快照

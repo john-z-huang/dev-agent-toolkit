@@ -17,7 +17,7 @@ upstream/main → origin/main → personal-<project> → feat/fix/docs/... → P
 
 同步操作要求已核实 Fork、仓库、实际默认分支、remote 和工作区，`audit_repository_state` 可提供相关观测。
 
-- 获取上游：`upstream` 必须已配置且对应真实 Fork parent。MCP 不猜 URL 或首次添加 remote；缺失时只有准确 URL 和配置授权明确，才可按 [CLI 边界](cli-fallback.md) 补足并回读。
+- 获取上游：`upstream` 必须已配置且对应真实 Fork parent。MCP 不猜 URL 或首次添加 remote；缺失时只有准确 URL 和配置授权明确，才可按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 补足并回读。
 - 更新本地镜像：`merge_upstream_branch_fast_forward` 要求当前目标为本地 `main`，已获取的上游引用可信且可快进；工作区允许安全切换/合入，不改写个人内容。获取、切换和合入分别满足各自条件。
 - 更新远端镜像：只有 `main` 与 `upstream/main` 的快进关系已核实且推送授权有效，才适用 `push_fork_main_fast_forward`。
 - 个人维护分支：需求工作要求基线和拓扑准确；创建或设置 tracking 是单独动作，不因上游同步而自动执行。工具未覆盖的部分按既有授权补足，基线不明则暂停。
@@ -28,7 +28,7 @@ upstream/main → origin/main → personal-<project> → feat/fix/docs/... → P
 
 - 需求提交和推送只在需求分支进行；`push_issue_branch_to_origin` 的固定规则拒绝把需求分支推入主分支。
 - 需求 PR 显式以个人维护分支为 base，通过 `create_github_pull_request` 提交并核验。
-- `main` 和个人维护分支应禁止删除及强推；个人维护分支应要求通过 PR。保护规则尚未封装为本服务 MCP 工具；回读可按 [`read-only-queries.md`](read-only-queries.md) 使用已授权 Connector 或显式 GET CLI。创建/修改可在对应授权内按 CLI 补充规约执行并回读；权限失败不能绕过或当作无规则。
+- `main` 和个人维护分支应禁止删除及强推；个人维护分支应要求通过 PR。保护规则尚未封装为本服务 MCP 工具；回读可按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 使用已授权 Connector 或显式 GET CLI。创建/修改可在对应授权内按 CLI 补充规约执行并回读；权限失败不能绕过或当作无规则。
 
 ## 发现拓扑异常
 

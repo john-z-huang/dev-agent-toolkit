@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-暂存范围须在授权内且变更归属明确。通过 [本地 MCP Client](../references/mcp-tools.md#通过本地-mcp-client-调用) 调用本流程的 MCP 工具。整文件用 `stage_repository_paths`，混合修改按 [命令行补充](../references/cli-fallback.md) 选择准确 hunk。核对实际 staged diff。
+暂存范围须在授权内且变更归属明确。通过 [本地 MCP 调用](../SKILL.md#项目-mcp-调用) 调用本流程的 MCP 工具。整文件用 `stage_repository_paths`，混合修改按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 选择准确 hunk。核对实际 staged diff。
 
 用户提供完整提交信息时保留原文。需要起草时，先暂存本次改动，再按[提交草稿](../references/mcp-tools.md#提交草稿)调用 `generate_git_commit_message`。确认 `adoptable=true` 后对照暂存内容审阅候选。生成失败按[恢复](recovery.md)处理。
 

@@ -1,6 +1,6 @@
 # Git Worktree 开发与交付
 
-仅当用户明确要求 worktree 时使用。Git 仓库、remote、GitHub 交付或并行任务本身不触发该模式。通过 [本地 MCP Client](mcp-tools.md#通过本地-mcp-client-调用) 调用下文的项目工具。功能未覆盖时按 [命令行补充](cli-fallback.md) 补足，保留必要检查、授权及创建前同步门禁。只读细节见 [Git/gh 只读查询](read-only-queries.md)。
+仅当用户明确要求 worktree 时使用。Git 仓库、remote、GitHub 交付或并行任务本身不触发该模式。按[项目 MCP 调用](../SKILL.md#项目-mcp-调用)核实工具与授权。功能未覆盖时保留创建前的同步检查。查询 Git 状态时禁用可选锁、分页器和外部差异驱动。
 
 ## 工作区边界
 
@@ -19,7 +19,7 @@
 先用 `audit_repository_state` 检查准确仓库根目录、分支、tracked 状态、remote、默认分支和 Fork parent。已跟踪改动妨碍切换或同步时，先停止；不得暂存、清理、移动或覆盖用户内容。
 
 - 普通仓库：`switch_repository_branch` 切换到实际默认分支，`pull_origin_branch_fast_forward` 同步同名远端分支。
-- Fork：按 [`fork-maintenance.md`](fork-maintenance.md) 快进同步上游 `main`，再基于个人维护分支创建需求 worktree。
+- Fork：核实上游和个人维护分支，仅快进同步上游 `main`，再基于个人维护分支创建需求 worktree。
 - 只有同步成功后才能创建需求 worktree；remote-tracking 引用、SHA 或旧本地分支不能代替成功同步。
 - 网络、认证、权限、非快进或文件冲突失败时，保留现场并按恢复条件处理。
 
@@ -45,7 +45,7 @@
 
 用户明确选择继续或撤销本服务发起的操作时，改读 [`受限恢复`](worktree-recovery.md)；恢复记录不是授权，操作ID、head与最新状态指纹必须匹配，不能把别的worktree或手工操作当作当前恢复目标。
 
-已集成 worktree 默认保持原状。只有用户明确要求移除时，才调用 `remove_repository_worktree`；该工具只移除干净的指定 worktree 目录，不删本地分支或远端分支。清理分支另按 [`pr-merge-cleanup.md`](pr-merge-cleanup.md) 执行。
+已集成 worktree 默认保持原状。只有用户明确要求移除时，才调用 `remove_repository_worktree`；该工具只移除干净的指定 worktree 目录，不删本地分支或远端分支。清理分支前另查已合并证据、分支 OID、工作树占用和删除授权。
 
 ## 空远端
 
