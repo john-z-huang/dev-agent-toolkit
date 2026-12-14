@@ -24,5 +24,4 @@
 |---|---|
 | 构建 sdist/wheel 或安装、重装项目工具包 | [项目工具](install-tooling.md) |
 | 安装或更新已安装的 Skill 快照 | [Skill](install-skill.md) |
-| 创建、接管或更新 Codex 全局 AGENTS.md | [全局指令](install-global-agents.md) |
 | 登记已安装的本地服务到 MCP Client | [项目工具](install-tooling.md#登记本地服务) |

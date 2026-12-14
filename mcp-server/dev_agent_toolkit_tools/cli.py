@@ -1,23 +1,22 @@
-"""管理 Skill、全局指令及 Toolkit 工作流。"""
+"""管理 Skill、提交草稿和本地 MCP 调用。"""
 
 import argparse
 import json
 import sys
 from pathlib import Path
 
-from .services.global_agents import GlobalAgentsError, manage_global_agents
 from .services.skill_installation import SKILL, SkillError, manage_skill
 
 
 def _parser() -> argparse.ArgumentParser:
     """集中声明 CLI 命令与参数，执行入口只负责分派和错误输出。"""
     parser = argparse.ArgumentParser(
-        description="管理 Dev Agent Toolkit Skill、全局指令及提交草稿"
+        description="管理 Dev Agent Toolkit Skill、提交草稿和本地 MCP 调用"
     )
     parser.add_argument(
         "--source-root",
         type=Path,
-        help="从指定 checkout 读取 Skill 和全局 AGENTS.md 模板",
+        help="从指定 checkout 读取 Skill",
     )
     groups = parser.add_subparsers(dest="group", required=True)
     groups.add_parser(
@@ -48,34 +47,6 @@ def _parser() -> argparse.ArgumentParser:
             command.add_argument(
                 "--dry-run", action="store_true", help="完整预检但不创建目录、锁或文件"
             )
-    agents = groups.add_parser(
-        "agents", help="查看或显式更新 Codex 全局 AGENTS.md（更新现有文件前强制备份）"
-    )
-    agent_commands = agents.add_subparsers(dest="action", required=True)
-    show = agent_commands.add_parser(
-        "show", help="只读校验模板并查看候选内容哈希和目标状态"
-    )
-    source_help = "显式指定 Markdown 模板路径。默认使用当前 checkout 或发行包随附的模板"
-    show.add_argument("--source", help=source_help)
-    update = agent_commands.add_parser(
-        "update", help="显式更新 ~/.codex/AGENTS.md；现有目标先备份"
-    )
-    update.add_argument("--source", help=source_help)
-    update.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="显示状态、冲突、差异和备份名，不创建任何目录、锁或文件",
-    )
-    update.add_argument(
-        "--adopt",
-        action="store_true",
-        help="接管未知目标；目标字节相同仅记录元数据，不同则先完整备份",
-    )
-    update.add_argument(
-        "--replace-local",
-        action="store_true",
-        help="允许替换哈希与元数据不符的受管本地修改；仍会先完整备份",
-    )
     return parser
 
 
@@ -127,31 +98,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.group == "commit":
         return _run_commit(args)
     try:
-        if args.group == "skills":
-            result = manage_skill(
-                args.action,
-                args.target,
-                dry_run=getattr(args, "dry_run", False),
-                source_root=args.source_root,
-            )
-        else:
-            source = args.source
-            if source is None and args.source_root is not None:
-                source = str(args.source_root / "instructions" / "codex-global.md")
-            result = manage_global_agents(
-                args.action,
-                source,
-                dry_run=getattr(args, "dry_run", False),
-                adopt=getattr(args, "adopt", False),
-                replace_local=getattr(args, "replace_local", False),
-            )
-    except SkillError as error:
-        print(
-            json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False),
-            file=sys.stderr,
+        result = manage_skill(
+            args.action,
+            args.target,
+            dry_run=getattr(args, "dry_run", False),
+            source_root=args.source_root,
         )
-        return 1
-    except GlobalAgentsError as error:
+    except SkillError as error:
         print(
             json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False),
             file=sys.stderr,

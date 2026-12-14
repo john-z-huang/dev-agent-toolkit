@@ -27,15 +27,13 @@ case "${1:-}" in
         shift
         install_server_wheel "$@"
         ;;
-    --skills-install|--skills-update|--skills-show|--agents-install|--agents-update|--agents-show)
+    --skills-install|--skills-update|--skills-show)
         operation="$1"
         shift
         case "$operation" in
             --skills-install) set -- skills install "$@" ;;
             --skills-update) set -- skills update "$@" ;;
             --skills-show) set -- skills show "$@" ;;
-            --agents-install|--agents-update) set -- agents update "$@" ;;
-            --agents-show) set -- agents show "$@" ;;
         esac
         python="$(uv python find --system --no-python-downloads '>=3.11')" || exit $?
         PYTHONPATH="$script_dir/mcp-server" exec "$python" -B -P -S -m dev_agent_toolkit_tools.cli \
@@ -51,15 +49,12 @@ dev_agent_toolkit_tools（MCP Server）
   --mcp-server-install [uv 选项] <wheel 路径>  安装指定服务端 wheel
   --uv-build 和 --uv-tool-install 分别是服务端构建和安装的别名
 
-Skill 与全局指令
+Skill
   --skills-install  安装技能（Skill）
   --skills-update   更新技能（Skill）
   --skills-show     查看 Skill 安装状态
-  --agents-install  从仓库模板创建全局 AGENTS.md；已有文件须显式接管
-  --agents-update   从仓库模板更新全局 AGENTS.md，保留备份与冲突校验
-  --agents-show     查看全局 AGENTS.md 状态
 
-Skill 和 AGENTS.md 由 Python 直接管理 checkout 中的资源。
+Skill 由 Python 直接从 checkout 读取。
 安装和更新支持 --dry-run。
 在操作参数后加 --help 查看对应选项。
 HELP
