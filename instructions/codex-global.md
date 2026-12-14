@@ -7,11 +7,17 @@
 
 ## 调用本地 MCP Server
 
-本机通过 `uv tool` 安装的 `mcp-client-cli` 提供 `mcp_client_cli` 命令。Code Agent 使用该命令调用本机已安装的 MCP Server，复用客户端注册表中的服务配置。按需使用以下子命令。
+使用本机通过 `uv tool` 安装的 `mcp-client-cli` 调用本地 MCP Server。已注册的服务优先使用服务 ID，复用注册表配置。
 
-- `registry list` 查询已登记的服务 ID。
-- `request <服务 ID> tools/list` 查看工具名和参数定义。
-- `call <服务 ID> <工具名>` 调用工具，按参数定义用 `--arg`、`--json`、`--stdin` 或 `--file` 传参。
+即使可信的本地 MCP Server 未在 `mcp-client-cli` 中注册，只要它支持标准输入输出（STDIO）传输，`mcp-client-cli` 也能按 MCP 协议直接调用它。将下文的 `<服务>` 替换为 `PATH` 中的命令名或可执行文件路径。如需指定启动参数，用 `--server-args` 传入由字符串组成的 JSON 数组。
+
+按需使用以下子命令。
+
+- `registry list` 列出已登记的服务 ID。
+- `request <服务> tools/list` 查看工具列表。已知工具名时，可直接用 `request <服务> tools/schema --json '{"name":"<工具名>"}'` 查询参数定义。
+- `call <服务> <工具名>` 调用工具。用 `--arg NAME VALUE` 传入字符串参数，可重复指定。含数字、布尔值或嵌套结构时，用 `--json`、`--stdin` 或 `--file` 传入工具参数对象。
+
+需要跨命令保留状态或分页时，用 `session open <服务>` 打开会话，在同一服务的 `request` 或 `call` 中加 `--session <session_id>`，用完执行 `session close <session_id>`。如需临时传递环境变量，在启动服务时加 `--pass-env NAME`，只填写变量名。
 
 ## 通过 MCP Server 调用 OpenAI API 的授权
 
