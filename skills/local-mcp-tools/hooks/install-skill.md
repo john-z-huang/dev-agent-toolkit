@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-默认目标是 `~/.agents/skills/dev-agent-toolkit`。首次安装要求目录尚不存在。用 `--target` 指定独立的仓库外目录，并在预览、正式操作和回读中沿用同一目标。目标路径不得含 `..` 或符号链接。
+用 `--name <name>` 选择 Skill，默认只操作 `local-mcp-tools`，目标为 `~/.agents/skills/<name>`。显式 `--all` 才批量处理，不能与单目录 `--target` 合用。旧版快照先用 `show --target` 核对，迁移前用 `--dry-run` 查看受影响文件和能力拆分。新目录独立安装，保留旧版和用户修改，重新发现并分别核验授权。首次安装要求目录尚不存在。用 `--target` 指定独立的仓库外目录，并在预览、正式操作和回读中沿用同一目标。目标路径不得含 `..` 或符号链接。
 
 从核实的源码根目录选择对应命令。根脚本调用 `scripts/skills.sh`，通过 `uv` 查找本地 Python 3.11 或更新版本，直接读取和校验源码中的 Skill，无须安装 MCP Server。安装、更新和 `--dry-run` 使用同一份源码。预览不会创建目标、锁或文件。
 
@@ -20,7 +20,7 @@
 
 ## 离开条件
 
-用 `/bin/bash ./dev-agent-toolkit-helper skills show` 回读目标、来源版本、已安装版本和状态。同版本内容一致时更新可返回 `unchanged`。按宿主支持的方式重新加载 Skill。需要验收可发现性时核对实际 Skill 入口。
+用 `/bin/bash ./dev-agent-toolkit-helper skills show` 带上原选择参数，回读目标、来源版本、已安装版本和状态。同版本内容一致时更新可返回 `unchanged`。按宿主支持的方式重新加载 Skill。需要验收可发现性时核对实际 Skill 入口。
 
 ## 重新进入条件
 

@@ -2,7 +2,7 @@
 
 ## 进入条件
 
-用户要求构建 MCP Server 或 MCP Client 发行包、授权刷新对应的 uv tool，或要求登记已安装的本地服务时使用。日常项目 MCP 调用复用已配置的 [本地 MCP Client](../references/mcp-tools.md#通过本地-mcp-client-调用)。更新已安装 Skill 时按 [安装与更新索引](index.md#安装与更新) 执行。
+用户要求构建 MCP Server 或 MCP Client 发行包、授权刷新对应的 uv tool，或要求登记已安装的本地服务时使用。日常项目 MCP 调用按[本地 MCP 调用](../SKILL.md#项目-mcp-调用)复用注册项。更新已安装 Skill 时按 [安装与更新索引](index.md#安装与更新) 执行。
 
 ## 执行条件
 
@@ -33,7 +33,7 @@
 
 ### 登记本地服务
 
-先核对客户端中的服务 ID 和已安装可执行文件的绝对路径。将启动路径、参数及所需工作目录作为配置对象传给 `registry add <服务 ID>`。已有匹配注册项时直接复用，获准修改时用 `registry update <服务 ID>`。启动配置只包含运行服务所需的参数和路径，凭据由 [进程环境](../references/openai-workflow-tools.md#本地-mcp-client-环境传递与排查) 提供。用 `registry get` 回读，再通过客户端确认工具可发现。
+先核对客户端中的服务 ID 和已安装可执行文件的绝对路径。将启动路径、参数及所需工作目录作为配置对象传给 `registry add <服务 ID>`。已有匹配注册项时直接复用，获准修改时用 `registry update <服务 ID>`。启动配置只包含运行服务所需的参数和路径，凭据由服务启动时继承的环境提供。仅传变量名，禁止注册凭据。用 `registry get` 回读，再通过客户端确认工具可发现。
 
 ## 离开条件
 
