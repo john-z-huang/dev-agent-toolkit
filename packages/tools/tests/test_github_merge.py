@@ -5,8 +5,7 @@ import unittest
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.infrastructure import github_cli
-from dev_agent_toolkit_tools.services import workflows
+from dev_agent_toolkit_tools.repository import github_cli, workflows
 
 
 class GitHubMergeTests(unittest.TestCase):
@@ -24,15 +23,13 @@ class GitHubMergeTests(unittest.TestCase):
         self.protection = {"enforcement_level": "off", "contexts": [], "checks": []}
         self.rules = []
         self.read = self.enterContext(
-            patch.object(github_cli, "_run_fixed", side_effect=self.read_gh)
+            patch.object(github_cli, "run_fixed", side_effect=self.read_gh)
         )
         self.merge = self.enterContext(
-            patch.object(workflows, "_run_fixed", return_value=CompletedProcess([], 0))
+            patch.object(workflows, "run_fixed", return_value=CompletedProcess([], 0))
         )
         self.enterContext(
-            patch.object(
-                workflows, "_validated_repo_path", return_value=("/repo", None)
-            )
+            patch.object(workflows, "validated_repo_path", return_value=("/repo", None))
         )
 
     def read_gh(self, args, *, cwd):

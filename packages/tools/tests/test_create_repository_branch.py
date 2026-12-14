@@ -10,7 +10,8 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.services import create_branch
+from dev_agent_toolkit_tools.worktree import create_branch
+from packages.tools.tests.worktree_fixtures import isolated_git_environment
 
 
 def _close_prepared_transaction(proc: subprocess.Popen[str]) -> None:
@@ -36,6 +37,7 @@ def _close_prepared_transaction(proc: subprocess.Popen[str]) -> None:
 
 class CreateRepositoryBranchTests(unittest.TestCase):
     def setUp(self) -> None:
+        self.enterContext(isolated_git_environment())
         self.temp = tempfile.TemporaryDirectory(prefix="branch tool 仓库 ")
         self.addCleanup(self.temp.cleanup)
         self.root = pathlib.Path(self.temp.name)
@@ -59,7 +61,7 @@ class CreateRepositoryBranchTests(unittest.TestCase):
     def init_repo(self, *, detached: bool = False) -> pathlib.Path:
         repo = self.root / f"repo {len(list(self.root.iterdir()))} 日本語"
         repo.mkdir()
-        self.git(repo, "init", "-q")
+        self.git(repo, "init", "-q", "--initial-branch=main")
         self.git(repo, "config", "user.name", "Synthetic Fixture")
         self.git(repo, "config", "user.email", "fixture@example.invalid")
         for name, content in (
@@ -412,7 +414,7 @@ class CreateRepositoryBranchTests(unittest.TestCase):
         repo = self.init_repo()
         with (
             patch.dict(os.environ, {"GIT_DIR": str(self.root / "redirected.git")}),
-            patch.object(create_branch, "_validated_repo_path") as validate,
+            patch.object(create_branch, "validated_repo_path") as validate,
         ):
             result = self.result(repo, "feat/env-redirect")
         self.assertEqual(result["error_code"], "git_environment_redirected")
@@ -434,7 +436,7 @@ class CreateRepositoryBranchTests(unittest.TestCase):
 
         with patch.object(
             create_branch,
-            "_validated_repo_path",
+            "validated_repo_path",
             side_effect=UnicodeError("private path text"),
         ):
             result = self.result(repo, "feat/path-decode")
@@ -445,7 +447,7 @@ class CreateRepositoryBranchTests(unittest.TestCase):
         repo = self.init_repo()
         with patch.object(
             create_branch,
-            "_validated_repo_path",
+            "validated_repo_path",
             side_effect=PermissionError("private filesystem detail"),
         ):
             result = self.result(repo, "feat/path-permission")
@@ -764,6 +766,7 @@ class CreateRepositoryBranchTests(unittest.TestCase):
         helper_env = {
             **os.environ,
             "PATH": path,
+            "GIT_ALLOW_PROTOCOL": "marker",
             "GIT_NO_LAZY_FETCH": "0",
             "FETCH_MARKER": str(marker),
         }

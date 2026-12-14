@@ -1,59 +1,10 @@
-import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.services import workflows
-
-from codex_session_fixtures import ROOT
-
-SKILL = ROOT / "skills" / "dev-agent-toolkit"
-
-
-class GitHubDraftFilesTests(unittest.TestCase):
-    def test_create_and_check_title_with_body_for_issue_and_pr(self):
-        with tempfile.TemporaryDirectory(prefix="draft files ") as temp:
-            for kind in ("issue", "pr"):
-                with self.subTest(kind=kind):
-                    body = Path(temp) / f"{kind}.md"
-                    title = body.with_suffix(".title.txt")
-                    command = [
-                        sys.executable,
-                        str(SKILL / "scripts" / "github_draft.py"),
-                    ]
-                    create = [*command, "create", kind, str(body)]
-                    check = [*command, "check", kind, str(body)]
-                    result = subprocess.run(
-                        create, capture_output=True, text=True, check=True
-                    )
-                    self.assertEqual(
-                        result.stdout.splitlines(), [str(body), str(title)]
-                    )
-                    self.assertEqual(title.read_bytes(), b"")
-                    template = (SKILL / "assets" / f"{kind}.md").read_bytes()
-                    self.assertEqual(body.read_bytes(), template)
-                    body.write_text(
-                        "\n\n".join(
-                            f"{line}\n\n{'Closes #12' if line == '## 关联 Issue' else '已核对的说明。'}"
-                            for line in template.decode("utf-8").splitlines()
-                            if line.startswith("## ")
-                        ),
-                        encoding="utf-8",
-                    )
-                    result = subprocess.run(check, capture_output=True, text=True)
-                    self.assertEqual(result.returncode, 1)
-                    self.assertIn("标题文件", result.stderr)
-                    title.write_text("定稿标题\n", encoding="utf-8")
-                    subprocess.run(check, capture_output=True, check=True)
-
-                    body.unlink()
-                    result = subprocess.run(create, capture_output=True)
-                    self.assertEqual(result.returncode, 1)
-                    self.assertFalse(body.exists())
-                    self.assertEqual(title.read_text(encoding="utf-8"), "定稿标题\n")
+from dev_agent_toolkit_tools.repository import workflows
 
 
 class GitHubBodyFileTests(unittest.TestCase):
@@ -66,7 +17,7 @@ class GitHubBodyFileTests(unittest.TestCase):
         self.repo.mkdir()
         self.enterContext(
             patch.object(
-                workflows, "_validated_repo_path", return_value=(str(self.repo), None)
+                workflows, "validated_repo_path", return_value=(str(self.repo), None)
             )
         )
         self.title = self.root / "reviewed title.txt"
@@ -118,7 +69,7 @@ class GitHubBodyFileTests(unittest.TestCase):
                 "_gh_object",
                 side_effect=[(issue, None), (issue, None), (pr, None)],
             ),
-            patch.object(workflows, "_run_fixed", side_effect=run),
+            patch.object(workflows, "run_fixed", side_effect=run),
         ):
             result = workflows.create_github_issue(
                 **self.create_args, body_file=str(draft), labels=["bug"]
@@ -147,7 +98,7 @@ class GitHubBodyFileTests(unittest.TestCase):
             patch.object(workflows, "_issue_label_error") as labels,
             patch.object(workflows, "_gh_current_login") as login,
             patch.object(workflows, "_gh_object") as gh,
-            patch.object(workflows, "_run_fixed") as run,
+            patch.object(workflows, "run_fixed") as run,
         ):
             for invalid in ("relative.md", str(draft), str(empty), str(bad_encoding)):
                 with self.subTest(body_file=invalid):

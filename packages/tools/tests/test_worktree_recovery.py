@@ -3,9 +3,9 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.services import worktree_recovery as recovery
-from dev_agent_toolkit_tools.services import worktree_sync as sync
-from worktree_fixtures import WorktreeTestCase
+from dev_agent_toolkit_tools.worktree import worktree_recovery as recovery
+from dev_agent_toolkit_tools.worktree import worktree_sync as sync
+from packages.tools.tests.worktree_fixtures import WorktreeTestCase
 
 
 class WorktreeRecoveryTests(WorktreeTestCase):

@@ -1,20 +1,20 @@
 from __future__ import annotations
 
-from dev_agent_toolkit_tools.services import workflows
-from worktree_fixtures import WorktreeTestCase
+from dev_agent_toolkit_tools.worktree import worktrees
+from packages.tools.tests.worktree_fixtures import WorktreeTestCase
 
 
 class WorktreeFileCopyTests(WorktreeTestCase):
     def test_verified_untracked_files_are_copied_without_staging(self) -> None:
         _, source, target, _ = self.init_remote()
         (source / "notes.txt").write_bytes(b"keep these notes\n")
-        manifest = workflows.capture_untracked_file_manifest(str(source))
+        manifest = worktrees.capture_untracked_file_manifest(str(source))
         self.assertTrue(manifest["ok"], manifest)
         entries = [
-            workflows.ManifestEntry.model_validate(item) for item in manifest["entries"]
+            worktrees.ManifestEntry.model_validate(item) for item in manifest["entries"]
         ]
 
-        result = workflows.copy_untracked_files_to_worktree(
+        result = worktrees.copy_untracked_files_to_worktree(
             str(source), str(target), entries
         )
 
@@ -28,14 +28,14 @@ class WorktreeFileCopyTests(WorktreeTestCase):
         _, source, target, _ = self.init_remote()
         (source / "first.txt").write_bytes(b"first")
         (source / "second.txt").write_bytes(b"second")
-        manifest = workflows.capture_untracked_file_manifest(str(source))
+        manifest = worktrees.capture_untracked_file_manifest(str(source))
         self.assertTrue(manifest["ok"], manifest)
         entries = [
-            workflows.ManifestEntry.model_validate(item) for item in manifest["entries"]
+            worktrees.ManifestEntry.model_validate(item) for item in manifest["entries"]
         ]
         (source / "second.txt").write_bytes(b"changed after capture")
 
-        result = workflows.copy_untracked_files_to_worktree(
+        result = worktrees.copy_untracked_files_to_worktree(
             str(source), str(target), entries
         )
 
@@ -50,15 +50,15 @@ class WorktreeFileCopyTests(WorktreeTestCase):
         directory = source / "notes"
         directory.mkdir()
         (directory / "draft.txt").write_bytes(b"draft")
-        manifest = workflows.capture_untracked_file_manifest(str(source))
+        manifest = worktrees.capture_untracked_file_manifest(str(source))
         self.assertTrue(manifest["ok"], manifest)
         entries = [
-            workflows.ManifestEntry.model_validate(item) for item in manifest["entries"]
+            worktrees.ManifestEntry.model_validate(item) for item in manifest["entries"]
         ]
         directory.rename(source / "saved-notes")
         directory.symlink_to(source / "saved-notes", target_is_directory=True)
 
-        result = workflows.copy_untracked_files_to_worktree(
+        result = worktrees.copy_untracked_files_to_worktree(
             str(source), str(target), entries
         )
 
@@ -74,13 +74,13 @@ class WorktreeFileCopyTests(WorktreeTestCase):
         (source / "first.txt").write_bytes(b"first")
         (source / "second.txt").write_bytes(b"second")
         (target / "second.txt").write_bytes(b"user content")
-        manifest = workflows.capture_untracked_file_manifest(str(source))
+        manifest = worktrees.capture_untracked_file_manifest(str(source))
         self.assertTrue(manifest["ok"], manifest)
         entries = [
-            workflows.ManifestEntry.model_validate(item) for item in manifest["entries"]
+            worktrees.ManifestEntry.model_validate(item) for item in manifest["entries"]
         ]
 
-        result = workflows.copy_untracked_files_to_worktree(
+        result = worktrees.copy_untracked_files_to_worktree(
             str(source), str(target), entries
         )
 
