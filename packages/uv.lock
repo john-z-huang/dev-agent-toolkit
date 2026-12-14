@@ -231,7 +231,7 @@ wheels = [
 
 [[package]]
 name = "dev-agent-toolkit-mcp-tools"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "tools" }
 dependencies = [
     { name = "anyio" },
@@ -252,7 +252,7 @@ requires-dist = [
 
 [[package]]
 name = "dev-agent-toolkit-server"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "server" }
 dependencies = [
     { name = "dev-agent-toolkit-mcp-tools" },
@@ -271,7 +271,7 @@ requires-dist = [
 
 [[package]]
 name = "dev-agent-toolkit-tools"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "cli" }
 dependencies = [
     { name = "anyio" },

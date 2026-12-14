@@ -1,6 +1,6 @@
 [project]
 name = "dev-agent-toolkit-server"
-version = "0.3.0"
+version = "0.4.0"
 description = "MCP server registration, instructions and tool schemas"
 requires-python = ">=3.11"
 dependencies = [
