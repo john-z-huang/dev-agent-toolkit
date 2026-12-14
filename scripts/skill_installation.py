@@ -24,7 +24,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 # Preserve the owner recorded by previously installed snapshots.
 OWNER = "dev-agent-toolkit-tools"
-LEGACY = "dev-agent-toolkit"
+TOOLKIT = "dev-agent-toolkit"
 SKILL = "local-mcp-tools"
 # Use the release allowlist without importing the server or its dependencies.
 _catalog = run_path(
@@ -54,7 +54,7 @@ def _manifest(data: bytes) -> dict:
             or type(value["schema"]) is not int
             or value["schema"] != 1
             or value["owner"] != OWNER
-            or value["skill"] not in (*SKILL_NAMES, LEGACY)
+            or value["skill"] not in (*SKILL_NAMES, TOOLKIT)
             or not isinstance(value["version"], str)
             or not 0 < len(value["version"]) <= 120
             or not isinstance(value["files"], dict)
@@ -83,6 +83,15 @@ def _manifest(data: bytes) -> dict:
         return value
     except (ValueError, TypeError, KeyError, UnicodeError):
         raise SkillError("Skill 清单无效；不执行写入") from None
+
+
+def _has_skill_name(entry: bytes, name: str) -> bool:
+    header = entry.split(b"---\n", 2)
+    return (
+        len(header) == 3
+        and not header[0]
+        and f"name: {name}".encode() in header[1].splitlines()
+    )
 
 
 def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes]]:
@@ -116,12 +125,7 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
         if total > MAX_BYTES or len(payload) >= MAX_FILES:
             raise SkillError("Skill 源超过文件数量或总大小上限")
         payload[name] = data
-    header = payload["SKILL.md"].split(b"---\n", 2)
-    if (
-        len(header) != 3
-        or header[0]
-        or f"name: {source.name}".encode() not in header[1].splitlines()
-    ):
+    if not _has_skill_name(payload["SKILL.md"], source.name):
         raise SkillError("Skill 名称与目录不一致")
     root = source.resolve()
     for name, data in payload.items():
@@ -161,7 +165,8 @@ def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
 
 
 def _target(raw: str | None, name: str = SKILL) -> Path:
-    raw = raw if raw is not None else str(Path.home() / ".agents" / "skills" / name)
+    if raw is None:
+        raw = str(Path.home() / ".agents" / "skills" / TOOLKIT / name)
     if not raw or "\x00" in raw or ".." in Path(raw).parts:
         raise SkillError("目标不能为空或含路径穿越")
     target = Path(os.path.abspath(Path(raw).expanduser()))
@@ -334,10 +339,6 @@ def _skill_preflight(
             )
         return None, None
     current, snapshot = _installed(target)
-    if current["skill"] == LEGACY:
-        raise SkillError(
-            "原 Skill 已拆分。保留旧目录，用 show --target 查看清单，再用 install --name 或 install --all 安装到新目录"
-        )
     if current["skill"] != name:
         raise SkillError("目标属于其他 Skill，拒绝更新")
     return current, snapshot
@@ -349,6 +350,102 @@ def _old_skill_snapshot_matches(stage: Path, before: dict | None) -> bool:
         return _snapshot(stage) == before
     except (SkillError, OSError):
         return False
+
+
+def _monolithic_snapshot(root: Path) -> dict | None:
+    """识别默认位置的旧单体。新布局的受管清单都位于子目录。"""
+    marker = root / MARKER
+    has_children = any((root / name).exists() for name in SKILL_NAMES)
+    if marker.exists():
+        if _manifest(_read_regular(marker))["skill"] != TOOLKIT:
+            raise SkillError("父目录属于其他 Skill，拒绝覆盖")
+        if has_children:
+            raise SkillError("父目录同时包含单体清单和子 Skill，拒绝整体覆盖")
+    else:
+        entry = root / "SKILL.md"
+        if not entry.exists():
+            return None
+        # 手工安装的旧版没有清单，用入口名称核实归属。
+        if not _has_skill_name(_read_regular(entry), TOOLKIT):
+            raise SkillError("父目录入口不属于 dev-agent-toolkit，拒绝覆盖")
+        if has_children:
+            return None
+    return _snapshot(root)
+
+
+def _write_navigation(root: Path) -> bool:
+    """导航仅用于本地安装，只列出已有入口，不参与 MCP 快照。"""
+    links = [
+        f"- [{name}]({name}/SKILL.md)\n"
+        for name in SKILL_NAMES
+        if not (root / name).is_symlink()
+        and not (root / name / "SKILL.md").is_symlink()
+        and (root / name / "SKILL.md").is_file()
+    ]
+    content = (
+        f"---\nname: {TOOLKIT}\ndescription: 查看本地已安装的 Dev Agent Toolkit 子 Skill 和入口。\n---\n\n"
+        "# Dev Agent Toolkit\n\n"
+        "每个子 Skill 都可以独立使用。按任务直接打开对应入口，查看操作指令和参考资料。\n\n"
+        + "".join(links)
+    ).encode()
+    entry = root / "SKILL.md"
+    if entry.exists() and _read_regular(entry) == content:
+        return False
+    with tempfile.NamedTemporaryFile(dir=root, delete=False) as stream:
+        try:
+            stream.write(content)
+            stream.flush()
+            os.replace(stream.name, entry)
+        finally:
+            Path(stream.name).unlink(missing_ok=True)
+    return True
+
+
+def _publish_skill(
+    target: Path,
+    before: dict | None,
+    manifest: dict,
+    payload: dict[str, bytes],
+    *,
+    with_parent: bool,
+):
+    """先构建完整目录，再原子发布。交换后核对旧目录，防止丢弃并发写入。"""
+    parent_identity = target.parent.stat()
+    stage = Path(
+        tempfile.mkdtemp(prefix=f".{target.name}.skill-stage-", dir=target.parent)
+    )
+    cleanup_snapshot = None
+    try:
+        child = stage
+        if with_parent:
+            child = stage / manifest["skill"]
+            child.mkdir()
+        _write_skill_stage(child, payload, manifest)
+        _, cleanup_snapshot = _installed(child)
+        if with_parent:
+            _write_navigation(stage)
+            cleanup_snapshot = _snapshot(stage)
+        _target(str(target))
+        if not os.path.samestat(target.parent.stat(), parent_identity) or (
+            before is not None and _snapshot(target) != before
+        ):
+            raise SkillError("发布前检测到并发目录修改；保留现有安装")
+        _publish(stage, target, exchange=before is not None)
+        if before is not None:
+            cleanup_snapshot = before
+            if not _old_skill_snapshot_matches(stage, before):
+                _publish(stage, target, exchange=True)
+                cleanup_snapshot = None
+                raise SkillError(
+                    f"检测到外部并发修改；已撤回更新，请核查暂存目录 {stage}"
+                )
+    finally:
+        if (
+            stage.exists()
+            and cleanup_snapshot is not None
+            and _snapshot(stage) == cleanup_snapshot
+        ):
+            shutil.rmtree(stage)
 
 
 def _manage_skill(
@@ -371,15 +468,6 @@ def _manage_skill(
         if not target.exists():
             return {**result, "status": "not_installed", "installed_version": None}
         current, _ = _installed(target)
-        if current["skill"] == LEGACY:
-            return {
-                **result,
-                "skill": LEGACY,
-                "status": "legacy",
-                "installed_version": current["version"],
-                "files": sorted(current["files"]),
-                "replacements": SKILL_NAMES,
-            }
         if current["skill"] != name:
             raise SkillError("目标属于其他 Skill，请用 --name 选择对应名称")
         return {
@@ -388,6 +476,10 @@ def _manage_skill(
             "installed_version": current["version"],
         }
     current, _ = _skill_preflight(action, target, name)
+    root = target.parent if raw_target is None else None
+    old_root = _monolithic_snapshot(root) if root is not None else None
+    if old_root is not None:
+        result["replace_directory"] = str(root)
     _rename_function()  # 写入前确认平台能力；文件系统支持由原子操作判定。
     if dry_run:
         old = current["files"] if current else {}
@@ -402,52 +494,32 @@ def _manage_skill(
             ),
             "remove": sorted(old.keys() - files.keys()),
         }
-    target.parent.mkdir(parents=True, exist_ok=True)
+    # 默认安装共享父级导航以及旧版单体的锁。显式目标仍独立发布。
+    lock_target = root or target
+    lock_target.parent.mkdir(parents=True, exist_ok=True)
     _target(str(target))
-    with _lock(target):
+    with _lock(lock_target):
         _, before = _skill_preflight(action, target, name)
-        if before == {**manifest["files"], MARKER: _digest(_manifest_bytes(manifest))}:
-            return {**result, "status": "unchanged", "changed": False}
-        parent_identity = target.parent.stat()
-        stage = Path(
-            tempfile.mkdtemp(prefix=f".{target.name}.skill-stage-", dir=target.parent)
-        )
-        cleanup_snapshot = None
-        try:
-            _write_skill_stage(stage, payload, manifest)
-            _, cleanup_snapshot = _installed(stage)
-            # 在发布前重复边界、目录身份与完整快照检查。
-            _, latest = _skill_preflight(action, target, name)
-            parent_now = target.parent.stat()
-            if latest != before or (parent_now.st_dev, parent_now.st_ino) != (
-                parent_identity.st_dev,
-                parent_identity.st_ino,
-            ):
-                raise SkillError("发布前检测到并发目录修改；保留现有安装")
-            _publish(stage, target, exchange=action == "update")
-            if action == "update":
-                cleanup_snapshot = before
-                old_matches = _old_skill_snapshot_matches(stage, before)
-                if not old_matches:
-                    # 交换后旧目录仍完整保存。发现非合作写入时撤回，并保留现场。
-                    _publish(stage, target, exchange=True)
-                    cleanup_snapshot = None
-                    raise SkillError(
-                        f"检测到外部并发修改；已撤回更新，请核查暂存目录 {stage}"
-                    )
-            return {
-                **result,
-                "status": "installed" if action == "install" else "updated",
-                "changed": True,
+        if root is not None and _monolithic_snapshot(root) != old_root:
+            raise SkillError("安装前父目录已变化，请重新预览")
+        if root is not None and (old_root is not None or not root.exists()):
+            _publish_skill(root, old_root, manifest, payload, with_parent=True)
+        else:
+            changed = before != {
+                **manifest["files"],
+                MARKER: _digest(_manifest_bytes(manifest)),
             }
-        finally:
-            # 不删除未知或被外部修改的内容；中断可能留下隐藏暂存副本，但正式目标始终完整。
-            if (
-                stage.exists()
-                and cleanup_snapshot is not None
-                and _snapshot(stage) == cleanup_snapshot
-            ):
-                shutil.rmtree(stage)
+            if changed:
+                _publish_skill(target, before, manifest, payload, with_parent=False)
+            if root is not None:
+                changed |= _write_navigation(root)
+            if not changed:
+                return {**result, "status": "unchanged", "changed": False}
+        return {
+            **result,
+            "status": "installed" if action == "install" else "updated",
+            "changed": True,
+        }
 
 
 def _manifest_bytes(manifest: dict) -> bytes:
@@ -467,12 +539,6 @@ def manage_selection(
     if all_skills and target is not None:
         raise SkillError("--target 只适用于单个 Skill，不能与 --all 合用")
     names = SKILL_NAMES if all_skills else (name or SKILL,)
-    legacy = Path.home() / ".agents" / "skills" / LEGACY
-    if target is None and legacy.exists():
-        print(
-            f"原 Skill 已拆分，保留 {legacy}。用 show --target 查看原文件，install --name 或 install --all 加 --dry-run 预览新文件。请重新核验授权。",
-            file=sys.stderr,
-        )
 
     def run(preview: bool) -> list[dict]:
         results = []
@@ -502,11 +568,16 @@ def main() -> int:
     )
     commands = parser.add_subparsers(dest="action", required=True)
     for action, description in (
-        ("install", "首次安装，拒绝覆盖现有目录"),
+        ("install", "安装子 Skill，直接覆盖默认位置的旧版单体目录，不留备份。"),
         ("update", "更新完整且未修改的受管安装"),
         ("show", "查看来源版本、目标状态和已安装版本"),
     ):
-        command = commands.add_parser(action, help=description)
+        command = commands.add_parser(
+            action,
+            help=description,
+            description=description,
+            epilog=f"默认目录 ~/.agents/skills/{TOOLKIT}/<name>/，父级 SKILL.md 仅提供导航。",
+        )
         selection = command.add_mutually_exclusive_group()
         selection.add_argument(
             "--name", choices=SKILL_NAMES, help=f"选择一个 Skill，默认 {SKILL}"
@@ -515,7 +586,8 @@ def main() -> int:
             "--all", action="store_true", help="显式选择全部 Skill，按目录分别发布"
         )
         command.add_argument(
-            "--target", help="单个 Skill 的完整目标目录，默认 ~/.agents/skills/<name>"
+            "--target",
+            help="单个 Skill 的完整目标目录，不生成父级导航",
         )
         if action != "show":
             command.add_argument(
