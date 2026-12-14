@@ -55,25 +55,31 @@ class MCPDistributionTests(unittest.TestCase):
             scripts = project / "scripts"
             scripts.mkdir()
             shutil.copy2(ROOT / "scripts" / "build.sh", scripts)
-            source = project / "skills/dev-agent-toolkit"
-            shutil.copytree(SOURCE, source)
-            entry = source / "SKILL.md"
+            source = project / "skills"
+            for original in SOURCE.glob("*/SKILL.md"):
+                shutil.copytree(
+                    original.parent,
+                    source / original.parent.name,
+                    ignore=shutil.ignore_patterns("__pycache__"),
+                )
+            github = source / "github-issues-and-pull-requests"
+            entry = github / "SKILL.md"
             entry.write_bytes(
                 entry.read_bytes().replace(
                     b"---\n", b"---\nmetadata:\n  revision: 'v2'\n", 1
                 )
             )
-            nested = source / "references/nested"
+            nested = github / "references/nested"
             nested.mkdir()
             (nested / "example.md").write_bytes("测试\r\n".encode())
             snapshot = {
-                "dev_agent_toolkit_server/_skill/"
+                "dev_agent_toolkit_server/_skills/"
                 + path.relative_to(source).as_posix(): path
                 for path in source.rglob("*")
                 if path.is_file()
             }
-            (source / ".local.md").write_text("not part of the release")
-            (source / "scripts/other.py").write_text("raise AssertionError()")
+            (github / ".local.md").write_text("not part of the release")
+            (github / "scripts/other.py").write_text("raise AssertionError()")
 
             def run(*argv):
                 result = subprocess.run(

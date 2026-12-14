@@ -39,15 +39,9 @@ DECISIONS_MODEL_DESCRIPTION = (
 RESPONSES_MODEL_DESCRIPTION = f"Responses 固定使用 {RESPONSES_MODEL_NAME}。"
 SERVER_INSTRUCTIONS = (
     """
-本服务只执行工具定义的开发操作。所有 `repo_path` 均为目标仓库或 worktree 的绝对根路径；先用只读审计确认准确目标。Agent 按实际动作、资源和用户授权选择工具；未知事实须核实，条件变化时只重新核查受影响部分。
+Code Agent 从 mcp-client-cli 的 registry list 选择已安装的服务，用 tools/list 发现工具，已知名称直接查 tools/schema，按参数 call。支持 Skills 时按任务从 skills/list 选取入口，已有 URI 可用 skills/get，按需 resources/read。读取不授予执行权限。
 
-**MCP Client CLI 调用与审批**
-
-Code Agent 使用 `mcp-client-cli` 调用已安装的本地服务。从 `registry list` 获取服务 ID，用 `request <服务 ID> tools/schema` 核对参数，再用 `call <服务 ID> <工具短名>` 调用。
-
-写入需要用户明确授权当前动作、目标和范围，并遵守宿主终端审批、沙箱及本地校验。写入审批以当前宿主的权限和配置为准。确认宿主没有单独的写入审批机制时，无需安装或模拟其他宿主的机制。实际拒绝、权限错误或审批状态未知时停止受影响操作。
-
-会话来源只接受真实 codex://threads/<小写标准UUID>。本服务不提供 read_thread 等宿主历史读取工具。缺少历史证据时仅暂停依赖该证据的部分。摘要指导及不要求来源的候选生成可跨宿主使用。
+先只读核实目标，repo_path 为仓库或 worktree 绝对根路径。逐项确认用户授权、权限、沙箱和工具校验。写入审批以当前宿主的权限和配置为准，确认无独立审批时无需安装或模拟其他宿主的机制。状态变化重查受影响条件，审批未知或拒绝时暂停。历史来源仅接受真实 codex://threads/<小写标准UUID>，本服务不提供 read_thread，证据缺失仅暂停依赖部分。
 
 **通用外发输入审核**
 
@@ -63,11 +57,6 @@ Code Agent 使用 `mcp-client-cli` 调用已安装的本地服务。从 `registr
 
 Git 查询在子命令前用 `--no-pager`；status 用全局 `--no-optional-locks`；diff/log/show 用 `--no-ext-diff --no-textconv` 并限制输出；branch/tag 仅用 `--list`，remote 用 `git remote` 列举。fetch 会写本地 refs。支持的 `gh issue/pr view/list` 查询显式传 `--repo owner/repo`，`gh repo view` 用位置参数。`gh api` REST 在已核实的只读 endpoint 指定仓库并显式用 `--method GET`（`-f`/`-F` 可能隐式选择 POST），GraphQL 仅用已审阅的 query。检查 helper、pager、alias、lazy fetch、凭据访问和文件输出等副作用；行为不明时暂停。
 
-合成命令形状（执行前将仓库路径、文件范围及编号替换为目标值并核验）：
-- `git --no-pager --no-optional-locks -C /workspace/repo status --short`
-- `git --no-pager --no-optional-locks -C /workspace/repo diff --no-ext-diff --no-textconv -- src/`
-- `gh api --method GET repos/example/project/issues/65 --jq '{number,title,state}'`
-
 **按当前动作选择能力**
 
 - 仓库查询：`audit_repository_state` 的 ok=true 仅表示本地状态读取成功；github/github_error 独立，不能当作 GitHub 核验成功。工具需要准确绝对 repo_path。
@@ -75,12 +64,12 @@ Git 查询在子命令前用 `--no-pager`；status 用全局 `--no-optional-lock
 - 基线与恢复：依据实际 base、发布状态和 expected OID，同步已发布分支用 merge，未发布用 rebase。受管理操作从 `audit_worktree_base_sync(remote=null)` 取得恢复 ID、HEAD 和最新指纹，再选择对应 continue/abort；仅 rebase continue 联网复核发布状态。
 - 暂存与提交：暂存要求精确路径及授权；提交要求实际 staged 内容已审阅、expected_paths 匹配、提交信息和适用检查通过。正常 Git hooks 保留。committed=true 且 ok=false 先核对已有提交，不重复执行。
 - GitHub：起草时分别保存并回读单行标题和 Markdown 正文。创建 Issue 或 PR 时，将已校验的两个定稿路径传入 title_file 和 body_file。创建工具只读取定稿并发布，不生成标题或正文。Issue 须有已核实标签，PR 须关联开放 Issue。推送、创建与合并各有独立条件，不因 remote 存在自动执行。created=true 且 ok=false 时先回读实际资源，不重复创建。合并和清理需要各自授权。
-- 会话与 Memory：`decide_codex_session_action` 只建议下一步；`prepare_codex_session_memory` 准备候选 payload。`serena_memory_tail_read` 和 `serena_memory_write_check` 离线读取启动项目的 `.serena/memories/`，调用前核实进程目录。持久化由独立获准的 Memory 能力完成。
+- 会话建议和摘要仅作候选。Memory 工具只读启动项目的 .serena/memories/，先核实目录，写入另需授权。
 - 判断与检查：`check_branch_names`、`check_commit_message`、`audit_issue_pr_policy` 通过本地硬检查后才调用 Decisions。
 - 候选内容：`generate_skill_content` 一次起草 issue、pr、commit_message、plan、handoff 或 session_summary。Issue/PR/提交信息已内置默认布局，无需传通用模板；自定义布局用 `output_format`。Issue/PR 使用最小充分的真实证据；交付已有改动时覆盖所有待交付的 git commit patch 和最终净 diff。默认中文，用户明确要求其他语言时提供 `language_override`。生成与语义审查分两次调用；`needs_revision` 不可发布。`generate_git_commit_message` 专用于单次提交起草，最终文本仍用 `check_commit_message`。
-- 多轮草稿：Issue/PR 用 `start_issue_pr_draft` 开始、`revise_issue_pr_draft` 修订、`get_issue_pr_draft` 查看、`close_issue_pr_draft` 释放。各轮复用同一个 CLI `--session`。服务进程退出后用已有事实重新开始。
+- Issue/PR 多轮起草用 start_issue_pr_draft，在同一 --session 修订、查看、关闭。
 - 公开网络搜索：`web_search` 查询公开资料并返回带来源摘要。提供最小公开问题并保留引用。
-- 运行版本与构建：通过 Client CLI 调用 `get_mcp_server_build_info`，查看实际处理请求的进程版本和构建源码提交 hash。安装更新后用单次调用或新会话核对版本和工具 Schema。
+- 更新后用新连接调用 get_mcp_server_build_info 核对版本、提交及工具 Schema。
 
 采用条件、网络访问和副作用以工具说明为准。检查通过或候选生成不授权后续写入；部分成功先回查实际状态。
 
