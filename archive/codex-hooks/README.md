@@ -2,7 +2,7 @@
 
 本目录保存历史运行时、注册脚本、专用测试和安装说明。该组件已退出维护。旧的根启动器参数 `--hooks-install` 和 `--hooks-update` 已撤下，归档目录不进入当前 MCP 发行包或 Skill 快照。以前安装的 uv tool 和本机宿主配置需要单独管理。仓库仍忽略旧安装器生成的本机配置文件，避免包含绝对路径的文件被提交。
 
-该组件将 [Skill 声明式合同](../../skills/dev-agent-toolkit/hooks/index.md) 中可观察、可确定的部分接入特定宿主的生命周期，依赖当时的事件协议和配置结构。其他宿主可直接使用 Skill，按各自的权限机制执行。
+该组件将 [Skill 声明式合同](../../README.md#按任务选择-skill) 中可观察、可确定的部分接入特定宿主的生命周期，依赖当时的事件协议和配置结构。其他宿主可直接使用 Skill，按各自的权限机制执行。
 
 ## 转化范围
 
@@ -42,7 +42,7 @@
 
 ### 进入条件
 
-需要在宿主的用户配置目录或指定项目目录安装、更新、合并或预览原生 Hooks。声明式合同随 Skill 快照部署，安装它们使用 [Skill 合同](../../skills/dev-agent-toolkit/hooks/install-skill.md)。
+需要在宿主的用户配置目录或指定项目目录安装、更新、合并或预览原生 Hooks。声明式合同随 Skill 快照部署，安装它们使用 [Skill 合同](../../skills/local-mcp-tools/hooks/install-skill.md)。
 
 ### 执行条件
 

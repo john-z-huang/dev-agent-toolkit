@@ -13,4 +13,4 @@ Python 代码必须用 `ruff format` 处理格式，禁止通过 Edit、补丁�
 | 运行格式化、静态检查、离线与冒烟测试 | [`.agents/verification.md`](.agents/verification.md) |
 | 构建/发布并核对交付内容与 `.agents/` 边界 | [`.agents/distribution.md`](.agents/distribution.md) |
 | 安装、使用与面向用户的说明 | [`README.md`](README.md)、[`INSTALL.md`](INSTALL.md) |
-| 交付 Skill 的入口与 Hooks 合同 | [`skills/dev-agent-toolkit/SKILL.md`](skills/dev-agent-toolkit/SKILL.md) |
+| 交付 Skill 的入口与 Hooks 合同 | [七个独立入口及适用条件](README.md#按任务选择-skill) |

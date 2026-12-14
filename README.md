@@ -4,9 +4,21 @@
 
 Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以沿用现有工作流程，在不同项目中复用开发指南和工具。
 
-[Skill](skills/dev-agent-toolkit/SKILL.md) 通过声明式 Hooks 说明每项操作的适用条件和检查要求。Agent 根据任务决定执行顺序，按需调用[本地 Python MCP 工具](INSTALL.md)。
+一个 MCP Server 发布七个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择，直接读取所需入口。查本地 MCP 用法时，读取 `skill://local-mcp-tools/SKILL.md` 即可。详见[客户端示例](INSTALL.md#通过-mcp-读取-skill)和[旧版迁移与实测](docs/skills.md)。
 
-MCP Server 随包提供同版本的只读 Skill。支持 [Skills 扩展（SEP-2640）](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可以[通过 MCP 查询并按需读取](INSTALL.md#通过-mcp-读取-skill)，无需预先安装本地 Skill。
+## 按任务选择 Skill
+
+| 独立 Skill | 何时选择 | 直接查阅 |
+|---|---|---|
+| [`local-mcp-tools`](skills/local-mcp-tools/SKILL.md) | 发现和调用本地 MCP 工具，管理 Toolkit、Skill 和 MCP 的安装与更新。 | [install-skill](skills/local-mcp-tools/hooks/install-skill.md)、[install-tooling](skills/local-mcp-tools/hooks/install-tooling.md)、[updated-local-mcp](skills/local-mcp-tools/hooks/updated-local-mcp.md) |
+| [`git-repository-workflows`](skills/git-repository-workflows/SKILL.md) | 检查分支和暂存改动，创建 Git 提交，管理工作树并处理同步与冲突。 | [git-commit](skills/git-repository-workflows/hooks/git-commit.md)、[worktree](skills/git-repository-workflows/hooks/worktree.md) |
+| [`github-issues-and-pull-requests`](skills/github-issues-and-pull-requests/SKILL.md) | 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。 | [github-delivery](skills/github-issues-and-pull-requests/hooks/github-delivery.md) |
+| [`code-analysis-and-editing`](skills/code-analysis-and-editing/SKILL.md) | 用 Serena 理解代码、文档与依赖，修改项目文件并验证页面。 | [code-understanding](skills/code-analysis-and-editing/hooks/code-understanding.md)、[project-change](skills/code-analysis-and-editing/hooks/project-change.md) |
+| [`shell-commands-and-runtimes`](skills/shell-commands-and-runtimes/SKILL.md) | 准备 Shell、Python、Node.js 和 Modal 环境，执行命令、格式化和静态检查。 | [environment](skills/shell-commands-and-runtimes/hooks/environment.md) |
+| [`api-input-review-and-content-generation`](skills/api-input-review-and-content-generation/SKILL.md) | 在外发前审核输入，使用 OpenAI 判断和生成工具，并处理重试或拒绝。 | [external-api](skills/api-input-review-and-content-generation/hooks/external-api.md) |
+| [`session-history-and-memory`](skills/session-history-and-memory/SKILL.md) | 核实历史会话来源，提取事实、生成交接摘要并管理项目记忆。 | [session-facts](skills/session-history-and-memory/hooks/session-facts.md) |
+
+声明式 Hooks 保留进入、执行、离开和重新进入条件。提交并创建 PR 时同时满足 Git 和 GitHub 条件。用外部 API 起草时再核对外发审核。Agent 按动作选择，状态变化只复核受影响条件。读取、审批和授权彼此独立。
 
 ## 主要功能
 
