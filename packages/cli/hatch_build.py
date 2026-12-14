@@ -5,6 +5,7 @@ import re
 import subprocess
 import tempfile
 from pathlib import Path
+from runpy import run_path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
@@ -65,6 +66,17 @@ class CustomBuildHook(BuildHookInterface):
                     package if self.target_name == "wheel" else f"src/{package}"
                 )
                 build_data["force_include"][str(source)] = destination
+                if member == "server":
+                    # Load the standalone selector without importing the server
+                    # (and its runtime dependencies) into the build environment.
+                    select_files = run_path(str(source / "skill_files.py"))[
+                        "skill_files"
+                    ]
+                    skill = root.parent.parent / "skills/dev-agent-toolkit"
+                    for name, path in select_files(skill).items():
+                        build_data["force_include"][str(path)] = (
+                            f"{destination}/_skill/{name}"
+                        )
 
         commit = _source_git_commit(root)
         if commit is None:

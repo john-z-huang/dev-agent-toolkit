@@ -7,11 +7,12 @@ from dev_agent_toolkit_tools.build_info import SERVER_VERSION
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.mcpserver.server import Context
-from mcp.types import Tool
+from mcp.types import Resource, Tool
 from pydantic import ValidationError
 
 from .instructions import SERVER_DESCRIPTION, SERVER_INSTRUCTIONS
 from .registration import register_tools
+from .skills import ENTRY_URI, SkillsExtension
 
 _COMMIT_MESSAGE_TOOL = "generate_git_commit_message"
 _INVALID_ARGUMENTS = "Invalid tool arguments; review the published input schema."
@@ -19,6 +20,12 @@ _INVALID_ARGUMENTS = "Invalid tool arguments; review the published input schema.
 
 class _SafeMCPServer(MCPServer):
     """Hide rejected argument values from tool errors and server logs."""
+
+    async def list_resources(self) -> list[Resource]:
+        # Supporting files remain readable by URI without flooding discovery.
+        return [
+            item for item in await super().list_resources() if item.uri == ENTRY_URI
+        ]
 
     async def list_tools(self) -> list[Tool]:
         tools = await super().list_tools()
@@ -47,6 +54,7 @@ def create_server() -> MCPServer:
         description=SERVER_DESCRIPTION,
         instructions=SERVER_INSTRUCTIONS,
         version=SERVER_VERSION or "",
+        extensions=[SkillsExtension()],
     )
     register_tools(server)
     return server

@@ -1,5 +1,6 @@
-"""The standalone server wheel must be rebuildable without a checkout or Skill."""
+"""Rebuild and run the standalone server wheel outside the checkout."""
 
+import asyncio
 import configparser
 import shutil
 import subprocess
@@ -10,6 +11,10 @@ import tomllib
 import unittest
 import zipfile
 from pathlib import Path
+
+from mcp import StdioServerParameters
+
+from packages.cli.tests.test_skills_stdio import SOURCE, check_snapshot
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -50,6 +55,25 @@ class MCPDistributionTests(unittest.TestCase):
             scripts = project / "scripts"
             scripts.mkdir()
             shutil.copy2(ROOT / "scripts" / "build.sh", scripts)
+            source = project / "skills/dev-agent-toolkit"
+            shutil.copytree(SOURCE, source)
+            entry = source / "SKILL.md"
+            entry.write_bytes(
+                entry.read_bytes().replace(
+                    b"---\n", b"---\nmetadata:\n  revision: 'v2'\n", 1
+                )
+            )
+            nested = source / "references/nested"
+            nested.mkdir()
+            (nested / "example.md").write_bytes("测试\r\n".encode())
+            snapshot = {
+                "dev_agent_toolkit_server/_skill/"
+                + path.relative_to(source).as_posix(): path
+                for path in source.rglob("*")
+                if path.is_file()
+            }
+            (source / ".local.md").write_text("not part of the release")
+            (source / "scripts/other.py").write_text("raise AssertionError()")
 
             def run(*argv):
                 result = subprocess.run(
@@ -88,6 +112,7 @@ class MCPDistributionTests(unittest.TestCase):
             with tarfile.open(sdist) as archive:
                 names = {name.partition("/")[2] for name in archive.getnames()}
                 self.assertIn("git-commit.txt", names)
+                self.assertTrue({"src/" + name for name in snapshot} <= names)
                 self.assertFalse(
                     any(
                         name.startswith(
@@ -129,7 +154,9 @@ class MCPDistributionTests(unittest.TestCase):
                     "Requires-Dist: dev-agent-toolkit-",
                     archive.read(info + "METADATA").decode(),
                 )
-                expected = set()
+                expected = set(snapshot)
+                for name, path in snapshot.items():
+                    self.assertEqual(archive.read(name), path.read_bytes())
                 for src in package.glob("*/src"):
                     for path in src.glob("dev_agent_toolkit_*/**/*"):
                         if path.suffix in {".py", ".json"}:
@@ -142,6 +169,33 @@ class MCPDistributionTests(unittest.TestCase):
                         Path(name).name for name in names
                     )
                 )
+
+            home = root / "isolated"
+            home.mkdir()
+            bin_dir = home / "venv/bin"
+            run(
+                "uv",
+                "venv",
+                "--offline",
+                "--python",
+                sys.executable,
+                str(bin_dir.parent),
+            )
+            run(
+                "uv",
+                "pip",
+                "install",
+                "--offline",
+                "--python",
+                str(bin_dir / "python"),
+                str(wheel),
+            )
+            server = StdioServerParameters(
+                command=str(bin_dir / "dev-agent-toolkit-tools"),
+                cwd=home,
+                env={"HOME": str(home), "PYTHONPATH": "", "PYTHONNOUSERSITE": "1"},
+            )
+            asyncio.run(check_snapshot(self, server, source, set(snapshot.values())))
 
     def test_server_dependencies_cover_bundled_packages(self):
         package = ROOT / "packages"
