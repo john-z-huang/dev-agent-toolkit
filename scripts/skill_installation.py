@@ -4,6 +4,7 @@ macOS/Linux 使用内核 no-replace / exchange 原语发布完整目录。合作
 同目标的持久锁串行化；不把该锁描述为对恶意外部文件写入者的隔离机制。
 """
 
+import argparse
 import ctypes
 import errno
 import hashlib
@@ -16,10 +17,11 @@ import sys
 import tempfile
 import tomllib
 from contextlib import contextmanager
-from importlib.resources import files
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+ROOT = Path(__file__).resolve().parents[1]
+# Preserve the owner recorded by previously installed snapshots.
 OWNER = "dev-agent-toolkit-tools"
 SKILL = "dev-agent-toolkit"
 MARKER = ".dev-agent-toolkit-skill.json"
@@ -76,22 +78,8 @@ def _manifest(data: bytes) -> dict:
         raise SkillError("Skill 清单无效；不执行写入") from None
 
 
-def _bundle() -> tuple[dict, dict[str, bytes]]:
-    root = files("dev_agent_toolkit_tools").joinpath("skill_bundle")
-    try:
-        manifest = _manifest(root.joinpath("manifest.json").read_bytes())
-        payload = {name: root.joinpath(name).read_bytes() for name in manifest["files"]}
-    except (OSError, UnicodeError):
-        raise SkillError("发布包缺少 Skill 资源；请从完整 wheel 安装工具") from None
-    if sum(map(len, payload.values())) > MAX_BYTES or any(
-        _digest(data) != manifest["files"][name] for name, data in payload.items()
-    ):
-        raise SkillError("发布包 Skill 资源完整性检查失败")
-    return manifest, payload
-
-
 def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes]]:
-    """Build the same validated snapshot from source for installation and packaging."""
+    """Validate the checkout and assemble a managed Skill snapshot."""
     if source.is_symlink() or not (source / "SKILL.md").is_file():
         raise SkillError("缺少完整 Skill 指令源")
     payload = {}
@@ -139,13 +127,13 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
 
 def _checkout_bundle(root: Path) -> tuple[dict, dict[str, bytes]]:
     try:
-        with (root / "mcp-server" / "pyproject.toml").open("rb") as config:
+        with (root / "packages" / "cli" / "pyproject.toml").open("rb") as config:
             version = tomllib.load(config)["project"]["version"]
         if not isinstance(version, str):
             raise ValueError
     except (KeyError, OSError, TypeError, ValueError):
         raise SkillError(
-            "无法从 checkout 的 mcp-server/pyproject.toml 读取版本"
+            "无法从 checkout 的 packages/cli/pyproject.toml 读取版本"
         ) from None
     return load_skill_source(root / "skills" / SKILL, version)
 
@@ -214,7 +202,7 @@ def _snapshot(target: Path) -> dict[str, str]:
 
 def _installed(target: Path) -> tuple[dict, dict[str, str]]:
     if not target.is_dir():
-        raise SkillError("目标尚未安装；请先使用 skills install")
+        raise SkillError("目标尚未安装；请先运行 /bin/bash scripts/skills.sh install")
     try:
         data = _read_regular(target / MARKER)
     except FileNotFoundError:
@@ -284,7 +272,7 @@ def manage_skill(
     raw_target: str | None = None,
     *,
     dry_run: bool = False,
-    source_root: Path | None = None,
+    source_root: Path = ROOT,
 ) -> dict:
     try:
         return _manage_skill(
@@ -316,7 +304,9 @@ def _skill_preflight(action: str, target: Path) -> tuple[dict | None, dict | Non
     _target(str(target))
     if action == "install":
         if target.exists():
-            raise SkillError("目标已存在；受管安装请使用 skills update")
+            raise SkillError(
+                "目标已存在；受管安装请运行 /bin/bash scripts/skills.sh update"
+            )
         return None, None
     return _installed(target)
 
@@ -330,13 +320,11 @@ def _old_skill_snapshot_matches(stage: Path, before: dict | None) -> bool:
 
 
 def _manage_skill(
-    action: str, raw_target: str | None, *, dry_run: bool, source_root: Path | None
+    action: str, raw_target: str | None, *, dry_run: bool, source_root: Path
 ) -> dict:
     if action not in {"install", "update", "show"}:
         raise SkillError("未知 Skill 操作")
-    manifest, payload = (
-        _bundle() if source_root is None else _checkout_bundle(source_root)
-    )
+    manifest, payload = _checkout_bundle(source_root)
     target = _target(raw_target)
     result = {
         "ok": True,
@@ -410,3 +398,40 @@ def _manifest_bytes(manifest: dict) -> bytes:
     return (
         json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n"
     ).encode("utf-8")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        prog="skills.sh", description="从当前源码仓库管理 Skill 快照"
+    )
+    commands = parser.add_subparsers(dest="action", required=True)
+    for action, description in (
+        ("install", "首次安装，拒绝覆盖现有目录"),
+        ("update", "更新完整且未修改的受管安装"),
+        ("show", "查看来源版本、目标状态和已安装版本"),
+    ):
+        command = commands.add_parser(action, help=description)
+        command.add_argument(
+            "--target", help=f"完整目标目录，默认 ~/.agents/skills/{SKILL}"
+        )
+        if action != "show":
+            command.add_argument(
+                "--dry-run", action="store_true", help="仅预检，不写入"
+            )
+    args = parser.parse_args()
+    try:
+        result = manage_skill(
+            args.action, args.target, dry_run=getattr(args, "dry_run", False)
+        )
+    except SkillError as error:
+        print(
+            json.dumps({"ok": False, "error": str(error)}, ensure_ascii=False),
+            file=sys.stderr,
+        )
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

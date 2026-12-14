@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import tempfile
@@ -8,7 +9,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from dev_agent_toolkit_tools.services import skill_installation as service
+SCRIPT = Path(__file__).resolve().parents[1] / "skill_installation.py"
+spec = importlib.util.spec_from_file_location("skill_installation", SCRIPT)
+assert spec and spec.loader
+service = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(service)
 
 
 def bundle(version="1", text=b"# Test Skill\n"):
@@ -31,7 +36,9 @@ class SkillInstallationTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve()
         self.target = self.root / "skills" / service.SKILL
-        self.bundle_patch = patch.object(service, "_bundle", return_value=bundle())
+        self.bundle_patch = patch.object(
+            service, "_checkout_bundle", return_value=bundle()
+        )
         self.bundle_patch.start()
         self.addCleanup(self.bundle_patch.stop)
 
@@ -45,7 +52,9 @@ class SkillInstallationTests(unittest.TestCase):
         with self.assertRaises(service.SkillError):
             self.manage("install")
         self.assertEqual(self.manage("update")["status"], "unchanged")
-        with patch.object(service, "_bundle", return_value=bundle("2", b"new")):
+        with patch.object(
+            service, "_checkout_bundle", return_value=bundle("2", b"new")
+        ):
             self.assertEqual(self.manage("show")["installed_version"], "1")
             self.assertEqual((self.target / "SKILL.md").read_bytes(), old)
             self.manage("update", dry_run=True)
@@ -59,7 +68,7 @@ class SkillInstallationTests(unittest.TestCase):
 
     def test_checkout_install_and_update_use_current_source(self):
         checkout = self.root / "checkout"
-        project = checkout / "mcp-server"
+        project = checkout / "packages" / "cli"
         source = checkout / "skills" / service.SKILL
         project.mkdir(parents=True)
         source.mkdir(parents=True)
@@ -67,6 +76,7 @@ class SkillInstallationTests(unittest.TestCase):
         document = source / "SKILL.md"
         document.write_bytes(b"# Checkout skill\n")
 
+        self.bundle_patch.stop()
         preview = self.manage("install", source_root=checkout, dry_run=True)
         self.assertEqual(preview["package_version"], "2.3.4")
         self.assertFalse(self.target.exists())
@@ -110,7 +120,7 @@ class SkillInstallationTests(unittest.TestCase):
             service.manage_skill("install")
             self.assertEqual(service.manage_skill("show")["target"], str(expected))
             with patch.object(
-                service, "_bundle", return_value=bundle("2", b"new snapshot")
+                service, "_checkout_bundle", return_value=bundle("2", b"new snapshot")
             ):
                 service.manage_skill("update")
             self.assertEqual((expected / "SKILL.md").read_bytes(), b"new snapshot")
@@ -174,7 +184,7 @@ class SkillInstallationTests(unittest.TestCase):
         self.manage("install")
         before = service._snapshot(self.target)
         with (
-            patch.object(service, "_bundle", return_value=bundle("2", b"new")),
+            patch.object(service, "_checkout_bundle", return_value=bundle("2", b"new")),
             patch.object(
                 service, "_publish", side_effect=service.SkillError("simulated failure")
             ),
@@ -210,7 +220,7 @@ class SkillInstallationTests(unittest.TestCase):
             raise KeyboardInterrupt
 
         with (
-            patch.object(service, "_bundle", return_value=bundle("2", b"new")),
+            patch.object(service, "_checkout_bundle", return_value=bundle("2", b"new")),
             patch.object(service, "_publish", side_effect=interrupted),
             self.assertRaises(KeyboardInterrupt),
         ):
@@ -229,7 +239,7 @@ class SkillInstallationTests(unittest.TestCase):
             return result
 
         with (
-            patch.object(service, "_bundle", return_value=bundle("2", b"new")),
+            patch.object(service, "_checkout_bundle", return_value=bundle("2", b"new")),
             patch.object(service, "_installed", side_effect=edit_when_staged),
             self.assertRaises(service.SkillError),
         ):
@@ -246,7 +256,7 @@ class SkillInstallationTests(unittest.TestCase):
             publish(source, target, exchange=exchange)
 
         with (
-            patch.object(service, "_bundle", return_value=bundle("2", b"new")),
+            patch.object(service, "_checkout_bundle", return_value=bundle("2", b"new")),
             patch.object(service, "_publish", side_effect=edit_before_swap),
             self.assertRaises(service.SkillError),
         ):

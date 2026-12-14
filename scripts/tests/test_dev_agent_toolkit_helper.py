@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-LAUNCHER = Path(__file__).resolve().parents[1] / "dev-agent-toolkit"
+LAUNCHER = Path(__file__).resolve().parents[2] / "dev-agent-toolkit-helper"
 
 
 @unittest.skipUnless(Path("/bin/bash").is_file(), "requires Bash")
-class SetupLauncherTests(unittest.TestCase):
+class ToolkitHelperTests(unittest.TestCase):
     def test_uv_operations_forward_only_the_selected_command(self) -> None:
         with tempfile.TemporaryDirectory(prefix="uv launcher ") as directory:
             root = Path(directory).resolve()
@@ -24,27 +24,17 @@ class SetupLauncherTests(unittest.TestCase):
             server_build = [
                 "build",
                 "--managed-python",
-                str(LAUNCHER.parent / "mcp-server"),
+                str(LAUNCHER.parent / "packages" / "cli"),
                 "--out-dir",
                 str(LAUNCHER.parent / "dist"),
             ]
-            for operation, options, command in (
-                ("--mcp-server-build", ["--wheel"], server_build),
-                ("--uv-build", ["--wheel"], server_build),
-                (
-                    "--mcp-server-install",
-                    ["--force", "dist with spaces/package.whl"],
-                    install,
-                ),
-                (
-                    "--uv-tool-install",
-                    ["--force", "dist with spaces/package.whl"],
-                    install,
-                ),
+            for action, options, command in (
+                ("build", ["--wheel"], server_build),
+                ("install", ["--force", "dist with spaces/package.whl"], install),
             ):
-                with self.subTest(operation=operation):
+                with self.subTest(action=action):
                     result = subprocess.run(
-                        [str(LAUNCHER), operation, *options],
+                        [str(LAUNCHER), "mcp", action, *options],
                         cwd=root,
                         env={**os.environ, "PATH": f"{root}:/usr/bin:/bin"},
                         capture_output=True,
@@ -81,57 +71,55 @@ class SetupLauncherTests(unittest.TestCase):
             env = {
                 **os.environ,
                 "PATH": f"{root}:/usr/bin:/bin",
-                "EXPECTED_PROJECT": str(checkout / "mcp-server"),
+                "EXPECTED_PROJECT": str(checkout / "packages" / "cli"),
                 "PROJECT_VERSION": version,
             }
             wheel = dist / f"dev_agent_toolkit_tools-{version}-py3-none-any.whl"
-            for install in ("--mcp-server-install", "--uv-tool-install"):
-                command = [str(launcher), install]
-                with self.subTest(install=install, wheel="missing"):
+            command = [str(launcher), "mcp", "install"]
+            result = subprocess.run(
+                command, cwd=root, env=env, capture_output=True, check=False
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(f"./{LAUNCHER.name} mcp build".encode(), result.stderr)
+            self.assertEqual(result.stdout, b"")
+
+            wheel.touch()
+            for options in ([], ["--force"]):
+                with self.subTest(options=options):
                     result = subprocess.run(
-                        command, cwd=root, env=env, capture_output=True, check=False
+                        [*command, *options],
+                        cwd=root,
+                        env=env,
+                        capture_output=True,
+                        check=False,
                     )
-                    self.assertEqual(result.returncode, 1)
-                    self.assertIn(
-                        b"./dev-agent-toolkit --mcp-server-build", result.stderr
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(
+                        result.stdout.decode().split("\0")[:-1],
+                        ["tool", "install", "--managed-python", *options, str(wheel)],
                     )
-                    self.assertEqual(result.stdout, b"")
 
-                wheel.touch()
-                for options in ([], ["--force"]):
-                    with self.subTest(install=install, options=options):
-                        result = subprocess.run(
-                            [*command, *options],
-                            cwd=root,
-                            env=env,
-                            capture_output=True,
-                            check=False,
-                        )
-                        self.assertEqual(result.returncode, 0, result.stderr)
-                        self.assertEqual(
-                            result.stdout.decode().split("\0")[:-1],
-                            [
-                                "tool",
-                                "install",
-                                "--managed-python",
-                                *options,
-                                str(wheel),
-                            ],
-                        )
-                wheel.unlink()
-
-    def test_help_only_advertises_server_build_commands(self) -> None:
-        result = subprocess.run(
-            [str(LAUNCHER), "--help"],
-            capture_output=True,
-            check=False,
-            encoding="utf-8",
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("dev_agent_toolkit_tools（MCP Server）", result.stdout)
-        self.assertIn("--mcp-server-build", result.stdout)
-        self.assertIn("--mcp-server-install", result.stdout)
-        self.assertNotIn("mcp-client", result.stdout)
+    def test_help_lists_only_the_requested_groups(self) -> None:
+        for args in ([], ["--help"], ["mcp", "-h"], ["skills", "--help"]):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [str(LAUNCHER), *args], capture_output=True, text=True, check=True
+                )
+                self.assertIn(f"/bin/bash ./{LAUNCHER.name} ", result.stdout)
+                for command in (
+                    "mcp build",
+                    "mcp install",
+                    "skills install",
+                    "skills update",
+                    "skills show",
+                ):
+                    self.assertEqual(
+                        command in result.stdout,
+                        len(args) < 2 or command.startswith(args[0] + " "),
+                    )
+                self.assertNotIn("mcp-client", result.stdout)
+                self.assertNotIn("--mcp-server-", result.stdout)
+                self.assertNotIn("--skills-", result.stdout)
 
     def test_python_lookup_failure_does_not_fall_back_to_installed_manager(
         self,
@@ -141,24 +129,27 @@ class SetupLauncherTests(unittest.TestCase):
             uv = root / "uv"
             uv.write_text("#!/bin/bash\nexit 19\n", encoding="utf-8")
             uv.chmod(0o755)
-            cli = root / "dev-agent-toolkit"
+            cli = root / LAUNCHER.name
             cli.write_text("#!/bin/bash\nexit 99\n", encoding="utf-8")
             cli.chmod(0o755)
             result = subprocess.run(
-                [str(LAUNCHER), "--skills-update", "--dry-run"],
+                [str(LAUNCHER), "skills", "update", "--dry-run"],
                 env={**os.environ, "PATH": f"{root}:/usr/bin:/bin"},
                 capture_output=True,
                 check=False,
             )
             self.assertEqual(result.returncode, 19, result.stderr)
 
-    def test_document_operations_run_checkout_python_without_installing_tools(
+    def test_skills_actions_run_checkout_python_without_installing_tools(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             checkout = root / "checkout with spaces"
-            checkout.mkdir()
+            (checkout / "scripts").mkdir(parents=True)
+            shutil.copy2(
+                LAUNCHER.parent / "scripts" / "skills.sh", checkout / "scripts"
+            )
             launcher = checkout / LAUNCHER.name
             shutil.copy2(LAUNCHER, launcher)
             uv = root / "uv"
@@ -170,7 +161,7 @@ class SetupLauncherTests(unittest.TestCase):
             )
             python = root / "document python"
             python.write_text(
-                '#!/bin/bash\nprintf "%s\\0" "$PYTHONPATH" "$@"\nexit 24\n',
+                '#!/bin/bash\nprintf "%s\\0" "$@"\nexit 24\n',
                 encoding="utf-8",
             )
             for executable in (uv, python):
@@ -182,15 +173,15 @@ class SetupLauncherTests(unittest.TestCase):
                 "CALL_LOG": str(log),
                 "DOCUMENT_PYTHON": str(python),
             }
-            for operation, command, options in (
-                ("--skills-install", ["skills", "install"], ["--target", "a b/*"]),
-                ("--skills-update", ["skills", "update"], ["--dry-run"]),
-                ("--skills-show", ["skills", "show"], []),
+            for action, options in (
+                ("install", ["--target", "a b/*"]),
+                ("update", ["--dry-run"]),
+                ("show", []),
             ):
-                with self.subTest(operation=operation):
+                with self.subTest(action=action):
                     log.write_bytes(b"")
                     result = subprocess.run(
-                        ["/bin/bash", str(launcher), operation, *options],
+                        ["/bin/bash", str(launcher), "skills", action, *options],
                         cwd=root,
                         env=environment,
                         capture_output=True,
@@ -210,21 +201,37 @@ class SetupLauncherTests(unittest.TestCase):
                     self.assertEqual(
                         result.stdout.decode().split("\0")[:-1],
                         [
-                            str(checkout / "mcp-server"),
                             "-B",
-                            "-P",
+                            "-I",
                             "-S",
-                            "-m",
-                            "dev_agent_toolkit_tools.cli",
-                            "--source-root",
-                            str(checkout),
-                            *command,
+                            str(checkout / "scripts" / "skill_installation.py"),
+                            action,
                             *options,
                         ],
                     )
 
+    def test_missing_and_misplaced_actions_are_rejected_before_dispatch(self) -> None:
+        for args in (["mcp"], ["skills"], ["mcp", "update"], ["skills", "build"]):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [str(LAUNCHER), *args],
+                    env={"PATH": "/usr/bin:/bin"},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(" ".join(args), result.stderr)
+
     def test_removed_options_are_rejected(self) -> None:
         for operation in (
+            "--mcp-server-build",
+            "--mcp-server-install",
+            "--uv-build",
+            "--uv-tool-install",
+            "--skills-install",
+            "--skills-update",
+            "--skills-show",
             "--server",
             "--env-only",
             "--mcp-client-build",
@@ -238,6 +245,7 @@ class SetupLauncherTests(unittest.TestCase):
             with self.subTest(operation=operation):
                 result = subprocess.run(
                     ["/bin/bash", str(LAUNCHER), operation],
+                    env={"PATH": "/usr/bin:/bin"},
                     capture_output=True,
                     check=False,
                 )
@@ -257,7 +265,8 @@ class SetupLauncherTests(unittest.TestCase):
                 [
                     "/bin/bash",
                     str(LAUNCHER),
-                    "--skills-install",
+                    "skills",
+                    "install",
                     "--target",
                     str(target),
                 ],

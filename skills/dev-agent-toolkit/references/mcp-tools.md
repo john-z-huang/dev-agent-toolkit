@@ -11,9 +11,9 @@ Toolkit 服务的本地 STDIO 启动命令为 `dev-agent-toolkit-tools`。本目
 从核实的仓库根目录运行下列示例。示例假设注册表中的服务 ID 为 `dev-agent-toolkit-tools`。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli registry list'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli request dev-agent-toolkit-tools tools/schema --json "$1"' _ '{"name":"check_staged_changes"}'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call dev-agent-toolkit-tools check_staged_changes --arg repo_path "$PWD"'
+/bin/bash -c 'exec mcp-client-cli registry list'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools tools/schema --json "$1"' _ '{"name":"check_staged_changes"}'
+/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools check_staged_changes --arg repo_path "$PWD"'
 ```
 
 `call` 和 `request` 默认使用单次连接。项目切换、分页游标及多轮草稿依赖下游状态时，使用 `session open <服务 ID>`，后续调用传同一个 `--session <ID>`，完成后用 `session close <ID>` 回收连接。
@@ -22,19 +22,15 @@ Toolkit 服务的本地 STDIO 启动命令为 `dev-agent-toolkit-tools`。本目
 
 ## 提交草稿
 
-从已核实的仓库根目录运行 Toolkit 专用的 `dev-agent-toolkit commit draft`，给草稿选择一个新的仓库外文件路径。Toolkit 调用已安装的 MCP Client CLI，向注册表中的服务只传 `repo_path`，并只保存可采用的候选。默认服务 ID 为 `dev-agent-toolkit-tools`，其他服务 ID 用 `--server` 指定。
+在已核实的仓库根目录暂存改动后，通过本地 MCP Client 生成候选。示例服务 ID 为 `dev-agent-toolkit-tools`。
 
 ```bash
-/bin/bash -c 'exec dev-agent-toolkit commit draft "$1"' _ '/tmp/toolkit-commit-draft.json'
+/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools generate_git_commit_message --arg repo_path "$PWD"'
 ```
 
-核对消息和实际暂存内容，完成项目检查并获得提交授权后，显式执行下一步。
-
-```bash
-/bin/bash -c 'exec dev-agent-toolkit commit apply "$1"' _ '/tmp/toolkit-commit-draft.json'
-```
-
-Toolkit 对同一个草稿执行分支、暂存区和提交信息检查，再通过 MCP Client 提交。快照比对涵盖分支、HEAD、暂存路径和暂存指纹。快照变更需重新生成并审阅。使用独立注册表时，两次命令均在 `commit` 后传同一个 `--registry`。按 [恢复 Hook](../hooks/recovery.md) 处理提交结果不明的情况。
+1. 核对 `result.structuredContent` 中的 `ok` 和 `adoptable` 均为 `true`。对照实际暂存内容审阅 `message`，保留同次返回的 `staged_paths` 与 `snapshot`。
+2. 按[暂存与提交](../hooks/git-commit.md)完成分支、暂存区和最终提交信息检查。获得提交授权后，通过同一服务调用 `commit_repository_changes`，用 `--stdin` 或 `--file` 传递 JSON 对象。传入同一 `repo_path`、审阅后的 `message`，将 `staged_paths` 原样传作 `expected_paths`，将 `snapshot` 原样传作 `expected_snapshot`。
+3. 服务会在提交前比对分支、HEAD、暂存路径和暂存指纹。快照变化时重新生成并审阅。提交结果不明时按[恢复 Hook](../hooks/recovery.md)核对。
 
 ## 正在运行的 MCP 构建信息
 
@@ -108,7 +104,7 @@ Toolkit 对同一个草稿执行分支、暂存区和提交信息检查，再通
 | 工具 | 输入 | 固定动作与边界 |
 |---|---|---|
 | `stage_repository_paths` | `repo_path`, `paths` | 按显式相对文件路径暂存；拒绝绝对路径、路径穿越、目录、符号链接、重复项和已有暂存内容；只允许经过 index 核验的已跟踪删除；暂存后复核路径集合完全一致。整文件操作，不支持 hunk。 |
-| `commit_repository_changes` | `repo_path`, `message`, `expected_paths` | 要求暂存路径与预期集合精确一致，提交信息符合固定格式且 `git diff --cached --check` 通过；调用固定 `git commit -m`，不跳过 hooks，并回读提交 SHA、message、文件和状态。 |
+| `commit_repository_changes` | `repo_path`, `message`, `expected_paths`, `expected_snapshot?` | 采用生成的草稿时传入原始快照。要求暂存路径与预期集合精确一致，提交信息符合固定格式且 `git diff --cached --check` 通过；调用固定 `git commit -m`，不跳过 hooks，并回读提交 SHA、message、文件和状态。 |
 | `switch_repository_branch` | `repo_path`, `branch_name` | 切换到已存在的本地分支；tracked dirt 时拒绝。 |
 | `create_repository_branch` | `repo_path`, `branch_name`, `expected_head_oid?` | 从当前 HEAD 原地创建并切换新分支，支持 detached/普通分支及已有修改；以旧 OID 条件的 Git 引用事务保护，不创建其他 checkout。详细约束见下节。 |
 | `pull_origin_branch_fast_forward` | `repo_path`, `branch_name` | 当前同名分支执行 `origin` 快进拉取；tracked changes 时拒绝。 |

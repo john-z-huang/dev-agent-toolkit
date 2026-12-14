@@ -11,15 +11,14 @@
 ### MCP Server
 
 ```bash
-/bin/bash ./dev-agent-toolkit --mcp-server-build
-/bin/bash ./dev-agent-toolkit --mcp-server-install
+/bin/bash ./dev-agent-toolkit-helper mcp build
+/bin/bash ./dev-agent-toolkit-helper mcp install
+/bin/bash -c 'exec dev-agent-toolkit-tools --version'
 ```
 
-旧命令 `--uv-build` 和 `--uv-tool-install` 分别是 Server 构建与安装命令的别名。
+仓库根目录的 Bash 脚本调用 `scripts/build.sh` 构建 `packages/cli`，在 `dist/` 生成 sdist 和 wheel。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`。需要指定 wheel 时，在 `mcp install` 后依次传入 uv 安装选项和 wheel 路径。
 
-每次将一个操作参数放在首位。`/bin/bash ./dev-agent-toolkit` 无参数只打印帮助。可在所选操作后加 `--help`。从其他目录调用时用 `dev-agent-toolkit` 的绝对路径，保持入口和源码组件的相对布局。
-
-安装命令默认使用 `dist/` 中与服务端当前版本匹配的 wheel。重装同版本时加 `--force`。指定其他 wheel 时，传入 uv 选项和 wheel 路径。显式相对路径以调用目录为准。
+安装后只有 `dev-agent-toolkit-tools` 一个服务端命令，登记服务时无参数启动。`--version` 只核对命令版本。需要安装或更新 Skill 时见 [Skill 安装与更新](install-skill.md)。
 
 ### MCP Client
 
@@ -27,10 +26,10 @@
 
 ```bash
 /bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
+/bin/bash -c 'exec mcp-client-cli --help'
 ```
 
-已有安装可继续使用原命令和注册表。需要从源码刷新工具或构建 wheel 时，按[客户端安装与构建说明](https://github.com/john-z-huang/mcp-client-cli#安装)在客户端仓库执行。
+已有安装可用 `mcp-client-cli registry list` 核对注册表。需要从源码刷新工具或构建 wheel 时，按[客户端安装与构建说明](https://github.com/john-z-huang/mcp-client-cli#安装)在客户端仓库执行。
 
 ### 登记本地服务
 

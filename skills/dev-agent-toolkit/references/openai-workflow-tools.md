@@ -111,7 +111,7 @@ PR 最小合成示例（路径、编号和验证须替换为真实事实）：
 
 先暂存本次改动，只传绝对仓库根路径 `repo_path`。工具在本地读取暂存区并保留全部路径和 hunk 范围。逐 hunk 摘录超出预算时，按文件汇总改动行数、范围和代表性摘录，仍将整个暂存区作为一个范围生成。发出请求前检查序列化后的生成请求和嵌套审核请求大小。候选只描述证据能支持的主要变更。
 
-生成完成后再次核对暂存指纹和分支、HEAD。直接调用时从 `result.structuredContent` 读取 `message`、`staged_paths`、`staged_sha256`、`snapshot`、`adoptable`、`missing_facts` 和 `review_notes`。暂存为空、最小证据超限或生成期间内容变化时返回错误。需要提交时用 [Toolkit 的提交草稿](mcp-tools.md#提交草稿) 保存并复用已审阅的候选和快照。
+生成完成后再次核对暂存指纹和分支、HEAD。直接调用时从 `result.structuredContent` 读取 `message`、`staged_paths`、`staged_sha256`、`snapshot`、`adoptable`、`missing_facts` 和 `review_notes`。暂存为空、最小证据超限或生成期间内容变化时返回错误。需要提交时按[提交草稿](mcp-tools.md#提交草稿)传入已审阅的消息、暂存路径和原始快照。
 
 ## Issue/PR 多轮修订草稿
 
