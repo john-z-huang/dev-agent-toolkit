@@ -12,11 +12,9 @@
 
 ## 获取基线与审计快照
 
-在授权范围内调用 `fetch_repository_branch` 获取已确认 remote 的实际 base。该工具不切换 checkout、不更新本地 `main`、不合并、不推送；无需为了更新需求分支先切换或修改另一个 worktree。只能采用成功回读的引用和 OID；失败、不完整或结果不确定时停止，不拿旧缓存冒充成功获取。
+在需求工作树用 `fetch_repository_branch` 获取实际 base，无须切换其他 checkout。只采用成功回读的引用及 OID。获取失败或结果不明时核对现场，不能用旧缓存替代。
 
-随后调用 `audit_worktree_base_sync`，核对当前分支、head/base OID、merge-base、ahead/behind、dirty、detached、锁定及进行中的 Git 操作。审计不会隐式 fetch；其关系判断针对本地已存在的对象，不能单独证明远端此刻没有新提交。发布状态未知、认证或网络失败时，不得把本地缺少远端跟踪引用解释成未发布。
-
-保存本次成功获取的 base OID、需求 head OID 和对应来源。使用工具 Schema 支持的预期 OID 参数在写入前重新核验；同名分支引用若已移动，重新审计，不把旧快照用于新的写入。
+将返回的 `fetch_ref` 交给 `audit_worktree_base_sync` 审计。核对分支、干净状态、提交关系和远端发布证据。仅查本地或联机核验失败时，发布状态仍未知。将此次 head/base OID 传入对应写工具复核，引用移动后重新审计。
 
 ## 策略选择
 
@@ -43,11 +41,8 @@
 
 ## 并发、冲突与重新验证
 
-- 多个需求可以并行实现；同一目标 base 的集成依次进行。一个 PR 集成后，仅审计和更新接下来准备交付的需求分支，不批量修改其他 Agent 正在使用的 checkout。
-- 固定本次 base OID；执行前复核当前分支身份、head/base OID、干净状态和未完成操作。工具内部协作锁仅协调遵守该锁的调用，不是对所有 Git、编辑器或普通文件修改的全局锁。
-- 不自动 stash、commit、reset、clean、删除、移动或覆盖用户内容，不让 rebase 的隐式 updateRefs/autostash 扩大动作范围。正常 Git hooks 仍可能执行，工具结果不能替代对 hooks 副作用的授权判断。
-- 冲突或失败保留现场；查看结构化状态、冲突路径及回读结果。服务发起的同步会在当前 worktree 的 Git 元数据目录保留专属恢复记录；只有明确选择继续或撤销时，才按 [`受限恢复`](worktree-recovery.md) 重新审计并调用对应工具，不自动 continue/abort 或回滚。命令失败或回读不确定不等于没有发生写入，先只读检查，不盲目重试。
-- 同步后重新运行适用测试和检查，记录实际需求 head OID 与本次 base OID。同步成功只证明 Git 操作及其回读满足工具条件，不证明业务正确或测试通过。
-- 推送/合并前重新核对实际 PR base、head 和远端变化。base 已前进时重新评估同步及验证；旧 head 或旧 base 上的通过记录不能冒充新提交的验证。已获推送授权时继续使用 `push_issue_branch_to_origin`，不增加强推能力。
+- 同一目标依次集成，只操作下一个待交付的 checkout。协作锁不能阻止外部修改。保留原生 Hooks，不自动 stash、清理、重置或连带改写其他分支。
+- 冲突或回读不确定时先核对实际状态，仅在用户明确选择后按[受限恢复](worktree-recovery.md)继续或撤销。
+- 在新 head 上验证已包含核实过的 base、需求提交保留，并重跑适用检查。推送或合并前再核对 PR base、head 和远端变化，状态改变后重新评估验证证据。
 
-Git 行为依据：[worktree 引用共享](https://git-scm.com/docs/git-worktree#_refs)、[rebase --onto](https://git-scm.com/docs/git-rebase#_transplanting_a_topic_branch_with_onto)。参数、错误分类和副作用以 [`MCP 工具目录`](mcp-tools.md) 与实际发现的 Schema 为准。
+Git 行为依据：[worktree 引用共享](https://git-scm.com/docs/git-worktree#_refs)、[rebase --onto](https://git-scm.com/docs/git-rebase#_transplanting_a_topic_branch_with_onto)。

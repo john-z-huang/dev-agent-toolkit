@@ -6,16 +6,15 @@
 
 ## 执行条件
 
-暂存范围须在授权内且变更归属明确。通过 [本地 MCP 调用](../SKILL.md#项目-mcp-调用) 调用本流程的 MCP 工具。整文件用 `stage_repository_paths`，混合修改按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 选择准确 hunk。核对实际 staged diff。
-
-用户提供完整提交信息时保留原文。需要起草时，先暂存本次改动，再按[提交草稿](../references/mcp-tools.md#提交草稿)调用 `generate_git_commit_message`。确认 `adoptable=true` 后对照暂存内容审阅候选。生成失败按[恢复](recovery.md)处理。
-
-提交需获得对应授权并通过项目检查。分别完成[分支](../references/check-branch-name.md)、[暂存区](../references/check-staged-changes.md)和[提交信息](../references/check-commit-message.md)检查。调用 `commit_repository_changes` 时传入已核对的路径和最终消息，采用生成的草稿时还须传入原始快照。保留正常 [Git Hook](../references/git-hooks.md)。
+1. 核实授权、改动归属和已有暂存内容。整文件用 `stage_repository_paths`，混合修改按[补充规则](../SKILL.md#项目-mcp-调用)精确选择 hunk。审阅完整 staged diff。
+2. 用户已给完整提交信息时保留原文。需起草时暂存后用 `generate_git_commit_message`。仅在 `ok` 和 `adoptable` 均为真时对照差异审阅，保留同次返回的路径和快照。
+3. 提交前分别通过 `check_branch_names`、`check_staged_changes` 和 `check_commit_message`。检查完整消息，标题为 `<type>: 中文说明`，类型限 feat、fix、docs、refactor、test、chore、perf、build 或 ci，禁止署名和生成声明。空白检查不能代替项目测试。
+4. 确认提交授权及项目检查通过后，用 `commit_repository_changes` 提交已核实的路径与消息，保留[原生 Git Hooks](../references/git-hooks.md)。采用草稿时将原始 `snapshot` 和 `staged_paths` 分别传作 `expected_snapshot` 和 `expected_paths`。
 
 ## 离开条件
 
-成功：暂存内容精确符合范围；提交还须实际成功并核对 OID、消息、内容与后续状态。暂停：检查失败或范围不一致。`committed=true` 且 `ok=false` 表示已提交而回读不全，适用 [恢复](recovery.md)，不直接重试。
+核对暂存范围，提交后回读 OID、消息、改动和工作区。检查失败或范围不符时暂停。已提交但回读不全时先[核实现场](recovery.md)，不重复提交。
 
 ## 重新进入条件
 
-暂存内容、目标分支、HEAD、提交信息或相关验证依据变化。
+暂存内容、目标分支、HEAD、提交信息或相关验证依据变化时重查。草稿快照改变时重新起草和审阅。
