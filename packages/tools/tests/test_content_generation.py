@@ -5,21 +5,21 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from ai_workflow_fixtures import (
+from packages.tools.tests.ai_workflow_fixtures import (
     API_KEY_A,
     BASE_URL_A,
     THREAD,
     ContentGenerationTestCase,
 )
-from dev_agent_toolkit_tools.infrastructure import openai_client
-from dev_agent_toolkit_tools.services import ai_workflow
-from dev_agent_toolkit_tools.services.ai_workflow import (
+from dev_agent_toolkit_tools.authoring import ai_workflow
+from dev_agent_toolkit_tools.authoring.ai_workflow import (
     ContentGenerationRequest,
     EvidenceItem,
     GeneratedContent,
     generate_skill_content,
 )
-from dev_agent_toolkit_tools.services.codex_session_facts import CodexSessionSource
+from dev_agent_toolkit_tools.memory.codex_session_facts import CodexSessionSource
+from dev_agent_toolkit_tools.openai import openai_client
 from pydantic import ValidationError
 
 
@@ -118,7 +118,7 @@ class ContentGenerationTests(ContentGenerationTestCase):
                 ]
                 if kind in {"issue", "pr"}:
                     asset = (
-                        Path(__file__).resolve().parents[1]
+                        Path(__file__).resolve().parents[3]
                         / "skills"
                         / "dev-agent-toolkit"
                         / "assets"

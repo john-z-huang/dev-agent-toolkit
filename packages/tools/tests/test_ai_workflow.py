@@ -6,22 +6,22 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from ai_workflow_fixtures import (
+from packages.tools.tests.ai_workflow_fixtures import (
     API_KEY_A,
     BASE_URL_A,
     choice_answer,
     configured_env,
     decision_response,
 )
-from dev_agent_toolkit_tools.infrastructure import openai_client
-from dev_agent_toolkit_tools.services import ai_workflow
-from dev_agent_toolkit_tools.services.ai_workflow import (
+from dev_agent_toolkit_tools.authoring import ai_workflow
+from dev_agent_toolkit_tools.authoring.ai_workflow import (
     SessionDecisionRequest,
     audit_issue_pr_policy,
     check_branch_names,
     check_commit_message,
     decide_codex_session_action,
 )
+from dev_agent_toolkit_tools.openai import openai_client
 
 
 class DecisionAndValidationTests(unittest.IsolatedAsyncioTestCase):

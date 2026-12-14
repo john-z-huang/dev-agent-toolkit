@@ -1,19 +1,14 @@
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
-from dev_agent_toolkit_tools.services.codex_session_facts import (
+from dev_agent_toolkit_tools.memory.codex_session_facts import (
     CodexSessionSource,
 )
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).parents[3]
 
 DOC = ROOT / "skills" / "dev-agent-toolkit" / "references" / "session-facts.md"
-
-
-def tool_json(result) -> dict:
-    return json.loads(result.content[0].text)
 
 
 def source(

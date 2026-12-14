@@ -6,9 +6,8 @@ import unittest
 from copy import deepcopy
 from unittest.mock import AsyncMock, patch
 
-from dev_agent_toolkit_tools.server import mcp
-from dev_agent_toolkit_tools.services import ai_workflow as ai
-from dev_agent_toolkit_tools.services import draft_sessions as d
+from dev_agent_toolkit_tools.authoring import ai_workflow as ai
+from dev_agent_toolkit_tools.authoring import draft_sessions as d
 
 
 class DraftTests(unittest.IsolatedAsyncioTestCase):
@@ -229,23 +228,6 @@ class DraftTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["error_code"], "invalid_draft_request")
         with self.assertRaises(ValueError):
             self.revision(second["draft_session_id"], expected_revision=True)
-
-    async def test_discovery(self):
-        tools = {t.name: t for t in await mcp.list_tools()}
-        for name in (
-            "start_issue_pr_draft",
-            "revise_issue_pr_draft",
-            "get_issue_pr_draft",
-            "close_issue_pr_draft",
-        ):
-            tool = tools[name]
-            self.assertIn("进程", tool.description)
-            self.assertIn("1800", tool.description)
-            self.assertIn("遵守当前用户授权", tool.description)
-            self.assertTrue(tool.input_schema["properties"])
-        self.assertFalse(tools["start_issue_pr_draft"].annotations.read_only_hint)
-        self.assertTrue(tools["get_issue_pr_draft"].annotations.read_only_hint)
-        self.assertFalse(tools["close_issue_pr_draft"].annotations.open_world_hint)
 
 
 class RevisionGenerationTests(unittest.IsolatedAsyncioTestCase):

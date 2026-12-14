@@ -6,9 +6,9 @@ import unittest
 from importlib.resources import files
 from unittest.mock import patch
 
-from codex_session_fixtures import DOC, source
-from dev_agent_toolkit_tools.services import codex_session_facts as service
-from dev_agent_toolkit_tools.services.codex_session_facts import (
+from packages.tools.tests.codex_session_fixtures import DOC, source
+from dev_agent_toolkit_tools.memory import codex_session_facts as service
+from dev_agent_toolkit_tools.memory.codex_session_facts import (
     CodexSessionSource,
     get_codex_session_summary_guidance,
     order_codex_session_sources,
@@ -19,7 +19,7 @@ from dev_agent_toolkit_tools.services.codex_session_facts import (
 class GuidanceTests(unittest.TestCase):
     def test_resource_questions_and_template_match_reference(self) -> None:
         resource = json.loads(
-            files("dev_agent_toolkit_tools")
+            files("dev_agent_toolkit_tools.memory")
             .joinpath("resources/codex_session_summary.json")
             .read_text(encoding="utf-8")
         )
@@ -204,7 +204,7 @@ class MemoryPreparationTests(unittest.TestCase):
 
     def test_prepares_safe_payload_unknown_end_and_preserves_summary(self) -> None:
         with patch.object(
-            service, "_validated_repo_path", return_value=(self.root, None)
+            service, "validated_repo_path", return_value=(self.root, None)
         ):
             result = prepare_codex_session_memory(
                 self.root,
@@ -231,7 +231,7 @@ class MemoryPreparationTests(unittest.TestCase):
         self.assertFalse(result["metadata"]["metadata_verified"])
 
     def test_persistence_disabled_returns_no_payload(self) -> None:
-        with patch.object(service, "_validated_repo_path") as repo_validation:
+        with patch.object(service, "validated_repo_path") as repo_validation:
             result = prepare_codex_session_memory(
                 self.root,
                 self.source,
@@ -266,7 +266,7 @@ class MemoryPreparationTests(unittest.TestCase):
             with (
                 self.subTest(topic=topic),
                 patch.object(
-                    service, "_validated_repo_path", return_value=(self.root, None)
+                    service, "validated_repo_path", return_value=(self.root, None)
                 ),
                 self.assertRaises(ValueError),
             ):
@@ -279,7 +279,7 @@ class MemoryPreparationTests(unittest.TestCase):
             f"codex-sessions/20251231T190405Z-unknown-old-title-{self.THREAD}"
         )
         with patch.object(
-            service, "_validated_repo_path", return_value=(self.root, None)
+            service, "validated_repo_path", return_value=(self.root, None)
         ):
             result = prepare_codex_session_memory(
                 self.root,
@@ -300,7 +300,7 @@ class MemoryPreparationTests(unittest.TestCase):
 
     def test_repo_root_failure_returns_no_payload(self) -> None:
         with patch.object(
-            service, "_validated_repo_path", return_value=(None, "not a root")
+            service, "validated_repo_path", return_value=(None, "not a root")
         ):
             result = prepare_codex_session_memory(
                 self.root, self.source, self.SUMMARY, ["turn:3"]
@@ -318,7 +318,7 @@ class MemoryPreparationTests(unittest.TestCase):
             with (
                 self.subTest(name=name),
                 patch.object(
-                    service, "_validated_repo_path", return_value=(self.root, None)
+                    service, "validated_repo_path", return_value=(self.root, None)
                 ),
                 self.assertRaises(ValueError),
             ):
@@ -336,7 +336,7 @@ class MemoryPreparationTests(unittest.TestCase):
             title="\U00020000" * 100,
         )
         with patch.object(
-            service, "_validated_repo_path", return_value=(self.root, None)
+            service, "validated_repo_path", return_value=(self.root, None)
         ):
             result = prepare_codex_session_memory(
                 self.root,
@@ -373,7 +373,7 @@ class MemoryPreparationTests(unittest.TestCase):
         accepted_name = f"codex-sessions/{'a' * (252 - len(suffix))}{suffix}"
         rejected_name = f"codex-sessions/{'a' * (253 - len(suffix))}{suffix}"
         with patch.object(
-            service, "_validated_repo_path", return_value=(self.root, None)
+            service, "validated_repo_path", return_value=(self.root, None)
         ):
             accepted = prepare_codex_session_memory(
                 self.root,

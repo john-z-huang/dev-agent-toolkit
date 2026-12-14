@@ -4,18 +4,18 @@ import json
 import unittest
 from unittest.mock import patch
 
-from ai_workflow_fixtures import (
+from packages.tools.tests.ai_workflow_fixtures import (
     ContentGenerationTestCase,
 )
-from dev_agent_toolkit_tools.infrastructure import openai_client
-from dev_agent_toolkit_tools.services import ai_workflow
-from dev_agent_toolkit_tools.services.ai_workflow import (
+from dev_agent_toolkit_tools.authoring import ai_workflow
+from dev_agent_toolkit_tools.authoring.ai_workflow import (
     ContentGenerationRequest,
     ContentQualityReview,
     EvidenceItem,
     GeneratedContent,
     generate_skill_content,
 )
+from dev_agent_toolkit_tools.openai import openai_client
 from pydantic import ValidationError
 
 
