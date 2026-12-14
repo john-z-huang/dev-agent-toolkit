@@ -10,20 +10,20 @@
    /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 安装 Skill 并检查状态。默认安装到 `~/.agents/skills/dev-agent-toolkit`。启动器用现有 Python 直接读取 checkout。
+2. 从源码安装 Skill 并检查状态。脚本使用已安装的 Python 3.11 或更新版本，默认目标为 `~/.agents/skills/dev-agent-toolkit`。已有受管安装请按[更新说明](#独立安装-skill)操作。
 
    ```bash
-   /bin/bash ./dev-agent-toolkit --skills-install
-   /bin/bash ./dev-agent-toolkit --skills-show
+   /bin/bash ./dev-agent-toolkit-helper skills install
+   /bin/bash ./dev-agent-toolkit-helper skills show
    ```
 
-3. 需要使用项目 MCP 工具时，从源码仓库根目录构建并安装 MCP Server。构建产物放在 `dist/`，安装时选用与 Server 当前版本匹配的 wheel。
+3. 需要使用 MCP 工具时，构建并安装服务端。安装后仅提供 `dev-agent-toolkit-tools`，由客户端无参数启动并通过标准输入输出通信。
 
    ```bash
-   /bin/bash ./dev-agent-toolkit --help
-   /bin/bash ./dev-agent-toolkit --mcp-server-build
-   /bin/bash ./dev-agent-toolkit --mcp-server-install
-   /bin/bash -c 'uv tool list --show-paths && tool_bin=$(uv tool dir --bin) && "$tool_bin/dev-agent-toolkit" --help'
+   /bin/bash ./dev-agent-toolkit-helper mcp build
+   /bin/bash ./dev-agent-toolkit-helper mcp install
+   /bin/bash -c 'uv tool list --show-paths'
+   /bin/bash -c 'exec dev-agent-toolkit-tools --version'
    ```
 
 4. 安装 [MCP Client CLI](#独立-mcp-client)，用 `uv tool dir --bin` 核对 `dev-agent-toolkit-tools` 的可执行文件路径。在客户端注册表中用同名 ID [登记服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)，或复用已有服务 ID。
@@ -31,8 +31,8 @@
 5. 通过客户端调用只读工具，核对实际处理请求的服务版本。将示例中的服务 ID 换成注册表中的实际值。
 
    ```bash
-   /bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli registry list'
-   /bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call dev-agent-toolkit-tools get_mcp_server_build_info'
+   /bin/bash -c 'exec mcp-client-cli registry list'
+   /bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
    ```
 
    使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。模型、代理与超时设置见[配置与请求边界](skills/dev-agent-toolkit/references/openai-workflow-tools.md#配置与请求边界)。
@@ -54,32 +54,44 @@
 
 ## 构建与安装 MCP Server
 
-`/bin/bash ./dev-agent-toolkit --mcp-server-build` 在仓库的 `dist/` 生成 Server 的 sdist 和 wheel。`/bin/bash ./dev-agent-toolkit --mcp-server-install` 默认安装与 Server 当前版本匹配的 wheel。重装时可加 `--force`，也可显式传入 wheel 路径和 `uv tool install` 选项。旧命令 `--uv-build` 和 `--uv-tool-install` 分别是这两个 Server 命令的别名。详细步骤见 [项目工具合同](skills/dev-agent-toolkit/hooks/install-tooling.md)。
+仓库根目录的 [`dev-agent-toolkit-helper`](dev-agent-toolkit-helper) 是随源码提供的 Bash 脚本。先选命令组 `mcp` 或 `skills`，再写动作和选项。在命令组或动作后加 `--help` 可查看对应帮助。从其他目录运行时，使用脚本的绝对路径。
+
+按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [CLI 项目](packages/cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
+
+wheel 包含全部内部模块，安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。安装或升级服务端不会修改 Skill。详见[项目工具合同](skills/dev-agent-toolkit/hooks/install-tooling.md)。
 
 ## 独立 MCP Client
 
-[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 已迁至独立仓库。已有安装可以继续使用，命令名、Python 导入路径和注册表位置保持不变。首次安装时运行以下命令。
+[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 已迁至独立仓库。已有安装可用 `mcp-client-cli registry list` 核对注册表。首次安装时运行以下命令。
 
 ```bash
 /bin/bash -c 'exec uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git'
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli --help'
+/bin/bash -c 'exec mcp-client-cli --help'
 ```
 
-原启动器的客户端构建、安装和转发选项已移除。直接使用 `dev_agent_toolkit_mcp_client_cli` 调用已登记的服务。源码安装、wheel 构建和 Python API 见 [客户端文档](https://github.com/john-z-huang/mcp-client-cli#安装)。
+直接使用 `mcp-client-cli` 调用已登记的服务。源码安装、wheel 构建和 Python API 见 [客户端文档](https://github.com/john-z-huang/mcp-client-cli#安装)。
 
 ## 独立安装 Skill
 
-选择 `/bin/bash ./dev-agent-toolkit --skills-install` 或 `/bin/bash ./dev-agent-toolkit --skills-update`。启动器通过 `uv` 查找现有 Python 3.11 或更新版本，从源码管理文档。用 `--skills-show` 回读状态。默认目标为 `~/.agents/skills/dev-agent-toolkit`，也可通过 `--target` 选择独立的仓库外目录。见 [Skill 合同](skills/dev-agent-toolkit/hooks/install-skill.md)。
+Skill 独立于 MCP 发行包。首次安装见[首次安装](#首次安装)第 2 步。更新时在源码仓库根目录预览、执行并核对状态。
+
+```bash
+/bin/bash ./dev-agent-toolkit-helper skills update --dry-run
+/bin/bash ./dev-agent-toolkit-helper skills update
+/bin/bash ./dev-agent-toolkit-helper skills show
+```
+
+通过 `--target` 选择其他仓库外目录时，每次使用同一目标。脚本会保留本地修改并拒绝覆盖。详见 [Skill 合同](skills/dev-agent-toolkit/hooks/install-skill.md)。
 
 ## 迁移全局 AGENTS.md 管理
 
-全局指令模板和命令已迁至 [Global Instructions Manager](https://github.com/john-z-huang/global-instructions-manager)。原先使用 `--agents-*` 或 `dev-agent-toolkit agents` 的用户，请按独立项目的说明安装工具，先用 `global-instructions-manager show` 核对状态，再用 `global-instructions-manager update --dry-run` 预览。已受管的文件、指纹记录和备份可继续使用。更新 Toolkit 或 Skill 不会改写这些文件。
+全局指令模板和命令已迁至 [Global Instructions Manager](https://github.com/john-z-huang/global-instructions-manager)。请按独立项目的说明安装工具，先用 `global-instructions-manager show` 核对状态，再用 `global-instructions-manager update --dry-run` 预览。已受管的文件、指纹记录和备份可继续使用。更新 Toolkit 或 Skill 不会改写这些文件。
 
 ## 安装排查
 
-### 发布包缺少 Skill 资源
+### Skill 安装或更新失败
 
-先核对是否使用了完整 wheel 安装的管理 CLI。见 [Skill 命令入口排查](skills/dev-agent-toolkit/references/installation.md#包资源缺失与命令入口排查)。
+核对本地 Python 版本、源码是否完整以及目标快照状态。见 [Skill 安装排查](skills/dev-agent-toolkit/references/installation.md)。
 
 ### CLI 缺少 OpenAI 环境变量
 

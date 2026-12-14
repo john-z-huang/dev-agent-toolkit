@@ -13,7 +13,7 @@
 下面以客户端注册表中名为 `dev-agent-toolkit-tools` 的服务为例。
 
 ```bash
-/bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call dev-agent-toolkit-tools get_mcp_server_build_info'
+/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
 ```
 
 ## 离开条件

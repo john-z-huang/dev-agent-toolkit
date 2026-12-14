@@ -14,7 +14,7 @@ Hook 的进入、执行、离开和重新进入条件由 Agent 判断。未知�
 
 ## 项目 MCP 调用
 
-- Code Agent 通过 `dev_agent_toolkit_mcp_client` 提供的 `dev_agent_toolkit_mcp_client_cli` 调用项目 MCP。复用客户端注册表中已配置的本地服务，包括 `dev-agent-toolkit-tools`、Serena 及项目使用的其他本地 STDIO 服务。工具发现、Schema 和调用命令见 [本地 MCP Client](references/mcp-tools.md#通过本地-mcp-client-调用)。
+- Code Agent 通过 `mcp-client-cli` 调用项目 MCP。复用客户端注册表中已配置的本地服务，包括 `dev-agent-toolkit-tools`、Serena 及项目使用的其他本地 STDIO 服务。工具发现、Schema 和调用命令见 [本地 MCP Client](references/mcp-tools.md#通过本地-mcp-client-调用)。
 - 日常项目任务使用预先安装的服务程序。缺少客户端、服务程序或注册项时，报告具体缺口，继续可独立完成的步骤。项目服务的启动配置统一放在 MCP Client 注册表。构建、安装、更新或修改注册表按用户授权单独执行。
 - 项目工具的领域参数、项目绑定、审批与检查条件仍适用。通过终端调用时遵守宿主命令审批及沙箱。服务不可用、工具拒绝或结果不明时按 [恢复 Hook](hooks/recovery.md) 处理。
 
