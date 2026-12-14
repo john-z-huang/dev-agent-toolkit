@@ -10,7 +10,7 @@
    /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认仅安装 `local-mcp-tools` 到 `~/.agents/skills/local-mcp-tools`。其他任务按[名称选择](README.md#按任务选择-skill)。已有受管安装请按[更新说明](#独立安装-skill)操作。
+2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认安装 `~/.agents/skills/dev-agent-toolkit/local-mcp-tools/`。**安装会直接覆盖默认位置的旧版单体 Skill，不留备份。** 其他任务按[名称选择](README.md#按任务选择-skill)，或按[独立安装说明](#独立安装-skill)用 `--all` 一次安装全部七项。
 
    ```bash
    /bin/bash ./dev-agent-toolkit-helper skills install
@@ -106,7 +106,9 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 ## 独立安装 Skill
 
-本地文件与服务端内置快照分别更新。无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择单个 Skill。自定义 `--target` 是仓库外的完整目录，预览、安装、查看和更新时使用同一名称和路径。
+本地文件与服务端内置快照分别更新。默认目录为 `~/.agents/skills/dev-agent-toolkit/<name>/`。父级 `SKILL.md` 只介绍项目并链接已安装的子 Skill。宿主可直接加载每个子目录的 `SKILL.md`，从该目录读取 Hook、参考文档和其他资源。MCP 仍只发布七个独立入口。
+
+无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择一项，其他子目录保持原样。显式指定 `--target` 时，传入仓库外单个 Skill 的完整目标目录，脚本不会追加目录名或写入父级导航。预览、安装、查看和更新时使用同一名称和路径。
 
 ```bash
 /bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows --dry-run
@@ -116,9 +118,17 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 /bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows
 ```
 
-显式传 `--all` 才会处理七个默认目录，不能和 `--name`、`--target` 合用。批量写入先预检全部目标，各目录独立原子发布。首次安装要求目标全部不存在，更新要求目标均为完整受管目录。若已安装部分或中断，先 `show --all` 再逐项补齐。脚本拒绝覆盖本地修改和非受管目录。
+要一次安装全部七个子 Skill，在首次安装时使用 `--all`，不能与 `--name` 或 `--target` 合用。
 
-旧版 `dev-agent-toolkit` 保留原状。先按[迁移说明](docs/skills.md)核对旧清单和拆分范围，再选取需要的新目录。详见 [Skill 合同](skills/local-mcp-tools/hooks/install-skill.md)。
+```bash
+/bin/bash ./dev-agent-toolkit-helper skills install --all --dry-run
+/bin/bash ./dev-agent-toolkit-helper skills install --all
+/bin/bash ./dev-agent-toolkit-helper skills show --all
+```
+
+如果 `~/.agents/skills/dev-agent-toolkit/` 中已有旧版单体 Skill，预览会用 `replace_directory` 标出该目录。**安装直接替换整个旧目录，包括旧版指令、资源及本地改动，不留备份。** 已安装的独立子 Skill 使用 `update` 更新。更新要求所选子目录为完整且未修改的受管安装。
+
+批量写入先预检所有目标，再逐项原子发布。若只装了部分子项，先用 `show --all` 确认状态，再用 `install --name` 补齐。详见 [Skill 合同](skills/local-mcp-tools/hooks/install-skill.md)。
 
 ## 迁移全局 AGENTS.md 管理
 

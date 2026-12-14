@@ -6,7 +6,9 @@
 
 ## 执行条件
 
-用 `--name <name>` 选择 Skill，默认只操作 `local-mcp-tools`，目标为 `~/.agents/skills/<name>`。显式 `--all` 才批量处理，不能与单目录 `--target` 合用。旧版快照先用 `show --target` 核对，迁移前用 `--dry-run` 查看受影响文件和能力拆分。新目录独立安装，保留旧版和用户修改，重新发现并分别核验授权。首次安装要求目录尚不存在。用 `--target` 指定独立的仓库外目录，并在预览、正式操作和回读中沿用同一目标。目标路径不得含 `..` 或符号链接。
+用 `--name <name>` 选择子 Skill，默认只操作 `local-mcp-tools`。目标为 `~/.agents/skills/dev-agent-toolkit/<name>/`，父级 `SKILL.md` 只提供简介和已安装入口的导航。每个子 Skill 的指令和资源均在自己的目录内。显式 `--all` 才批量处理，不能与 `--name` 或 `--target` 合用。
+
+安装前用 `--dry-run` 核对影响范围。预览中的 `replace_directory` 表示安装会直接覆盖默认父目录中的旧版单体 Skill，清除旧文件和本地改动，不留备份。已安装的子 Skill 用 `update` 更新。用 `--target` 指定单个 Skill 在仓库外的完整目录时，脚本不写父级导航。预览、正式操作和回读沿用同一目标，路径不得含 `..` 或符号链接。
 
 从核实的源码根目录选择对应命令。根脚本调用 `scripts/skills.sh`，通过 `uv` 查找本地 Python 3.11 或更新版本，直接读取和校验源码中的 Skill，无须安装 MCP Server。安装、更新和 `--dry-run` 使用同一份源码。预览不会创建目标、锁或文件。
 

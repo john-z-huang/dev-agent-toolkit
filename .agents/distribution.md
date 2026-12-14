@@ -12,7 +12,7 @@
 
 ## Skill
 
-`scripts/skills.sh` 调用 `scripts/skill_installation.py`，按 `--name` 或 `--all` 从独立目录读取 Markdown，两个草稿脚本只随 GitHub Skill 交付，并从 `packages/cli/pyproject.toml` 读取版本。默认只安装到 `~/.agents/skills/local-mcp-tools`。更新 MCP Server 不会更新已安装的 Skill。
+`scripts/skills.sh` 调用 `scripts/skill_installation.py`，按 `--name` 或 `--all` 从独立目录读取 Markdown，两个草稿脚本只随 GitHub Skill 交付，并从 `packages/cli/pyproject.toml` 读取版本。默认只安装到 `~/.agents/skills/dev-agent-toolkit/local-mcp-tools/`。父级 `SKILL.md` 由安装器按已安装的子项生成，仅用于本地导航。更新 MCP Server 不会更新已安装的 Skill。
 
 开发文档可以链接交付内容。Skill 的相对链接须限于自身目录且目标存在，不得引用仓库的 `.agents/` 开发文档。
 
