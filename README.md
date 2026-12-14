@@ -4,7 +4,9 @@
 
 Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以沿用现有工作流程，在不同项目中复用开发指南和工具。
 
-一个 MCP Server 发布七个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择，直接读取所需入口。查本地 MCP 用法时，读取 `skill://local-mcp-tools/SKILL.md` 即可。详见[客户端示例](INSTALL.md#通过-mcp-读取-skill)和[旧版迁移与实测](docs/skills.md)。
+一个 MCP Server 发布七个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择，直接读取所需入口。查本地 MCP 用法时，读取 `skill://local-mcp-tools/SKILL.md` 即可。详见[客户端示例](INSTALL.md#通过-mcp-读取-skill)和[入口对照与实测](docs/skills.md)。
+
+[本地安装](INSTALL.md#独立安装-skill)将所选 Skill 放在 `~/.agents/skills/dev-agent-toolkit/` 下。父级 `SKILL.md` 仅提供简介和导航，每个子目录都有完整的操作指令和配套资源，可直接加载。
 
 ## 按任务选择 Skill
 

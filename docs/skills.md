@@ -1,6 +1,6 @@
-# 七个独立 Skill 的迁移与查阅成本
+# 七个独立 Skill 的入口与查阅成本
 
-## 从单一入口迁移
+## MCP 入口对照
 
 原来的 `skill://dev-agent-toolkit/SKILL.md` 拆分为[七个按任务选择的入口](../README.md#按任务选择-skill)。服务注册名仍是 `dev-agent-toolkit-tools`。升级后用新连接重新发现，核对来源、URI 和 SHA-256。旧 URI 不提供别名，旧授权不会自动转移。原来的 `hooks/index.md` 所承担的全局导航由名称和描述取代，本地工具索引仅供本领域参考。
 
@@ -31,23 +31,23 @@
 
 会话来源核对、排序与 Memory 读写顺序见[会话事实与摘要](../skills/session-history-and-memory/references/session-facts.md)。
 
-## 已安装旧版时
+## 本地入口
 
-服务端升级不改本地 Skill。先核对旧目录和所需能力，预览新文件。旧版若使用了自定义路径，请在第一步传入实际目录。
+[本地安装](../INSTALL.md#独立安装-skill)使用统一父目录。父级 `SKILL.md` 只提供简介和导航。完整安装后的入口如下。
 
-```bash
-/bin/bash -c 'exec /bin/bash ./dev-agent-toolkit-helper skills show --target "$HOME/.agents/skills/dev-agent-toolkit"'
-/bin/bash ./dev-agent-toolkit-helper skills install --all --dry-run
+```text
+~/.agents/skills/dev-agent-toolkit/
+├── SKILL.md
+├── local-mcp-tools/SKILL.md
+├── git-repository-workflows/SKILL.md
+├── github-issues-and-pull-requests/SKILL.md
+├── code-analysis-and-editing/SKILL.md
+├── shell-commands-and-runtimes/SKILL.md
+├── api-input-review-and-content-generation/SKILL.md
+└── session-history-and-memory/SKILL.md
 ```
 
-`show` 校验受管标记及文件摘要，完整旧目录返回 `legacy`、原清单和新的七个名称。发现修改时保留现场，先核实自定义内容。原目录不会被自动覆盖或移除。按[独立安装步骤](../INSTALL.md#独立安装-skill)选择所需名称。如七个默认目录都不存在且确需全部迁移，可使用下列命令。
-
-```bash
-/bin/bash ./dev-agent-toolkit-helper skills install --all
-/bin/bash ./dev-agent-toolkit-helper skills show --all
-```
-
-逐项回读后，在宿主中改用新入口并停用旧入口，避免重复加载。遇到中断时先核对已发布目录和保留的暂存副本，按名称补齐，详见[恢复方法](../skills/local-mcp-tools/references/installation.md#安装与更新中断处理)。
+宿主可直接加载任一子 Skill。每个子目录包含该入口需要的 Hook 和参考资料。父级导航只在本地生成，MCP 仍使用上表的七个名称。
 
 ## 测量方法
 
