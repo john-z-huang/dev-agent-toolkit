@@ -186,13 +186,6 @@ class SetupLauncherTests(unittest.TestCase):
                 ("--skills-install", ["skills", "install"], ["--target", "a b/*"]),
                 ("--skills-update", ["skills", "update"], ["--dry-run"]),
                 ("--skills-show", ["skills", "show"], []),
-                ("--agents-install", ["agents", "update"], ["--help"]),
-                (
-                    "--agents-update",
-                    ["agents", "update"],
-                    ["--source", "a b/*;$(echo x)"],
-                ),
-                ("--agents-show", ["agents", "show"], []),
             ):
                 with self.subTest(operation=operation):
                     log.write_bytes(b"")
@@ -238,6 +231,9 @@ class SetupLauncherTests(unittest.TestCase):
             "--mcp-client-install",
             "--codex-mcp-client-install",
             "--mcp-client",
+            "--agents-install",
+            "--agents-update",
+            "--agents-show",
         ):
             with self.subTest(operation=operation):
                 result = subprocess.run(

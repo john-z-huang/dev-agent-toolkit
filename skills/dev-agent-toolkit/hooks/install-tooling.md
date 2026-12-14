@@ -2,7 +2,7 @@
 
 ## 进入条件
 
-用户要求构建 MCP Server 或 MCP Client 发行包、授权刷新对应的 uv tool，或要求登记已安装的本地服务时使用。日常项目 MCP 调用复用已配置的 [本地 MCP Client](../references/mcp-tools.md#通过本地-mcp-client-调用)。更新已安装 Skill 或全局指令时按 [安装与更新索引](index.md#安装与更新) 执行。
+用户要求构建 MCP Server 或 MCP Client 发行包、授权刷新对应的 uv tool，或要求登记已安装的本地服务时使用。日常项目 MCP 调用复用已配置的 [本地 MCP Client](../references/mcp-tools.md#通过本地-mcp-client-调用)。更新已安装 Skill 时按 [安装与更新索引](index.md#安装与更新) 执行。
 
 ## 执行条件
 

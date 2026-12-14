@@ -47,6 +47,19 @@ class SkillDistributionTests(unittest.TestCase):
                 context = text[max(0, match.start() - 20) : match.end() + 20]
                 self.fail(f"{name} 引用了仓库 .agents/: {context!r}")
 
+    def assert_no_global_manager(self, names: list[str]) -> None:
+        for name in names:
+            self.assertNotIn(
+                Path(name).name,
+                {
+                    "global-instructions-source.md",
+                    "codex-global.md",
+                    "global_agents.py",
+                    "install-global-agents.md",
+                },
+                name,
+            )
+
     def test_sdist_rebuild_and_installed_cli_without_source(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
@@ -55,10 +68,7 @@ class SkillDistributionTests(unittest.TestCase):
             package.mkdir(parents=True)
             source = project / "skills" / "dev-agent-toolkit"
             shutil.copytree(ROOT / "skills" / "dev-agent-toolkit", source)
-            global_source = ROOT / "instructions" / "codex-global.md"
-            (project / "instructions").mkdir()
-            shutil.copy2(global_source, project / "instructions" / "codex-global.md")
-            tracked = ["mcp-server", "skills", "instructions"]
+            tracked = ["mcp-server", "skills"]
             if (ROOT / ".agents").is_dir():
                 shutil.copytree(ROOT / ".agents", project / ".agents")
                 tracked.append(".agents")
@@ -69,12 +79,11 @@ class SkillDistributionTests(unittest.TestCase):
             )
             for name in ("pyproject.toml", "hatch_build.py"):
                 shutil.copy2(ROOT / "mcp-server" / name, package / name)
-            global_home = (root / "user-home").resolve()
             environment = {
                 **os.environ,
                 "OPENAI_API_KEY": "",
                 "OPENAI_BASE_URL": "",
-                "HOME": str(global_home),
+                "HOME": str(root / "user-home"),
             }
             environment.pop("PYTHONPATH", None)
 
@@ -140,12 +149,7 @@ class SkillDistributionTests(unittest.TestCase):
                             for name in archive.getnames()
                         )
                     )
-                    self.assertTrue(
-                        any(
-                            name.endswith("/global-instructions-source.md")
-                            for name in archive.getnames()
-                        )
-                    )
+                    self.assert_no_global_manager(archive.getnames())
                     self.assertFalse(
                         any(
                             ".git/" in name or ".venv/" in name or "archive/" in name
@@ -160,10 +164,6 @@ class SkillDistributionTests(unittest.TestCase):
                 rebuild_root = next(extracted.iterdir())
                 self.assertEqual(
                     (rebuild_root / "git-commit.txt").read_text().strip(), commit
-                )
-                self.assertEqual(
-                    (rebuild_root / "global-instructions-source.md").read_bytes(),
-                    global_source.read_bytes(),
                 )
                 # 重建位置旁边没有原仓库 skills 目录；仅使用 sdist 中的闭包。
                 run(
@@ -190,12 +190,7 @@ class SkillDistributionTests(unittest.TestCase):
                     self.assertEqual(
                         archive.read(git_metadata).decode().strip(), commit
                     )
-                    global_resource = (
-                        "dev_agent_toolkit_tools/global_instructions/codex-global.md"
-                    )
-                    self.assertEqual(
-                        archive.read(global_resource), global_source.read_bytes()
-                    )
+                    self.assert_no_global_manager(archive.namelist())
                     prefix = "dev_agent_toolkit_tools/skill_bundle/"
                     manifest = json.loads(archive.read(prefix + "manifest.json"))
                     shipped = {
@@ -278,9 +273,6 @@ class SkillDistributionTests(unittest.TestCase):
                     )
                     self.assert_skill_links(source, shipped)
                     self.assert_no_agents_links(shipped)
-                    self.assert_no_agents_links(
-                        {"codex-global.md": archive.read(global_resource)}
-                    )
                 shutil.rmtree(extracted)
             shutil.rmtree(project)
             self.assertFalse(project.exists())
@@ -357,21 +349,8 @@ class SkillDistributionTests(unittest.TestCase):
             run([*args, "update", "--target", str(target)], expected=1)
             self.assertEqual((target / "user-notes.md").read_text(), "keep this")
 
-            # 在未安装 Skill 的临时主目录中验证 wheel 自带的全局模板。
-            environment["HOME"] = str(global_home)
-            global_home.mkdir(parents=True, exist_ok=True)
-            self.assertFalse((global_home / ".agents" / "skills").exists())
-            agent_args = [str(cli), "agents"]
-            agent_target = global_home / ".codex" / "AGENTS.md"
-            preview = json.loads(run([*agent_args, "update", "--dry-run"]).stdout)
-            self.assertEqual(preview["plan_action"], "create")
-            self.assertFalse(agent_target.parent.exists())
-            self.assertEqual(
-                json.loads(run([*agent_args, "update"]).stdout)["status"], "updated"
-            )
-            self.assertEqual(agent_target.read_bytes(), global_source.read_bytes())
-            show_agents = json.loads(run([*agent_args, "show"]).stdout)
-            self.assertEqual(show_agents["status"], "up_to_date")
+            run([str(cli), "agents", "show"], expected=2)
+            self.assertFalse((skill_home / ".codex").exists())
 
 
 if __name__ == "__main__":

@@ -8,7 +8,6 @@
 - `skills/dev-agent-toolkit/hooks/`：独立动作的进入、执行、离开及重新核验条件。
 - `skills/dev-agent-toolkit/references/`：按需加载的决策细节、独立安装说明和 MCP 工具映射。
 - `mcp-server/`：Python/uv MCP v2 stdio 服务和固定操作工具。
-- `instructions/codex-global.md`：版本化的全局指令源；通过独立 CLI 显式同步到用户目录。
 - `archive/mcp-server-ts/`：已归档且不再支持的历史 TypeScript MCP 实现；其历史说明见该目录的 [`README.md`](../archive/mcp-server-ts/README.md)。
 - `scripts/`：工具安装脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
 - `.agents/`：本目录，仅用于开发和维护本仓库，不随发行包交付。
@@ -21,11 +20,11 @@
 
 - `--uv-build`：调用 `uv build mcp-server --out-dir dist`。
 - `--uv-tool-install [--force]`：安装 `dist/` 中与项目版本匹配的 wheel。
-- `--skills-*` 和 `--agents-*`：用 `uv python find` 查找已安装的 Python 3.11 或更新版本，直接运行源码中的文档管理模块。`--agents-*` 默认读取 `instructions/codex-global.md`，可用 `--source` 指定其他模板。
+- `--skills-*`：用 `uv python find` 查找已安装的 Python 3.11 或更新版本，直接运行源码中的 Skill 管理模块。
 
 [MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 在独立仓库构建和安装。Toolkit 通过已安装的 `dev_agent_toolkit_mcp_client_cli` 和客户端注册表调用本地服务。
 
-文档安装、更新及预览共用源码入口。交付边界与路径见 [交付边界与发行包](distribution.md)。
+Skill 安装、更新及预览共用源码入口。交付边界与路径见 [交付边界与发行包](distribution.md)。
 
 ## 异步与指令迁移（#95 / #96）
 
@@ -37,4 +36,4 @@ OpenAI 工具通过 `AsyncOpenAI` 和 `httpx2.AsyncClient` 原生异步等待；
 
 本次移除公开 `decide_skill_workflow` 及固定路由输入/返回字段；调用方直接按当前动作条件选择工具，没有替代路由 API。Python 直接调用联网服务的方法现在需要 `await`，独立脚本可在顶层使用 `asyncio.run`，不能在 MCP 请求内嵌套事件循环。已检查本仓库及可访问的 token-io-decoupling、Serena 源码，未发现这两个外部项目的直接调用；这不证明其他用户没有集成。发布/更新前，下游应迁移同步 Python 调用和已移除的路由接口，旧工作流路径需更新为 Hook 路径。
 
-源码改动不自动安装发布包、更新已安装 Skill/全局 AGENTS 或重新加载 MCP；这些是独立动作。现有 `.githooks` 继续承担本地提交校验，与指令 Hooks 分开。
+源码改动不自动安装发布包、更新已安装 Skill 或重新加载 MCP；这些是独立动作。现有 `.githooks` 继续承担本地提交校验，与指令 Hooks 分开。

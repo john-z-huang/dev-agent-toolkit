@@ -6,8 +6,7 @@
 
 - wheel/sdist 使用显式白名单：`mcp-server/pyproject.toml` 的 wheel `packages` 与 sdist `include`。
 - Skill：打包与源码安装共用 `load_skill_source`。快照只包含 `skills/dev-agent-toolkit/**` 中的 Markdown 和 `scripts/github_draft.py`、`scripts/validate_github_draft.py`，并校验相对链接的存在性和范围。
-- 全局指令：同一构建钩子读取 `instructions/codex-global.md`，在 wheel 中作为 `dev_agent_toolkit_tools/global_instructions/codex-global.md`，在 sdist 中作为 `global-instructions-source.md`。
-- 安装目标：Skill 默认安装到 `~/.agents/skills/dev-agent-toolkit`，全局指令默认写入 `~/.codex/AGENTS.md`。
+- Skill 默认安装到 `~/.agents/skills/dev-agent-toolkit`。
 
 ## 不交付内容
 
@@ -15,15 +14,14 @@
 
 ## 禁止随意移动的路径
 
-- `dev-agent-toolkit` 启动器向 Python 传入 checkout 根目录。Python 根据该根目录查找 Skill 和 `instructions/codex-global.md`。
-- `mcp-server/hatch_build.py` 从 `mcp-server/` 的同级目录读取 `instructions/codex-global.md`。
-- 因此不要移动 `instructions/`、`skills/`、`mcp-server/`；移动需同步修改构建钩子、启动器和相关测试。
+- `dev-agent-toolkit` 启动器向 Python 传入 checkout 根目录，Python 据此查找 Skill。
+- `mcp-server/hatch_build.py` 从同级的 `skills/dev-agent-toolkit/` 读取 Skill。移动 `skills/` 或 `mcp-server/` 时须同步修改构建钩子、启动器和相关测试。
 
 ## 修改交付内容后的核对
 
-1. 构建 sdist 与 wheel，解包确认两者都不含 `.agents/`，且仍包含 `skill-source/SKILL.md` 与 `global-instructions-source.md`（sdist）或 `skill_bundle/SKILL.md` 与 `global_instructions/codex-global.md`（wheel）。
-2. 运行 [本地验证](verification.md) 中的离线测试；发布测试会在临时目录重建 sdist/wheel，并核对 Skill 快照、全局指令字节和安装行为。
+1. 构建 sdist 与 wheel，确认两者均不含 `.agents/`、全局指令模板或其管理模块。sdist 应含 `skill-source/SKILL.md`，wheel 应含 `skill_bundle/SKILL.md`。
+2. 运行 [本地验证](verification.md) 中的离线测试。发布测试会在临时目录从 sdist 重建 wheel，并核对构建提交、Skill 快照和安装行为。
 
 ## 单向引用规则
 
-开发文档（本目录、根 `AGENTS.md`）可以链接交付内容；交付内容不得链接或引用 `.agents/`。Skill 构建会拒绝越出 Skill 目录的相对链接，`tests/test_skill_distribution.py` 检查发布的 Skill 与全局指令文本，`tests/test_agents_docs.py` 保证开发文档自身的相对链接和锚点可解析。
+开发文档（本目录、根 `AGENTS.md`）可以链接交付内容；交付内容不得链接或引用 `.agents/`。Skill 构建会拒绝越出 Skill 目录的相对链接，`tests/test_skill_distribution.py` 检查发布的 Skill 文本，`tests/test_agents_docs.py` 保证开发文档自身的相对链接和锚点可解析。

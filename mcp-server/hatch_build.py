@@ -1,4 +1,4 @@
-"""从唯一指令源构建独立资源；sdist 自带同一份源，不回溯开发仓库。"""
+"""从 Skill 源构建独立资源；sdist 自带同一份源，不回溯开发仓库。"""
 
 import os
 import re
@@ -15,24 +15,6 @@ _SKILL_INSTALLATION = runpy.run_path(
         Path(__file__).parent / "dev_agent_toolkit_tools/services/skill_installation.py"
     )
 )
-
-
-def _global_instructions(root: Path) -> bytes:
-    """读取并校验独立的全局指令资源，与 Skill 清单保持分离。"""
-    # sdist 自带独立的全局指令源，重建时无需访问原开发目录。
-    global_source = root / "global-instructions-source.md"
-    if not global_source.exists():
-        global_source = root.parent / "instructions" / "codex-global.md"
-    if global_source.is_symlink() or not global_source.is_file():
-        raise ValueError("缺少全局 AGENTS 指令源")
-    global_data = global_source.read_bytes()
-    if not global_data or len(global_data) > 2_000_000:
-        raise ValueError("全局 AGENTS 指令源为空或超过大小上限")
-    try:
-        global_data.decode("utf-8")
-    except UnicodeError as error:
-        raise ValueError("全局 AGENTS 指令源必须是 UTF-8 Markdown") from error
-    return global_data
 
 
 def _source_git_commit(root: Path) -> str | None:
@@ -82,12 +64,13 @@ class CustomBuildHook(BuildHookInterface):
         manifest, payload = _SKILL_INSTALLATION["load_skill_source"](
             source, self.metadata.version
         )
-        global_data = _global_instructions(root)
 
         self._stage = tempfile.TemporaryDirectory(
             prefix="dev-agent-toolkit-skill-build-"
         )
-        stage = Path(self._stage.name)
+        # Only the skill subtree is bundled. Keep Git metadata next to it.
+        staging_root = Path(self._stage.name)
+        stage = staging_root / "skill"
         for name, data in payload.items():
             path = stage / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -100,23 +83,9 @@ class CustomBuildHook(BuildHookInterface):
             destination = "dev_agent_toolkit_tools/skill_bundle"
         build_data.setdefault("force_include", {})[str(stage)] = destination
 
-        self._global_stage = tempfile.TemporaryDirectory(
-            prefix="dev-agent-toolkit-global-agents-build-"
-        )
-        global_stage = Path(self._global_stage.name)
-        global_file = global_stage / "codex-global.md"
-        global_file.write_bytes(global_data)
-        if self.target_name == "wheel":
-            global_destination = (
-                "dev_agent_toolkit_tools/global_instructions/codex-global.md"
-            )
-        else:
-            global_destination = "global-instructions-source.md"
-        build_data["force_include"][str(global_file)] = global_destination
-
         commit = _source_git_commit(root)
         if commit is not None:
-            commit_file = global_stage / _GIT_COMMIT_FILE
+            commit_file = staging_root / _GIT_COMMIT_FILE
             commit_file.write_text(commit + "\n", encoding="ascii")
             if self.target_name == "wheel":
                 build_data["extra_metadata"][str(commit_file)] = _GIT_COMMIT_FILE
@@ -125,5 +94,3 @@ class CustomBuildHook(BuildHookInterface):
 
     def finalize(self, version, build_data, artifact_path):
         self._stage.cleanup()
-        if hasattr(self, "_global_stage"):
-            self._global_stage.cleanup()

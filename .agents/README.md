@@ -4,9 +4,9 @@
 
 ## 交付边界
 
-- 本目录可以链接交付内容；交付内容（`skills/`、`instructions/codex-global.md` 及其打包结果）不得链接或引用 `.agents/`。
+- 本目录可以链接交付内容；交付内容（`skills/` 及其打包结果）不得链接或引用 `.agents/`。
 - 面向使用者的安装与使用说明留在根 [README.md](../README.md) 和 [INSTALL.md](../INSTALL.md)。
-- 删除、缺失或未安装 `.agents/` 不得影响安装、Skill 或全局 `AGENTS.md` 的使用。
+- 删除、缺失或未安装 `.agents/` 不得影响工具或 Skill 的安装与使用。
 - 打包白名单和硬编码路径见 [交付边界与发行包](distribution.md)。
 
 ## 名称空间

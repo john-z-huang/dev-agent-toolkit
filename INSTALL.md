@@ -10,7 +10,7 @@
    /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 安装 Skill 并检查状态。默认安装到 `~/.agents/skills/dev-agent-toolkit`。也可在此时[安装全局 AGENTS.md](#版本管理与更新全局-agentsmd)。文档操作用现有 Python 直接读取 checkout。
+2. 安装 Skill 并检查状态。默认安装到 `~/.agents/skills/dev-agent-toolkit`。启动器用现有 Python 直接读取 checkout。
 
    ```bash
    /bin/bash ./dev-agent-toolkit --skills-install
@@ -56,9 +56,9 @@
 
 选择 `/bin/bash ./dev-agent-toolkit --skills-install` 或 `/bin/bash ./dev-agent-toolkit --skills-update`。启动器通过 `uv` 查找现有 Python 3.11 或更新版本，从源码管理文档。用 `--skills-show` 回读状态。默认目标为 `~/.agents/skills/dev-agent-toolkit`，也可通过 `--target` 选择独立的仓库外目录。见 [Skill 合同](skills/dev-agent-toolkit/hooks/install-skill.md)。
 
-## 版本管理与更新全局 AGENTS.md
+## 迁移全局 AGENTS.md 管理
 
-选择 `/bin/bash ./dev-agent-toolkit --agents-install` 或 `/bin/bash ./dev-agent-toolkit --agents-update`，从当前源码模板创建或更新用户的 `~/.codex/AGENTS.md`。用 `--dry-run` 预览，用 `--agents-show` 回读。见 [全局指令合同](skills/dev-agent-toolkit/hooks/install-global-agents.md)。
+全局指令模板和命令已迁至 [Global Instructions Manager](https://github.com/john-z-huang/global-instructions-manager)。原先使用 `--agents-*` 或 `dev-agent-toolkit agents` 的用户，请按独立项目的说明安装工具，先用 `global-instructions-manager show` 核对状态，再用 `global-instructions-manager update --dry-run` 预览。已受管的文件、指纹记录和备份可继续使用。更新 Toolkit 或 Skill 不会改写这些文件。
 
 ## 安装排查
 

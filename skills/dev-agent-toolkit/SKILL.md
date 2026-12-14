@@ -1,7 +1,7 @@
 ---
 name: dev-agent-toolkit
 description: >-
-  为代码理解、项目修改、终端命令的生成与执行、本地 Modal 代理依赖管理及 Git/GitHub 操作提供声明式 Hook 条件。也用于安装、注册和更新本项目的工具、Skill、全局指令和 MCP。
+  为代码理解、项目修改、终端命令的生成与执行、本地 Modal 代理依赖管理及 Git/GitHub 操作提供声明式 Hook 条件。也用于安装、注册和更新本项目的工具、Skill 和 MCP。
 ---
 
 # 开发操作约束
