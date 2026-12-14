@@ -214,7 +214,7 @@ class SkillDistributionTests(unittest.TestCase):
                     # 宿主兼容规则必须随 Skill 发布，不依赖仓库根 AGENTS.md。
                     skill_text = shipped["SKILL.md"].decode()
                     self.assertIn("## 宿主审批兼容", skill_text)
-                    self.assertIn("Pi Code Agent", skill_text)
+                    self.assertIn("写入审批以当前宿主的权限和配置为准", skill_text)
                     self.assertIn("## 项目 MCP 调用", skill_text)
                     self.assertIn("dev_agent_toolkit_mcp_client_cli", skill_text)
                     self.assertNotIn("hooks/install-codex-mcp.md", shipped)
@@ -225,9 +225,9 @@ class SkillDistributionTests(unittest.TestCase):
                     )
                     self.assertIn(
                         "## 宿主适用范围",
-                        shipped["references/codex-session-facts.md"].decode(),
+                        shipped["references/session-facts.md"].decode(),
                     )
-                    self.assertIn("Codex writes approval", skill_text)
+                    self.assertIn("无需安装或模拟其他宿主的机制", skill_text)
                     self.assertNotIn("AGENTS.md", shipped)
                     self.assertIn(
                         "../SKILL.md#宿主审批兼容",

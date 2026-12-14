@@ -127,11 +127,12 @@ class MCPRegistrationTests(IsolatedAsyncioTestCase):
             self.assertIn(CLI_FALLBACK_DESCRIPTION, instructions)
             self.assertEqual(instructions.count(OPENAI_NETWORK_DESCRIPTION), 1)
             for phrase in (
-                "Pi Code Agent",
+                "Code Agent",
                 "dev_agent_toolkit_mcp_client_cli",
                 "registry list",
                 "tools/schema",
-                "不要求调用",
+                "写入审批以当前宿主的权限和配置为准",
+                "无需安装或模拟其他宿主的机制",
                 "不提供 read_thread",
                 "timeout",
             ):
@@ -253,18 +254,17 @@ class MCPRegistrationTests(IsolatedAsyncioTestCase):
             self.assertNotIn(detail, instructions)
         for name, tool_metadata in tools.items():
             description = tool_metadata.description
-            self.assertNotIn("需要明确用户授权和 Codex writes approval", description)
-            self.assertNotIn("需要用户授权与 Codex writes approval", description)
+            self.assertNotRegex(description, r"\b(?:Codex|Pi)\b", name)
             if not tool_metadata.annotations.read_only_hint:
-                self.assertIn("Pi", description, name)
+                self.assertIn("适用的宿主写入审批", description, name)
         for name in (
             "order_codex_session_sources",
             "prepare_codex_session_memory",
             "generate_skill_content",
         ):
-            self.assertIn("不接受或伪造 Pi", tools[name].description)
+            self.assertIn("不得伪造链接", tools[name].description)
             self.assertIn(
-                "不接受 Pi 原生会话",
+                "不接受本地路径或单独的会话 ID",
                 json.dumps(tools[name].input_schema, ensure_ascii=False),
             )
         for name in (

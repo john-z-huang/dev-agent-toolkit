@@ -49,6 +49,18 @@ class AgentsDocsTests(unittest.TestCase):
     def test_root_readme_links(self) -> None:
         self.assert_links_resolve(ROOT / "README.md")
 
+    def test_documentation_is_host_neutral(self) -> None:
+        for pattern in (
+            "*.md",
+            ".agents/*.md",
+            "docs/**/*.md",
+            "skills/**/*.md",
+            "archive/*/README.md",
+        ):
+            for document in ROOT.glob(pattern):
+                with self.subTest(document=document.relative_to(ROOT)):
+                    self.assertNotRegex(document.read_text(), r"(?ai)\b(?:Codex|Pi)\b")
+
     def test_agents_directory_links(self) -> None:
         documents = sorted((ROOT / ".agents").rglob("*.md"))
         self.assertTrue(documents)

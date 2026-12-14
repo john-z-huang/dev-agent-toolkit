@@ -1,4 +1,4 @@
-"""Thin MCP adapters for Codex session fact guidance and preparation."""
+"""Thin MCP adapters for session fact guidance and preparation."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def get_codex_session_summary_guidance(
     custom_questions: list[str] | None = None,
     custom_template: str | None = None,
 ) -> dict:
-    """返回默认或用户指定的 Codex 会话摘要问题和模板；不读取会话或写入 Memory。"""
+    """返回默认或用户指定的会话摘要问题和模板；不读取会话或写入 Memory。"""
     return _get_codex_session_summary_guidance(custom_questions, custom_template)
 
 

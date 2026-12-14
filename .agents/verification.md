@@ -39,6 +39,6 @@ Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edi
 
 输出仅含安全 JSON 状态、固定请求模型、成功时的 token 计数或失败分类，不输出真实配置、响应正文或原始异常。请求仅在超时时按统一配置重试，不切换模型；只有完整、未拒绝、模型匹配且结构正确的响应才返回 `success` 和退出码 0，失败退出码为 1。
 
-## Codex App Server 测试已移除
+## 宿主集成测试范围
 
-本项目已移除 Codex App Server 专用测试用例、JSON-RPC 客户端和冒烟驱动。`tests/test_mcp_registration.py` 等仍验证标准 MCP stdio 初始化及工具发现；这些结果不代表 Codex App Server 集成测试已运行或通过。恢复条件与限制见 [MCP Server 开发原则](mcp-server-guidelines.md#codex-app-server-测试)。
+`tests/test_mcp_registration.py` 等测试验证标准 MCP stdio 初始化及工具发现。测试范围不含具体宿主的集成验证。恢复条件与限制见 [MCP Server 开发原则](mcp-server-guidelines.md#宿主集成测试)。

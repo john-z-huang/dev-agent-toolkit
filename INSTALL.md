@@ -1,8 +1,8 @@
-# 安装与构建 Dev Agent Toolkit
+# Dev Agent Toolkit 安装、构建与使用指南
 
 ## 首次安装
 
-需要 Git 和 `uv`。发行包要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。Code Agent 通过 MCP Client CLI 调用已安装的本地 STDIO 服务。
+需要 Git 和 `uv`。发行包要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。从 `dev-workflow-standards` 迁移时，请先阅读[更名说明](docs/project-rename.md)。
 
 1. 获取源码。已有本地 checkout 时，可以跳过克隆。从本地源码仓库的根目录执行后续命令。
 
@@ -26,16 +26,31 @@
    /bin/bash -c 'uv tool list --show-paths && tool_bin=$(uv tool dir --bin) && "$tool_bin/dev-agent-toolkit" --help'
    ```
 
-4. 安装 [MCP Client CLI](#独立-mcp-client)，将已安装的 `dev-agent-toolkit-tools` 登记到客户端注册表。用 `uv tool dir --bin` 核对实际可执行文件路径，在客户端中登记为 `dev-agent-toolkit-tools`，或复用已有服务 ID。配置示例见 [登记下游服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)。
+4. 安装 [MCP Client CLI](#独立-mcp-client)，用 `uv tool dir --bin` 核对 `dev-agent-toolkit-tools` 的可执行文件路径。在客户端注册表中用同名 ID [登记服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)，或复用已有服务 ID。
 
-5. 通过客户端调用只读工具，核对实际处理请求的服务版本。已有注册项使用其实际服务 ID。
+5. 通过客户端调用只读工具，核对实际处理请求的服务版本。将示例中的服务 ID 换成注册表中的实际值。
 
    ```bash
    /bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli registry list'
    /bin/bash -c 'exec dev_agent_toolkit_mcp_client_cli call dev-agent-toolkit-tools get_mcp_server_build_info'
    ```
 
-   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。详见 [客户端环境传递与排查](skills/dev-agent-toolkit/references/openai-workflow-tools.md#本地-mcp-client-环境传递与排查)。
+   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。模型、代理与超时设置见[配置与请求边界](skills/dev-agent-toolkit/references/openai-workflow-tools.md#配置与请求边界)。
+
+## 按任务查找用法
+
+从 [Skill 入口](skills/dev-agent-toolkit/SKILL.md) 和 [Hook 索引](skills/dev-agent-toolkit/hooks/index.md) 查找操作条件。通过 [MCP Client CLI](skills/dev-agent-toolkit/references/mcp-tools.md#通过本地-mcp-client-调用) 调用本地 STDIO 服务前，先核对服务初始化指令、工具描述和参数 Schema。
+
+| 任务 | 参考文档 |
+|---|---|
+| 选择工具和查询参数 | [MCP 工具目录](skills/dev-agent-toolkit/references/mcp-tools.md) |
+| 管理分支和 worktree | [原地创建工作分支](skills/dev-agent-toolkit/references/mcp-tools.md#原地创建工作分支)、[基线同步](skills/dev-agent-toolkit/references/worktree-base-sync.md)、[冲突恢复](skills/dev-agent-toolkit/references/worktree-recovery.md) |
+| 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/dev-agent-toolkit/references/mcp-tools.md#提交草稿) |
+| 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/dev-agent-toolkit/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/dev-agent-toolkit/references/github.md) |
+| 用命令行补充查询 | [CLI 适用条件](skills/dev-agent-toolkit/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/dev-agent-toolkit/references/read-only-queries.md) |
+| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/dev-agent-toolkit/references/session-facts.md)、[会话辅助工具](skills/dev-agent-toolkit/references/mcp-tools.md#会话事实辅助工具)、[Memory 只读工具](skills/dev-agent-toolkit/references/mcp-tools.md#项目-memory-只读工具) |
+| 使用 OpenAI 工具 | [API 输入审核](skills/dev-agent-toolkit/references/api-input-review.md)、[判断与内容生成](skills/dev-agent-toolkit/references/openai-workflow-tools.md)、[公开网络搜索](skills/dev-agent-toolkit/references/web-search.md) |
+| 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
 
 ## 构建与安装 MCP Server
 

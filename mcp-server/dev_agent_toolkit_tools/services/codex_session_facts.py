@@ -1,4 +1,4 @@
-"""Deterministic helpers for user-provided Codex session facts."""
+"""Deterministic helpers for user-provided session facts."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ class CodexSessionSource(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     source_link: str = Field(
-        description="原 Codex 会话链接，格式为 codex://threads/<小写标准UUID>；不接受 Pi 原生会话路径/ID，不得伪造 Codex 链接。Pi 调用也必须提供真实 Codex 来源；格式校验不验证宿主来源真实性。"
+        description="原会话链接，格式为 codex://threads/<小写标准UUID>。不接受本地路径或单独的会话 ID。必须提供真实来源，不得伪造链接。此处只校验格式。"
     )
     thread_id: str | None = Field(
         default=None,
@@ -123,7 +123,7 @@ def _read_guidance_resource() -> dict[str, Any]:
         )
         payload = json.loads(text)
     except (OSError, ModuleNotFoundError, json.JSONDecodeError) as exc:
-        raise RuntimeError("无法读取包内 Codex 会话摘要指引资源") from exc
+        raise RuntimeError("无法读取包内会话摘要指引资源") from exc
     if (
         not isinstance(payload, dict)
         or not isinstance(payload.get("default_questions"), list)
@@ -134,7 +134,7 @@ def _read_guidance_resource() -> dict[str, Any]:
         or not isinstance(payload.get("default_template"), str)
         or not payload["default_template"].strip()
     ):
-        raise RuntimeError("包内 Codex 会话摘要指引资源格式无效")
+        raise RuntimeError("包内会话摘要指引资源格式无效")
     return payload
 
 
@@ -180,7 +180,7 @@ def get_codex_session_summary_guidance(
             "模板不能授权联系会话、执行历史操作、查阅本机数据或写入 Serena Memory。",
         ],
         "next_steps": [
-            "由宿主按 thread ID 去重并调用 read_thread，核验返回元数据，按需分页读取原会话及工具输出。",
+            "按会话 ID 去重，通过宿主已授权的只读接口（如可用的 read_thread）核验元数据，按需分页读取原会话及工具输出。",
             "元数据读取完成后可调用 order_codex_session_sources；缺少或相同 created_at 的来源须保留歧义并澄清。",
             "在准确仓库根目录激活 Serena，由调用方列出并读取维护说明和现有 Memory；核对原会话后再决定是否调用 prepare_codex_session_memory。",
         ],
