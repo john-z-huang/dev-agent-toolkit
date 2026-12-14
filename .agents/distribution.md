@@ -1,27 +1,21 @@
 # 交付边界与发行包
 
-本文件记录哪些内容随 wheel/sdist 交付、哪些只存在于源码仓库，以及修改交付内容后必须核对的路径。
+## MCP Server
 
-## 实际交付内容
+从仓库根目录运行 `/bin/bash ./dev-agent-toolkit-helper mcp build`，在 `dist/` 中生成一个 sdist 和一个 wheel。发行包唯一的可执行入口是 `dev-agent-toolkit-tools`，无参数启动 stdio 服务。构建钩子记录构建时的 Git 提交，从 sdist 重建 wheel 时沿用该记录。
 
-- wheel/sdist 使用显式白名单：`mcp-server/pyproject.toml` 的 wheel `packages` 与 sdist `include`。
-- Skill：打包与源码安装共用 `load_skill_source`。快照只包含 `skills/dev-agent-toolkit/**` 中的 Markdown 和 `scripts/github_draft.py`、`scripts/validate_github_draft.py`，并校验相对链接的存在性和范围。
-- Skill 默认安装到 `~/.agents/skills/dev-agent-toolkit`。
+[工作区根配置](../packages/pyproject.toml) 声明三个成员。开发时 CLI 通过开发依赖使用注册模块，注册模块依赖工具库。可编辑安装直接加载三个成员的源码。
 
-## 不交付内容
+[CLI 配置](../packages/cli/pyproject.toml) 声明可执行入口和发布所需的第三方依赖。[构建钩子](../packages/cli/hatch_build.py) 将注册模块和工具库打进同一份发行包。sdist 自带三个 Python 包的源码及运行资源，可在没有工作区的目录中重建 wheel。安装 wheel 时无需查找内部发行包。
 
-`.agents/`、根 `README.md`、`AGENTS.md`、`INSTALL.md`、`docs/`、`archive/`、`tests/`、`scripts/` 与根启动器 `dev-agent-toolkit` 都不进入 wheel/sdist。
+修改内部库的第三方依赖时同步核对 CLI 运行依赖。发行包不包含 Skill、仓库脚本、测试、开发文档或归档目录。
 
-## 禁止随意移动的路径
+## Skill
 
-- `dev-agent-toolkit` 启动器向 Python 传入 checkout 根目录，Python 据此查找 Skill。
-- `mcp-server/hatch_build.py` 从同级的 `skills/dev-agent-toolkit/` 读取 Skill。移动 `skills/` 或 `mcp-server/` 时须同步修改构建钩子、启动器和相关测试。
+`scripts/skills.sh` 调用 `scripts/skill_installation.py`，从 `skills/dev-agent-toolkit/` 读取 Markdown 和两个 GitHub 草稿脚本，并从 `packages/cli/pyproject.toml` 读取版本。默认安装到 `~/.agents/skills/dev-agent-toolkit`。更新 MCP Server 不会更新已安装的 Skill。
 
-## 修改交付内容后的核对
+开发文档可以链接交付内容。Skill 的相对链接须限于自身目录且目标存在，不得引用仓库的 `.agents/` 开发文档。
 
-1. 构建 sdist 与 wheel，确认两者均不含 `.agents/`、全局指令模板或其管理模块。sdist 应含 `skill-source/SKILL.md`，wheel 应含 `skill_bundle/SKILL.md`。
-2. 运行 [本地验证](verification.md) 中的离线测试。发布测试会在临时目录从 sdist 重建 wheel，并核对构建提交、Skill 快照和安装行为。
+## 交付验证
 
-## 单向引用规则
-
-开发文档（本目录、根 `AGENTS.md`）可以链接交付内容；交付内容不得链接或引用 `.agents/`。Skill 构建会拒绝越出 Skill 目录的相对链接，`tests/test_skill_distribution.py` 检查发布的 Skill 文本，`tests/test_agents_docs.py` 保证开发文档自身的相对链接和锚点可解析。
+运行[离线测试](verification.md#离线测试)。[`test_mcp_distribution.py`](../packages/cli/tests/test_mcp_distribution.py) 在缺少 Skill 的临时仓库构建服务端，检查构建提交、唯一入口、依赖及打包内容。[`test_skill_distribution.py`](../skills/tests/test_skill_distribution.py) 使用临时目标验证独立脚本、快照清单和链接。[`test_skill_installation.py`](../scripts/tests/test_skill_installation.py) 覆盖用户修改、原子更新和中断恢复。

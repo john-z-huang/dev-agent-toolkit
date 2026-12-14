@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[1] / "scripts" / "check-branch-name.py"
+SCRIPT = Path(__file__).parents[1] / "check-branch-name.py"
 PYTHON = sys.executable
 
 

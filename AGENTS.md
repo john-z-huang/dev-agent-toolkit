@@ -8,7 +8,7 @@ Python 代码必须用 `ruff format` 处理格式，禁止通过 Edit、补丁�
 
 | 任务 | 阅读 |
 |---|---|
-| 了解仓库结构、启动器与构建流程 | [`.agents/development.md`](.agents/development.md) |
+| 了解 uv 工作区、仓库脚本与构建流程 | [`.agents/development.md`](.agents/development.md) |
 | 修改 MCP 服务、输入协议、模型指令、Schema 或测试 | [`.agents/mcp-server-guidelines.md`](.agents/mcp-server-guidelines.md) |
 | 运行格式化、静态检查、离线与冒烟测试 | [`.agents/verification.md`](.agents/verification.md) |
 | 构建/发布并核对交付内容与 `.agents/` 边界 | [`.agents/distribution.md`](.agents/distribution.md) |

@@ -1,0 +1,28 @@
+"""Discover offline tests for the workspace, repository scripts and Skill."""
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_tests(loader, suite, pattern):
+    for module in (
+        "packages/cli",
+        "packages/server",
+        "packages/tools",
+        "scripts",
+        "skills",
+    ):
+        suite.addTests(
+            loader.discover(
+                str(ROOT / module / "tests"),
+                pattern=pattern or "test*.py",
+                top_level_dir=str(ROOT),
+            )
+        )
+    return suite
+
+
+if __name__ == "__main__":
+    unittest.main()

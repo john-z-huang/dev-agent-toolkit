@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).parents[1] / "scripts" / "pr-merge-cleanup.py"
+SCRIPT = Path(__file__).parents[1] / "pr-merge-cleanup.py"
 SPEC = importlib.util.spec_from_file_location("pr_merge_cleanup", SCRIPT)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)

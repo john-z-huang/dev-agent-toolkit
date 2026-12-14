@@ -1,30 +1,42 @@
 # 仓库结构与开发流程
 
-本文件说明本仓库的目录、启动器入口和若干历史实现决定。用户安装与使用说明见 [安装与构建指南](../INSTALL.md)。
+本文件说明本仓库的目录、uv 工作区和若干历史实现决定。用户安装与使用说明见 [安装与构建指南](../INSTALL.md)。
 
 ## 目录结构
 
 - `skills/dev-agent-toolkit/SKILL.md`：唯一 Skill 入口、共用边界及按需条件索引。
 - `skills/dev-agent-toolkit/hooks/`：独立动作的进入、执行、离开及重新核验条件。
 - `skills/dev-agent-toolkit/references/`：按需加载的决策细节、独立安装说明和 MCP 工具映射。
-- `mcp-server/`：Python/uv MCP v2 stdio 服务和固定操作工具。
+- [`packages/`](../packages/pyproject.toml) 是 uv 工作区，包含 CLI、服务注册和工具实现三个成员。
 - `archive/mcp-server-ts/`：已归档且不再支持的历史 TypeScript MCP 实现；其历史说明见该目录的 [`README.md`](../archive/mcp-server-ts/README.md)。
-- `scripts/`：工具安装脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
+- `scripts/`：构建、Skill 管理脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
 - `.agents/`：本目录，仅用于开发和维护本仓库，不随发行包交付。
 
-当前 MCP 服务实现与调用约束见 [`mcp-server/pyproject.toml`](../mcp-server/pyproject.toml) 和 [`references/mcp-tools.md`](../skills/dev-agent-toolkit/references/mcp-tools.md)。
+## MCP 工作区
 
-## 启动器入口
+在仓库根目录运行 `/bin/bash -c 'cd packages && uv sync --locked'`。工作区根负责成员声明、开发依赖、Ruff 和 ty 配置。所有成员共用 `packages/uv.lock` 和 `packages/.venv`。
 
-仓库根的 `dev-agent-toolkit` 是构建与安装入口，所有实现路径都相对脚本所在目录解析，不依赖调用者的工作目录：
+| 成员 | Python 包 | 职责 |
+|---|---|---|
+| [cli](../packages/cli/pyproject.toml) | `dev_agent_toolkit_cli` | 唯一命令入口、参数解析、启动 stdio 和构建发行包 |
+| [server](../packages/server/pyproject.toml) | `dev_agent_toolkit_server` | 创建服务、集中注册工具、维护服务指令、工具说明与参数 Schema |
+| [tools](../packages/tools/pyproject.toml) | `dev_agent_toolkit_tools` | 工具实现、请求模型、资源和本地校验 |
 
-- `--uv-build`：调用 `uv build mcp-server --out-dir dist`。
-- `--uv-tool-install [--force]`：安装 `dist/` 中与项目版本匹配的 wheel。
-- `--skills-*`：用 `uv python find` 查找已安装的 Python 3.11 或更新版本，直接运行源码中的 Skill 管理模块。
+调用方向为 `cli → server → tools`。CLI 解析完参数再调用 `create_server()`。每次创建服务都会按启动目录绑定项目记忆。工具实现不依赖 CLI 或注册模块。
 
-[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 在独立仓库构建和安装。Toolkit 通过已安装的 `dev_agent_toolkit_mcp_client_cli` 和客户端注册表调用本地服务。
+测试与被测模块放在一起，目录统一命名为 `tests/`。跨层用例按调用入口归属，走 stdio 的用例放在 CLI，调用进程内 MCP 的用例放在服务注册模块，直接调用工具的用例放在工具模块。共享夹具放在对应模块的测试目录。仓库脚本和 Skill 分别使用 `scripts/tests/` 和 `skills/tests/`。运行方式见[离线测试](verification.md#离线测试)。
 
-Skill 安装、更新及预览共用源码入口。交付边界与路径见 [交付边界与发行包](distribution.md)。
+### 新增或修改工具
+
+1. 在 [工具包](../packages/tools/src/dev_agent_toolkit_tools/) 中实现工具。按职责选择 `repository`、`worktree`、`memory`、`openai` 或 `authoring` 子包。服务构建信息、环境发现和本地 MCP 调用也在工具包中。
+2. 在 [registration.py](../packages/server/src/dev_agent_toolkit_server/registration.py) 中注册方法及副作用注解。在 [descriptions.py](../packages/server/src/dev_agent_toolkit_server/descriptions.py) 中维护工具和参数说明。服务级规则写入 [instructions.py](../packages/server/src/dev_agent_toolkit_server/instructions.py)。
+3. 同步[工具目录](../skills/dev-agent-toolkit/references/mcp-tools.md)，通过[离线测试](verification.md#离线测试)核对 stdio 初始化、工具发现和调用。修改依赖时，在工作区根运行 `uv lock` 并核对[交付边界](distribution.md)。
+
+## 仓库脚本
+
+仓库根目录的 [`dev-agent-toolkit-helper`](../dev-agent-toolkit-helper) 调用 `scripts/build.sh` 构建服务端，通过 `uv tool` 安装构建产物，并调用 `scripts/skills.sh` 管理 Skill。用 `/bin/bash ./dev-agent-toolkit-helper --help` 查看选项。具体用法见[安装与构建指南](../INSTALL.md)。
+
+[MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 在独立仓库构建和安装。通过客户端注册表调用本地服务。
 
 ## 异步与指令迁移（#95 / #96）
 

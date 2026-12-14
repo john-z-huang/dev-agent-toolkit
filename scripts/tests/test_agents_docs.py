@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 LINK = re.compile(r"\]\(\s*(<[^>]*>|[^)\s]+)")
 FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1[^\n]*$", re.MULTILINE | re.DOTALL)
@@ -46,8 +46,9 @@ class AgentsDocsTests(unittest.TestCase):
     def test_root_agents_navigation_links(self) -> None:
         self.assert_links_resolve(ROOT / "AGENTS.md")
 
-    def test_root_readme_links(self) -> None:
+    def test_root_user_documentation_links(self) -> None:
         self.assert_links_resolve(ROOT / "README.md")
+        self.assert_links_resolve(ROOT / "INSTALL.md")
 
     def test_documentation_is_host_neutral(self) -> None:
         for pattern in (

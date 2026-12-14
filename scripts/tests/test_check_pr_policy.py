@@ -7,7 +7,7 @@ import importlib.util
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parents[1] / "scripts" / "check-pr-policy.py"
+SCRIPT = Path(__file__).parents[1] / "check-pr-policy.py"
 SPEC = importlib.util.spec_from_file_location("check_pr_policy", SCRIPT)
 assert SPEC and SPEC.loader
 MODULE = importlib.util.module_from_spec(SPEC)
