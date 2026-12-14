@@ -8,7 +8,7 @@
 
 用户目标、修改范围和不可改变项明确；准确项目已识别，已有 staged/unstaged/untracked 内容归属已核对。仅修改本任务允许的文件或 hunk，不覆盖、删除、移动或静默恢复无关内容。依赖代码语义的改动同时满足 [代码理解](code-understanding.md)；验证范围由真实变更和项目要求决定。
 
-已有 checkout（包括 detached worktree）原地建分支适用 `create_repository_branch` 的授权及 HEAD 条件，不要求新建 worktree、清空修改或同步别的 checkout。工具区别见 [目录](../references/mcp-tools.md#原地创建工作分支)。
+已有 checkout（包括 detached worktree）原地建分支适用 `create_repository_branch` 的授权及 HEAD 条件，不要求新建 worktree、清空修改或同步别的 checkout。核实分支名和当前 HEAD，不自动提权。
 
 ## 离开条件
 

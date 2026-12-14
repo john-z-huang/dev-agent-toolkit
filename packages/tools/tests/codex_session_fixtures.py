@@ -8,7 +8,7 @@ from dev_agent_toolkit_tools.memory.codex_session_facts import (
 
 ROOT = Path(__file__).parents[3]
 
-DOC = ROOT / "skills" / "dev-agent-toolkit" / "references" / "session-facts.md"
+DOC = ROOT / "skills" / "session-history-and-memory" / "references" / "session-facts.md"
 
 
 def source(

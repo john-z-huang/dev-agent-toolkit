@@ -9,7 +9,7 @@
 
 ## 项目绑定与能力确认
 
-- 通过 [本地 MCP Client](mcp-tools.md#通过本地-mcp-client-调用) 连接注册表中的 Serena。先用 `session open <Serena 服务 ID>` 建立 CLI 会话。项目激活、配置核对和后续查询复用同一个 `--session <ID>`，完成后关闭。
+- 通过 [本地 MCP 调用](../SKILL.md#项目-mcp-调用) 连接注册表中的 Serena。先用 `session open <Serena 服务 ID>` 建立 CLI 会话。项目激活、配置核对和后续查询复用同一个 `--session <ID>`，完成后关闭。
 - 新会话先调用 `initial_instructions`。按当前 Schema 将返回的 Serena session ID 传给需要 `session` 参数的工具。这个参数由 Serena 提供，CLI 的 `--session` 由 `session open` 提供。
 - 通常以目标仓库/worktree 的绝对根路径调用 `activate_project`；monorepo 中的独立语言项目按下一节选择子项目根目录。核对返回的项目路径、语言/后端及激活提示；若当前说明已经确认准确项目处于激活状态，无须重复激活。单项目启动上下文可能不暴露该工具，此时核对启动绑定，不能仅因工具缺席判定 Serena 不可用。项目不匹配且无法切换时，停止依赖该项目上下文的查询。
 - `activate_project` 可隐式创建项目配置、初始化语言后端，并可能执行项目配置的 `activation_command`。激活前核对相应权限与项目信任。首次创建和接手已有配置时按[项目配置](#项目配置)处理，普通查询只需核对相关项目与能力。
@@ -102,11 +102,11 @@ initial_prompt: |
 - 项目激活、onboarding 和 Memory 写入是不同步骤。当前源码在没有项目 Memory 且 onboarding 工具可用时，返回“询问用户是否执行”的提示；不会自动完成项目调查或写出全部记忆。按当前提示先征询用户，已有明确授权则沿用；本任务不需要 onboarding 时记录跳过并继续必要查询，不把它设为所有任务的前置条件。
 - `list_memories` 列出可见记忆，不是专用 onboarding 状态接口。已有记忆不证明调查完整；空列表也可能受过滤或配置影响。`no-onboarding` / `no-memories` 可禁用相应功能；不要为满足固定顺序自行启用。获准后每个会话最多调用一次 `onboarding`，读取其维护说明与调查步骤；调用本身可能种下维护记忆，返回调查提示不等于后续调查、写入已完成。
 - 写入任何 Memory 前，先用 `list_memories` 查找维护说明：若存在 `global/memory_maintenance`，优先用 `read_memory` 读取它；否则读取项目的 `memory_maintenance`。只有全局和项目 Memory 都没有维护说明时，onboarding 才在项目 Memory 中生成该说明；其他 onboarding 记忆写入项目的 `.serena/memories/`。
-- 遵守维护说明，先用 `list_memories` 和 `read_memory` 检查相关记忆、避免重复，再用 `write_memory` 将可复用的项目说明、约定及用户要求保存的精简会话交接写入 Serena Memory。历史会话事实的保存与更新只按 [会话事实与摘要](session-facts.md) 执行；一般交接只记录有复用价值的目标、已确认决定、相关路径、验证结果、未决事项和下一步，不记录逐条工具日志。面向后续 Agent 阅读的内容使用简体中文；技术术语、符号名、命令、路径和 `mem:` 引用保留 canonical 原文，跨记忆引用写作 `` `mem:NAME` ``。
+- 遵守维护说明，先用 `list_memories` 和 `read_memory` 检查相关记忆、避免重复，再用 `write_memory` 将可复用的项目说明、约定及用户要求保存的精简会话交接写入 Serena Memory。保存历史事实前须获得写入授权并核对用户指定的原始会话，摘要仅作线索。一般交接只记录有复用价值的目标、已确认决定、相关路径、验证结果、未决事项和下一步，不记录逐条工具日志。面向后续 Agent 阅读的内容使用简体中文；技术术语、符号名、命令、路径和 `mem:` 引用保留 canonical 原文，跨记忆引用写作 `` `mem:NAME` ``。
 - 一般 Serena Memory 是项目文档的补充，不替代仓库规范、代码或父 Session 的实时任务状态；mode/count、分配、当前 slice 和授权由父 Session 持有。用户要求持久化的历史会话事实摘要是特定来源的事实记录，依其专门规约参与代码/项目背景事实查询，不受一般 Memory 这条规则排除。不得写入凭据、秘密、原始对话转录、完整日志或完整 diff。项目 Memory 是否进入版本控制由仓库忽略和协作约定决定；不要为保存 Memory 擅自修改 `.gitignore`。
 - Memory 默认在项目 `.serena/memories/`；`modules/auth` 这样的逻辑名对应主题子目录并由 Serena 添加 `.md`。遵守配置的数据目录、`read_only_memory_patterns` 和 `ignored_memory_patterns`；列表不可见不表示磁盘上不存在，不通过普通文件工具绕过隐藏或只读限制。`global/` 是跨项目作用域，仅在明确要求时写入；维护说明优先级不授予修改全局记忆的权限。
 - 需要重命名/移动 Memory 时，优先使用已暴露且获准的 `rename_memory`，其会维护规范的 `mem:` 引用，但不改写只读记忆。删除 Memory 仅在用户明确指示或授权后调用 `delete_memory`。更名、删除及覆盖前核对目标和引用，不因一般写入授权扩大操作范围。
-- 本次修改 Memory 或其引用时，检查目标与规范的 `mem:` 引用能否解析。没有 MCP 对应工具的 `serena memories check` 可按 [`cli-fallback.md`](cli-fallback.md) 在已授权范围执行；先核实当前 CLI、项目及存储根，默认只报告 stale 引用，裸名称和模糊扫描需显式启用，且它不验证事实正确性。只改代码或普通文档不因此强制执行 Memory CLI。
+- 本次修改 Memory 或其引用时，检查目标与规范的 `mem:` 引用能否解析。没有 MCP 对应工具的 `serena memories check` 可按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 在已授权范围执行；先核实当前 CLI、项目及存储根，默认只报告 stale 引用，裸名称和模糊扫描需显式启用，且它不验证事实正确性。只改代码或普通文档不因此强制执行 Memory CLI。
 - 仅在用户明确要求检查或升级本机 uv 安装的 Serena 时处理；当前 MCP 未覆盖的安装检查或升级，按[本地 Serena 检查与更新](serena-mcp-tool-upgrade.md)在既有授权内使用相关 CLI，核对来源、版本和结果。
 
 ## CUDA 代码理解
@@ -120,13 +120,13 @@ initial_prompt: |
 
 - Serena 未暴露、项目激活失败、语言服务器未就绪或符号分析失败时，记录失败工具、目标路径、原因和证据限制，再用适当的普通文件工具做限定范围的降级；无需为可降级查询安装依赖、修改配置或反复重试同一失败调用。激活失败后不得继续使用其他项目的符号结果。
 - 工具降级本身不阻塞不依赖符号关系的任务；如果任务必须依赖调用链、类型关系或影响范围，而现有工具无法提供足够证据，应报告 `BLOCKED` 或 `SKIPPED` 及其影响，不得把未完成的理解标记为通过。
-- 历史会话事实流程所需 Memory 工具未暴露时，按 [会话事实与摘要](session-facts.md) 核实是否有覆盖相同存储语义的 CLI 入口；实际失败不得绕过，也不把代码符号查询当成会话事实。普通代码理解任务仍按本节的 Serena 降级规则处理。
+- 历史会话事实流程所需 Memory 工具未暴露时，先核实是否有覆盖相同存储语义的 CLI 入口；实际失败不得绕过，也不把代码符号查询当成会话事实。普通代码理解任务仍按本节的 Serena 降级规则处理。
 - Serena 的诊断、引用和实现结果只能辅助代码检查，不能替代测试、构建、lint、类型检查或集成验证。
 
 ## Worktree 规则
 
 - 需求 worktree 创建后，必须绑定该 worktree 内的 Serena 项目；普通仓库使用 worktree 根目录，独立子项目按 monorepo 规则使用该 worktree 内的子项目根目录。
 - 不得继续使用原始工作区的 Serena 项目上下文分析需求 worktree 中的代码。
-- 多个 worktree 分别绑定各自路径；项目切换和查询在同一 Serena 实例内串行核对。原始工作区操作遵守 [Worktree Hook](../hooks/worktree.md)。
+- 多个 worktree 分别绑定各自路径；项目切换和查询在同一 Serena 实例内串行核对。原始工作区操作须保护正确工作树中的分支和已有改动。
 
 以当前工具说明、Schema、项目配置和查询结果作为运行依据。配置、后端与工作区能力参见 [Serena 配置](https://oraios.github.io/serena/02-usage/050_configuration.html)、[工作流](https://oraios.github.io/serena/02-usage/040_workflow.html)、[工具和接口](https://oraios.github.io/serena/01-about/035_tools.html) 和 [C/C++ 指南](https://oraios.github.io/serena/03-special-guides/cpp_setup.html)。

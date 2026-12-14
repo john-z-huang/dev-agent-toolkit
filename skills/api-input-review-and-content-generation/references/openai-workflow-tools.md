@@ -22,7 +22,7 @@ Python MCP Server 通过 OpenAI Python SDK 执行规约分支判断和内容生�
 
 ### 本地 MCP Client 环境传递与排查
 
-通过 [本地 MCP Client](mcp-tools.md#通过本地-mcp-client-调用) 调用已登记的服务。Client CLI 通过服务的 `get_mcp_environment` 发现所需变量名，从自身进程环境中取值，只转发给相应下游进程。启动 CLI 的环境须持有非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`，以及所需代理变量。工具参数和注册表只承载调用或启动配置，凭据由进程环境提供。显式会话使用 `session open` 时的环境，变量变化后用新会话。
+通过 [本地 MCP 调用](../SKILL.md#项目-mcp-调用) 调用已登记的服务。Client CLI 通过服务的 `get_mcp_environment` 发现所需变量名，从自身进程环境中取值，只转发给相应下游进程。启动 CLI 的环境须持有非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`，以及所需代理变量。工具参数和注册表只承载调用或启动配置，凭据由进程环境提供。显式会话使用 `session open` 时的环境，变量变化后用新会话。
 
 `missing_api_key` 和 `missing_base_url` 都是在创建 SDK 客户端、发送请求之前返回的本地配置错误。服务先检查 Key，再检查 Base URL；两项都缺失或为空时，先返回 `missing_api_key`，不代表 Base URL 已通过检查。排查仅记录进程或配置位置及变量是否存在、是否非空，不输出真实值；配置修复后再用最小必要事实验证请求。
 
@@ -39,15 +39,15 @@ Python MCP Server 通过 OpenAI Python SDK 执行规约分支判断和内容生�
 
 原检查工具保留本地检查结果，并补充 API 判断信息。本地失败无需发送 API；API 拒绝、超时、错误、返回未知选项或缺少答案时均不能通过。判断返回固定枚举，不使用自由文本猜测分支，也不把置信度当作授权或验证证据。
 
-路径、精确名称和格式规则、创建时间排序、Git 写操作前置条件仍由本地代码执行。[会话事实辅助工具](mcp-tools.md#会话事实辅助工具)离线运行。模型的判断不影响 Git 写工具和 Hook 的前置检查。
+路径、精确名称和格式规则、创建时间排序、Git 写操作前置条件仍由本地代码执行。会话事实辅助工具离线运行。模型的判断不影响 Git 写工具和 Hook 的前置检查。
 
 ### 会话事实输入
 
-通过 [MCP 工具目录](mcp-tools.md#通过本地-mcp-client-调用)中的 `tools/list` 查找返回 `lookup_action` 和 `persistence_action` 的会话动作判断工具。
+通过 [本地 MCP 调用](../SKILL.md#项目-mcp-调用)中的 `tools/list` 查找返回 `lookup_action` 和 `persistence_action` 的会话动作判断工具。
 
 `request` 包含 `user_request`、`has_relevant_sources`、`history_accessible`、`history_fully_read`、`relevant_facts_found`、`persistence_allowed`、`existing_summary`、`new_fact_origin`。`relevant_facts_found` 未知时传 `null`，不能把未读或无法访问写成 `false`；`new_fact_origin` 使用 `original_session`、`current_session` 或 `none`。
 
-Code Agent 必须从真实读取结果填写这些条件。工具只判断提供的数据，不核验宿主会话或重放历史操作。完整事实边界见 [会话事实与摘要](session-facts.md)。
+Code Agent 必须从真实读取结果填写这些条件。工具只判断提供的数据，不核验宿主会话或重放历史操作。先核对用户指定的原始会话，摘要仅作线索。
 
 ## 生成工具输入
 
@@ -61,11 +61,11 @@ Code Agent 必须从真实读取结果填写这些条件。工具只判断提供
 | `focus_questions` | 用户明确要求查询或总结的问题；优先于默认问题清单。 |
 | `output_format` | 可选。省略或传 `null` 使用工具的默认布局。用户指定或目标仓库要求自定义结构时传入，仍须遵守事实与格式规则。Issue/PR 的英文模板不构成语言覆盖。 |
 | `language_override` | 仅 Issue/PR 可用。省略/null 默认中文；其他语言须提供 `{language, instruction_ref}`，后者引用本次 evidence 中 `origin=user_provided` 的用户语言指令原文。本地检查引用来源，模型核对其是否确为用户的明确语言要求；其他 kind 禁止此字段。 |
-| `source` | 历史会话摘要必须提供符合工具 Schema 的[会话来源元数据](mcp-tools.md#会话事实辅助工具)，包括真实链接、创建时间和标题。其他类型可省略。 |
+| `source` | 历史会话摘要必须提供符合工具 Schema 的会话来源元数据，包括真实链接、创建时间和标题。其他类型可省略。 |
 
 `origin` 为 `provided_session`、`current_observation` 或 `user_provided`。历史摘要只接收 `provided_session` 证据，且每项 `source_thread_id` 必须与 `source` 相同；禁止将当前观察或其他会话的事实混入历史摘要。普通开发文案可以使用当前观察，但必须如实区分已验证、未验证和待决定事项。
 
-Issue 和 PR 的生成指令内置 [Issue 模板](../assets/issue.md)和 [PR 模板](../assets/pr.md)的默认章节，提交信息默认使用 `<type>: 中文说明` 和可选正文。调用方提供本次任务的目标和证据即可。候选仅填写有依据的内容，发布所需的重要缺口应补证后再修订。
+Issue 和 PR 的生成指令内置 Issue 模板和 PR 模板的默认章节，提交信息默认使用 `<type>: 中文说明` 和可选正文。调用方提供本次任务的目标和证据即可。候选仅填写有依据的内容，发布所需的重要缺口应补证后再修订。
 
 ```json
 {
@@ -90,7 +90,7 @@ Issue 和 PR 的生成指令内置 [Issue 模板](../assets/issue.md)和 [PR 模
 - Issue：区分缺陷与功能/变更请求。缺陷提供实际行为、期望行为和影响，环境/复现只填已有证据；需求提供目标能力和有依据的动机。建议的验收条件要标为建议。
 - PR：提供具体前后行为、已完成改动与原因、真实 diff 摘要或文件证据、实际验证命令及结果、未运行项、已知兼容风险和关联 Issue。默认模板的关闭引用需要同仓库归属、Issue 编号和关闭意图均已核实。计划不能当成完成，验证未知不能当成通过。
 
-交付已有改动时，按 [Issue/PR 文案的提交证据范围](github.md#issuepr-文案的提交证据范围) 核对全部待交付提交与最终净 diff，再提供可追溯的有界摘要。
+交付已有改动时，依据实际 base、head 核对全部待交付提交与最终净 diff，再提供可追溯的有界摘要。
 
 Issue/PR 标题和自然语言正文默认中文。英文材料、模板和 Agent 自拟英文请求不构成语言授权；技术标识、路径、代码、命令、错误原文与必要引用保留。真实用户要求其他语言时，将原文放入 `user_provided` 证据并设置覆盖，例如：
 
@@ -111,13 +111,13 @@ PR 最小合成示例（路径、编号和验证须替换为真实事实）：
 
 先暂存本次改动，只传绝对仓库根路径 `repo_path`。工具在本地读取暂存区并保留全部路径和 hunk 范围。逐 hunk 摘录超出预算时，按文件汇总改动行数、范围和代表性摘录，仍将整个暂存区作为一个范围生成。发出请求前检查序列化后的生成请求和嵌套审核请求大小。候选只描述证据能支持的主要变更。
 
-生成完成后再次核对暂存指纹和分支、HEAD。直接调用时从 `result.structuredContent` 读取 `message`、`staged_paths`、`staged_sha256`、`snapshot`、`adoptable`、`missing_facts` 和 `review_notes`。暂存为空、最小证据超限或生成期间内容变化时返回错误。需要提交时按[提交草稿](mcp-tools.md#提交草稿)传入已审阅的消息、暂存路径和原始快照。
+生成完成后再次核对暂存指纹和分支、HEAD。直接调用时从 `result.structuredContent` 读取 `message`、`staged_paths`、`staged_sha256`、`snapshot`、`adoptable`、`missing_facts` 和 `review_notes`。暂存为空、最小证据超限或生成期间内容变化时返回错误。需要提交时按本地暂存区快照约束传入已审阅的消息、暂存路径和原始快照。
 
 ## Issue/PR 多轮修订草稿
 
 一次性生成继续使用 `generate_skill_content`；需要连续反馈时使用以下四工具，仍是 Responses API，不引入 Agents SDK 或远端会话。
 
-准备发布 GitHub Issue 或 PR 时，在起草阶段把审阅后的 `candidate.title` 和 `candidate.content` 分别保存为标题和 Markdown 正文定稿，并检查两个文件。发布工具使用定稿路径。见[草稿流程](github.md#正文草稿)。
+准备发布 GitHub Issue 或 PR 时，在起草阶段把审阅后的 `candidate.title` 和 `candidate.content` 分别保存为标题和 Markdown 正文定稿，并检查两个文件。回读两份定稿后，再向发布工具提供绝对路径。
 
 1. `start_issue_pr_draft(request={request_id,draft})` 沿用生成请求及内置模板，只接受 `issue` 或 `pr`，需提供完整目标、来源及所有待交付 commit patch 的证据。
 2. `revise_issue_pr_draft(request={draft_session_id,expected_revision,request_id,feedback,evidence_changes,output_format})`：每次只生成并审查一个新候选。feedback为表达/重点要求，不是事实、用户语言授权或绕过规则的命令。evidence_changes的add必须新ID，replace/remove必须已有且三组不重叠。默认空操作；output_format省略/null保留，非空字符串替换。语言授权引用必须持续有效。
@@ -163,7 +163,7 @@ Issue/PR 在本地硬校验后，另用 `Responses.parse` 和 `medium` 强度作
 
 生成与审查的缺失事实和审阅提示合并去重。`ok=true` 仅代表有效草稿与有效审查，不保证适合发布；仅所有审查项为真且合并 `missing_facts` 为空时 `adoptable=true`、`quality_status=ready_for_agent_review`。其余返回 `adoptable=false`、`quality_status=needs_revision`，须修订或补证后重新审阅。审查异常返回 `ok=false`、安全 `error_code`、`adoptable=false`，不返回可采纳候选；超出发现项上限同样失败关闭。模型审查不证明实际事实正确，通过仍需人工核对且不授予写入权限。离线 mock 仅验证流程、规则和结构，不证明真实语言质量；真实生成验证须另行授权最小脱敏数据。
 
-Code Agent 对照证据检查候选内容后，可修改或直接采纳。生成正文不自动写文件、Serena Memory、Issue 或 PR；需要持久化时继续使用对应的专用工具，并遵守当前用户授权。历史摘要通过 [会话事实辅助工具](mcp-tools.md#会话事实辅助工具)准备写入参数，实际写入仍由 Serena 完成。
+Code Agent 对照证据检查候选内容后，可修改或直接采纳。生成正文不自动写文件、Serena Memory、Issue 或 PR；需要持久化时继续使用对应的专用工具，并遵守当前用户授权。历史摘要通过 `prepare_codex_session_memory` 准备写入参数，实际写入仍由 Serena 完成。
 
 ## 原生异步执行
 
