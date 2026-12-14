@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import IsolatedAsyncioTestCase
 
@@ -12,11 +12,6 @@ from mcp import Client, StdioServerParameters
 
 class SerenaMemoryTests(IsolatedAsyncioTestCase):
     async def test_stdio_memory_tools_stay_in_the_startup_project(self) -> None:
-        package_root = Path(__file__).resolve().parents[1] / "mcp-server"
-        bootstrap = (
-            "import sys; sys.path.insert(0, sys.argv[1]); "
-            "from dev_agent_toolkit_tools.server import main; main()"
-        )
         with TemporaryDirectory() as temp:
             root = Path(temp)
             project = root / "project"
@@ -31,7 +26,7 @@ class SerenaMemoryTests(IsolatedAsyncioTestCase):
 
             params = StdioServerParameters(
                 command=sys.executable,
-                args=["-B", "-c", bootstrap, str(package_root)],
+                args=["-B", "-m", "dev_agent_toolkit_cli"],
                 cwd=project,
                 env={},
             )
