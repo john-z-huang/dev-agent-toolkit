@@ -35,21 +35,21 @@
    /bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
    ```
 
-   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。模型、代理与超时设置见[配置与请求边界](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#配置与请求边界)。
+   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。运行时配置见 `server info`，排查步骤见[配置与请求边界](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#配置与请求边界)。
 
 ## 按任务查找用法
 
-从[七个入口](README.md#按任务选择-skill)选择本次动作涉及的 Skill，按需读对应的 Hook 和参考。没有固定的核心入口。项目 MCP 服务 ID 仍为 `dev-agent-toolkit-tools`。
+从[七个入口](README.md#按任务选择-skill)选择本次动作涉及的 Skill，按需读对应的 Hook 和参考。没有固定的核心入口。项目 MCP 服务 ID 仍为 `dev-agent-toolkit-tools`。工具参数、示例和返回字段以当前服务说明为准。优先复用已发现的描述，缺少详情时按工具名查询 `tools/schema`。
 
 | 任务 | 参考文档 |
 |---|---|
 | 选择工具和查询参数 | [本地 MCP 调用](skills/local-mcp-tools/SKILL.md) |
-| 管理分支和 worktree | [原地创建工作分支](skills/git-repository-workflows/references/mcp-tools.md#原地创建工作分支)、[基线同步](skills/git-repository-workflows/references/worktree-base-sync.md)、[冲突恢复](skills/git-repository-workflows/references/worktree-recovery.md) |
-| 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/references/mcp-tools.md#提交草稿) |
+| 管理分支和 worktree | [原地创建工作分支](skills/git-repository-workflows/references/worktree.md#已有-checkout-原地建分支)、[基线同步](skills/git-repository-workflows/references/worktree-base-sync.md)、[冲突恢复](skills/git-repository-workflows/references/worktree-recovery.md) |
+| 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/hooks/git-commit.md) |
 | 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/github-issues-and-pull-requests/references/github.md) |
 | 用命令行补充查询 | [CLI 适用条件](skills/local-mcp-tools/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/local-mcp-tools/references/read-only-queries.md) |
-| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[会话辅助工具](skills/session-history-and-memory/references/mcp-tools.md#会话事实辅助工具)、[Memory 只读工具](skills/session-history-and-memory/references/mcp-tools.md#项目-memory-只读工具) |
-| 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/references/api-input-review.md)、[判断与内容生成](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md)、[公开网络搜索](skills/api-input-review-and-content-generation/references/web-search.md) |
+| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[核对与写入 Memory](skills/session-history-and-memory/references/session-facts.md#serena-memory-位置与创建) |
+| 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 | 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
 
 ## 构建与安装 MCP Server
