@@ -12,13 +12,13 @@
 
 Issue：正文说明具体问题/目标、范围和验收；至少一个已核实工作类型标签，按策略指派本人。文案可用 `generate_skill_content`，候选须核对事实和质量再发布。
 
-新建 GitHub Issue 或 PR 时，按[草稿流程](../references/github.md#正文草稿)在起草阶段分别填写、校验并回读标题与 Markdown 正文。发布阶段仅将定稿绝对路径传入 `title_file` 和 `body_file`，需要修改时返回起草阶段。
+新建 GitHub Issue 或 PR 时，按[草稿流程](../references/github.md#正文草稿)在起草阶段分别填写、校验并回读标题与 Markdown 正文。只发布已核实的定稿，需要修改时返回起草阶段。
 
 推送：当前需求分支、origin、开放 Issue、label、本人 assignee、提交范围和适用检查正确，工具要求的干净状态满足，仅非强推。用户明确要求推送时，既有策略同时涵盖补齐缺失 Issue 和创建关联开放 PR，不涵盖合并/关闭。
 
 PR：已推送 head 与准确 base、开放 Issue 和关闭关联明确；[堆叠 PR](../references/stacked-pr.md) 不默认 main。正文、本人 assignee 与资源关系可核验。
 
-合并：单独明确授权，PR 可合并、required checks 及审核满足，main base 只 squash；见 [策略](../references/github.md)、[合并](../references/squash-merge.md)。
+合并：单独明确授权，PR 可合并、required checks 及审核满足，main base 只 squash；见[合并与清理](../references/merge-cleanup.md)。
 
 ## 离开条件
 

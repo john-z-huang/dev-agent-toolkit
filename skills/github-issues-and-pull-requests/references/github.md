@@ -45,7 +45,7 @@
 - 用 `audit_repository_state` 确认目标仓库与 GitHub 身份；用 `list_github_issue_labels` 读取仓库现有标签。
 - 按 Issue 的主要目的选择至少一个已有工作类型 label；辅助标签不能替代工作类型 label。不得把未核验的 GitHub 默认标签说成仓库已有标签。
 - 正文说明需求/缺陷、影响、预期行为和验收标准，必要时补充复现、约束或依赖。
-- 获得创建授权后，将 Issue 的标题和正文定稿路径传给 `create_github_issue`。工具只接受已存在的 label，默认指派当前账号并回读状态、标签和指派。校验失败时停止推送。
+- 获授权后用 `create_github_issue` 发布两份定稿，回读状态、标签和指派。校验失败时停止推送。
 
 ## Issue/PR 文案的提交证据范围
 
@@ -53,14 +53,13 @@ Issue/PR 若用于交付已有 Git 改动，必须参考所有待交付的 git c
 
 ## 推送与 PR
 
-- 推送前检查开放 Issue、分类 label、本人 assignee、分支拓扑、测试、提交范围和用户授权。
-- `push_issue_branch_to_origin` 只推送当前同名分支到 `origin`，不强推；Fork 的镜像 main 使用独立工具并遵守 Fork 流程。
-- PR 正文需说明范围和验收，并用 `Closes #N`、`Fixes #N` 或 `Resolves #N` 关联 Issue。获授权后，将 PR 的标题和正文定稿路径传给 `create_github_pull_request`。工具校验文件中的关闭引用，默认指派本人并保持 PR 开放。
-- 创建后用 `audit_issue_pr_policy` 核对开放状态、关联关系和预期 base/head。推送/创建/审计失败时停止后续交付。
+- 先核对授权、测试、提交范围和分支拓扑，确认关联 Issue 开放、有分类标签且已指派本人。用 `push_issue_branch_to_origin` 推送需求分支，不强推。Fork 镜像分支遵循[Fork 流程](fork-maintenance.md)。
+- PR 正文写明范围、验收和关闭引用（`Closes #N`、`Fixes #N` 或 `Resolves #N`）。用 `create_github_pull_request` 发布两份定稿，回读本人指派及开放状态。
+- 创建后和请求审核前用 `audit_issue_pr_policy` 核对关联、实际 base/head 和开放状态。未知编号先按授权查明。策略审计不替代内容审阅或 CI。任何步骤失败时暂停后续交付。
 
 ## 合并
 
-不自动合并 PR。只有用户明确授权且 required checks 通过、PR 可合并、无 changes-requested 时调用 `merge_github_pull_request`。Fork 需求 PR 合并到个人维护分支；`main` base 只允许 squash。合并后回读实际 base 和状态。
+合并和清理分别需要授权，按[合并与清理](merge-cleanup.md)核对保护规则、合并前提交和本地状态。
 
 ## 能力边界
 
