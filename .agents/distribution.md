@@ -8,7 +8,7 @@
 
 [CLI 配置](../packages/cli/pyproject.toml) 声明可执行入口和发布所需的第三方依赖。[构建钩子](../packages/cli/hatch_build.py) 将注册模块和工具库打进同一份发行包。sdist 自带三个 Python 包的源码及运行资源，可在没有工作区的目录中重建 wheel。安装 wheel 时无需查找内部发行包。
 
-修改内部库的第三方依赖时同步核对 CLI 运行依赖。发行包不包含 Skill、仓库脚本、测试、开发文档或归档目录。
+修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将 `skills/dev-agent-toolkit/` 的只读快照放入服务包的 `_skill/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试、开发文档或归档目录。
 
 ## Skill
 
@@ -18,4 +18,4 @@
 
 ## 交付验证
 
-运行[离线测试](verification.md#离线测试)。[`test_mcp_distribution.py`](../packages/cli/tests/test_mcp_distribution.py) 在缺少 Skill 的临时仓库构建服务端，检查构建提交、唯一入口、依赖及打包内容。[`test_skill_distribution.py`](../skills/tests/test_skill_distribution.py) 使用临时目标验证独立脚本、快照清单和链接。[`test_skill_installation.py`](../scripts/tests/test_skill_installation.py) 覆盖用户修改、原子更新和中断恢复。
+运行[离线测试](verification.md#离线测试)。[`test_mcp_distribution.py`](../packages/cli/tests/test_mcp_distribution.py) 在临时仓库构建服务端，检查构建提交、唯一入口、依赖及快照内容，并隔离安装从 sdist 重建的 wheel。[`test_skills_stdio.py`](../packages/cli/tests/test_skills_stdio.py) 核对能力、文件、目录和摘要。[`test_skill_distribution.py`](../skills/tests/test_skill_distribution.py) 使用临时目标验证独立脚本、快照清单和链接。[`test_skill_installation.py`](../scripts/tests/test_skill_installation.py) 覆盖用户修改、原子更新和中断恢复。

@@ -10,7 +10,7 @@
    /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 从源码安装 Skill 并检查状态。脚本使用已安装的 Python 3.11 或更新版本，默认目标为 `~/.agents/skills/dev-agent-toolkit`。已有受管安装请按[更新说明](#独立安装-skill)操作。
+2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认目标为 `~/.agents/skills/dev-agent-toolkit`。已有受管安装请按[更新说明](#独立安装-skill)操作。
 
    ```bash
    /bin/bash ./dev-agent-toolkit-helper skills install
@@ -58,7 +58,20 @@
 
 按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [CLI 项目](packages/cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
 
-wheel 包含全部内部模块，安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。安装或升级服务端不会修改 Skill。详见[项目工具合同](skills/dev-agent-toolkit/hooks/install-tooling.md)。
+wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。升级服务端会更新内置快照，保留已独立安装的 Skill。详见[项目工具合同](skills/dev-agent-toolkit/hooks/install-tooling.md)。
+
+## 通过 MCP 读取 Skill
+
+使用支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端，确认 `server info` 显示协议版本 `2026-07-28`、`resources` 和 `extensions["io.modelcontextprotocol/skills"].directoryRead: true`。以下示例依次查询已知入口、浏览根目录和读取一个 Hook。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli server info dev-agent-toolkit-tools'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/get --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/SKILL.md"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/directory/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/hooks/index.md"}'
+```
+
+`skills/list` 返回同一条目，包括完整 YAML 前置元数据和按 URI 排序的文件清单。每个文件都标有原始字节数和 SHA-256 摘要。`resources/list` 只展示入口。目录 URI 末尾不加斜杠，逐层读取 `inode/directory` 子项即可浏览辅助文件。服务端只提供文本，包括两份 Python 脚本。内容核验、授权、安装、激活和执行由宿主负责。
 
 ## 独立 MCP Client
 
@@ -73,7 +86,7 @@ wheel 包含全部内部模块，安装时由 uv 解析第三方依赖，仅安�
 
 ## 独立安装 Skill
 
-Skill 独立于 MCP 发行包。首次安装见[首次安装](#首次安装)第 2 步。更新时在源码仓库根目录预览、执行并核对状态。
+本地 Skill 和服务端内置快照分别更新。首次安装见[首次安装](#首次安装)第 2 步。更新时在源码仓库根目录预览、执行并核对状态。
 
 ```bash
 /bin/bash ./dev-agent-toolkit-helper skills update --dry-run

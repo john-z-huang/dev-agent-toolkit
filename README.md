@@ -6,6 +6,8 @@ Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以�
 
 [Skill](skills/dev-agent-toolkit/SKILL.md) 通过声明式 Hooks 说明每项操作的适用条件和检查要求。Agent 根据任务决定执行顺序，按需调用[本地 Python MCP 工具](INSTALL.md)。
 
+MCP Server 随包提供同版本的只读 Skill。支持 [Skills 扩展（SEP-2640）](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可以[通过 MCP 查询并按需读取](INSTALL.md#通过-mcp-读取-skill)，无需预先安装本地 Skill。
+
 ## 主要功能
 
 | 功能 | 支持的操作 |
