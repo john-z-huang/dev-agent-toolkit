@@ -6,7 +6,7 @@
 
 先按宿主的工具发现机制确认是否有已授权、可核验的只读入口。原会话由宿主提供，Toolkit 不读取宿主历史。宿主缺少读取能力时，报告证据缺口，仅暂停依赖原文的工作。仍可查询摘要模板，或生成无需历史来源的计划与交接文档。
 
-[会话事实辅助工具](mcp-tools.md#会话事实辅助工具)对来源链接有格式限制。仅当宿主提供的真实链接符合工具 Schema 时，才使用依赖该来源的工具。其他格式的会话可通过宿主已授权的入口核对原文。不得将路径、会话 ID 或其他链接改写成虚构的来源。
+仅当宿主提供的真实链接符合工具 Schema 时，才使用依赖该来源的工具。其他格式的会话可通过宿主已授权的入口核对原文。不得将路径、会话 ID 或其他链接改写成虚构的来源。
 
 ## 读取与覆盖
 
@@ -40,7 +40,9 @@
 
 ## Serena Memory 位置与创建
 
-[会话事实辅助工具](mcp-tools.md#会话事实辅助工具)提供阅读问题和摘要模板，对会话来源去重、排序，并准备 Memory 写入参数。Code Agent 仍须核对原文和当前授权，实际保存由 Serena 完成。
+需要阅读问题或模板时查 `get_codex_session_summary_guidance`。多个来源用 `order_codex_session_sources` 去重、排序，遇到缺失时间或元数据冲突时先核对原文。需要判断下一步时可用 `decide_codex_session_action`，建议不能补足证据或授权。
+
+核对原文和写入许可后，用 `prepare_codex_session_memory` 准备候选内容，审阅后再由 Serena 保存。仅核对文件末尾时，可在确认 MCP 进程从目标根目录启动后使用 `serena_memory_tail_read` 或 `serena_memory_write_check`。尾部未命中不能证明全文不存在，也不应触发重复写入。
 
 - 会话摘要保存在项目的 `.serena/memories/` 下。默认主题由写入参数准备工具的 `topic` 字段指定，逻辑名为 `<topic>/<safe-entry>`。用户指定项目内其他主题时，沿用该位置。禁止使用跨项目的 `global` 目录或越界路径。
 - 先核实项目的绝对根和语言后端，再确认工具说明、session 参数及目标仓库/worktree 的准确项目绑定；已正确激活或启动绑定时复用，不因 Memory 任务自动执行 onboarding。遵守已有 Memory maintenance；先 `list_memories` 并 `read_memory` 检查维护说明和旧记录。每个去重会话默认用 Serena `write_memory` 创建摘要；已存在时按本规约维护。只有当前用户明确要求仅只读参考或禁止持久化时跳过写入。写后回读确认，并按 thread ID 查找已有记录以避免重复。
