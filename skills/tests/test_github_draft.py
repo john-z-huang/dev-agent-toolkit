@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parents[1] / "dev-agent-toolkit"
+SKILL = Path(__file__).resolve().parents[1] / "github-issues-and-pull-requests"
 
 
 class GitHubDraftFilesTests(unittest.TestCase):

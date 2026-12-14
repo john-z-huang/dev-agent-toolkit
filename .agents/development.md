@@ -4,9 +4,8 @@
 
 ## 目录结构
 
-- `skills/dev-agent-toolkit/SKILL.md`：唯一 Skill 入口、共用边界及按需条件索引。
-- `skills/dev-agent-toolkit/hooks/`：独立动作的进入、执行、离开及重新核验条件。
-- `skills/dev-agent-toolkit/references/`：按需加载的决策细节、独立安装说明和 MCP 工具映射。
+- [七个独立入口](../README.md#按任务选择-skill)位于 `skills/<name>/SKILL.md`。按需选择同目录的 `hooks/` 和 `references/`。
+- 公共条件、恢复和交付只编辑 `skills/_shared/`。改动后从仓库根运行 `/bin/bash -c 'uv run --project packages --offline --locked -- python scripts/sync_skill_contracts.py'`，将生成的入口尾部及两个 Hook 与源文件一起交付。
 - [`packages/`](../packages/pyproject.toml) 是 uv 工作区，包含 CLI、服务注册和工具实现三个成员。
 - `archive/mcp-server-ts/`：已归档且不再支持的历史 TypeScript MCP 实现；其历史说明见该目录的 [`README.md`](../archive/mcp-server-ts/README.md)。
 - `scripts/`：构建、Skill 管理脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
@@ -30,7 +29,7 @@
 
 1. 在 [工具包](../packages/tools/src/dev_agent_toolkit_tools/) 中实现工具。按职责选择 `repository`、`worktree`、`memory`、`openai` 或 `authoring` 子包。服务构建信息、环境发现和本地 MCP 调用也在工具包中。
 2. 在 [registration.py](../packages/server/src/dev_agent_toolkit_server/registration.py) 中注册方法及副作用注解。在 [descriptions.py](../packages/server/src/dev_agent_toolkit_server/descriptions.py) 中维护工具和参数说明。服务级规则写入 [instructions.py](../packages/server/src/dev_agent_toolkit_server/instructions.py)。
-3. 同步[工具目录](../skills/dev-agent-toolkit/references/mcp-tools.md)，通过[离线测试](verification.md#离线测试)核对 stdio 初始化、工具发现和调用。修改依赖时，在工作区根运行 `uv lock` 并核对[交付边界](distribution.md)。
+3. 同步[工具目录](../INSTALL.md#按任务查找用法)，通过[离线测试](verification.md#离线测试)核对 stdio 初始化、工具发现和调用。修改依赖时，在工作区根运行 `uv lock` 并核对[交付边界](distribution.md)。
 
 ## 仓库脚本
 

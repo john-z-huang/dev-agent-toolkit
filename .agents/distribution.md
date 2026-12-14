@@ -8,11 +8,11 @@
 
 [CLI 配置](../packages/cli/pyproject.toml) 声明可执行入口和发布所需的第三方依赖。[构建钩子](../packages/cli/hatch_build.py) 将注册模块和工具库打进同一份发行包。sdist 自带三个 Python 包的源码及运行资源，可在没有工作区的目录中重建 wheel。安装 wheel 时无需查找内部发行包。
 
-修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将 `skills/dev-agent-toolkit/` 的只读快照放入服务包的 `_skill/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试、开发文档或归档目录。
+修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将 七个 `skills/<name>/` 的只读快照放入服务包的 `_skills/<name>/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试、开发文档或归档目录。
 
 ## Skill
 
-`scripts/skills.sh` 调用 `scripts/skill_installation.py`，从 `skills/dev-agent-toolkit/` 读取 Markdown 和两个 GitHub 草稿脚本，并从 `packages/cli/pyproject.toml` 读取版本。默认安装到 `~/.agents/skills/dev-agent-toolkit`。更新 MCP Server 不会更新已安装的 Skill。
+`scripts/skills.sh` 调用 `scripts/skill_installation.py`，按 `--name` 或 `--all` 从独立目录读取 Markdown，两个草稿脚本只随 GitHub Skill 交付，并从 `packages/cli/pyproject.toml` 读取版本。默认只安装到 `~/.agents/skills/local-mcp-tools`。更新 MCP Server 不会更新已安装的 Skill。
 
 开发文档可以链接交付内容。Skill 的相对链接须限于自身目录且目标存在，不得引用仓库的 `.agents/` 开发文档。
 

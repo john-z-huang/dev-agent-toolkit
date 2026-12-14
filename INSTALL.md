@@ -10,7 +10,7 @@
    /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认目标为 `~/.agents/skills/dev-agent-toolkit`。已有受管安装请按[更新说明](#独立安装-skill)操作。
+2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认仅安装 `local-mcp-tools` 到 `~/.agents/skills/local-mcp-tools`。其他任务按[名称选择](README.md#按任务选择-skill)。已有受管安装请按[更新说明](#独立安装-skill)操作。
 
    ```bash
    /bin/bash ./dev-agent-toolkit-helper skills install
@@ -35,21 +35,21 @@
    /bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
    ```
 
-   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。模型、代理与超时设置见[配置与请求边界](skills/dev-agent-toolkit/references/openai-workflow-tools.md#配置与请求边界)。
+   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。运行时配置见 `server info`，排查步骤见[配置与请求边界](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#配置与请求边界)。
 
 ## 按任务查找用法
 
-从 [Skill 入口](skills/dev-agent-toolkit/SKILL.md) 和 [Hook 索引](skills/dev-agent-toolkit/hooks/index.md) 查找操作条件。通过 [MCP Client CLI](skills/dev-agent-toolkit/references/mcp-tools.md#通过本地-mcp-client-调用) 调用本地 STDIO 服务前，先核对服务初始化指令、工具描述和参数 Schema。
+从[七个入口](README.md#按任务选择-skill)选择本次动作涉及的 Skill，按需读对应的 Hook 和参考。没有固定的核心入口。项目 MCP 服务 ID 仍为 `dev-agent-toolkit-tools`。工具参数、示例和返回字段以当前服务说明为准。优先复用已发现的描述，缺少详情时按工具名查询 `tools/schema`。
 
 | 任务 | 参考文档 |
 |---|---|
-| 选择工具和查询参数 | [MCP 工具目录](skills/dev-agent-toolkit/references/mcp-tools.md) |
-| 管理分支和 worktree | [原地创建工作分支](skills/dev-agent-toolkit/references/mcp-tools.md#原地创建工作分支)、[基线同步](skills/dev-agent-toolkit/references/worktree-base-sync.md)、[冲突恢复](skills/dev-agent-toolkit/references/worktree-recovery.md) |
-| 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/dev-agent-toolkit/references/mcp-tools.md#提交草稿) |
-| 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/dev-agent-toolkit/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/dev-agent-toolkit/references/github.md) |
-| 用命令行补充查询 | [CLI 适用条件](skills/dev-agent-toolkit/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/dev-agent-toolkit/references/read-only-queries.md) |
-| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/dev-agent-toolkit/references/session-facts.md)、[会话辅助工具](skills/dev-agent-toolkit/references/mcp-tools.md#会话事实辅助工具)、[Memory 只读工具](skills/dev-agent-toolkit/references/mcp-tools.md#项目-memory-只读工具) |
-| 使用 OpenAI 工具 | [API 输入审核](skills/dev-agent-toolkit/references/api-input-review.md)、[判断与内容生成](skills/dev-agent-toolkit/references/openai-workflow-tools.md)、[公开网络搜索](skills/dev-agent-toolkit/references/web-search.md) |
+| 选择工具和查询参数 | [本地 MCP 调用](skills/local-mcp-tools/SKILL.md) |
+| 管理分支和 worktree | [原地创建工作分支](skills/git-repository-workflows/references/worktree.md#已有-checkout-原地建分支)、[基线同步](skills/git-repository-workflows/references/worktree-base-sync.md)、[冲突恢复](skills/git-repository-workflows/references/worktree-recovery.md) |
+| 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/hooks/git-commit.md) |
+| 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/github-issues-and-pull-requests/references/github.md) |
+| 用命令行补充查询 | [CLI 适用条件](skills/local-mcp-tools/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/local-mcp-tools/references/read-only-queries.md) |
+| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[核对与写入 Memory](skills/session-history-and-memory/references/session-facts.md#serena-memory-位置与创建) |
+| 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 | 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
 
 ## 构建与安装 MCP Server
@@ -58,20 +58,40 @@
 
 按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [CLI 项目](packages/cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
 
-wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。升级服务端会更新内置快照，保留已独立安装的 Skill。详见[项目工具合同](skills/dev-agent-toolkit/hooks/install-tooling.md)。
+wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。升级服务端会更新内置快照，保留已独立安装的 Skill。详见[项目工具合同](skills/local-mcp-tools/hooks/install-tooling.md)。
 
 ## 通过 MCP 读取 Skill
 
-使用支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端，确认 `server info` 显示协议版本 `2026-07-28`、`resources` 和 `extensions["io.modelcontextprotocol/skills"].directoryRead: true`。以下示例依次查询已知入口、浏览根目录和读取一个 Hook。
+使用支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端，确认 `server info` 显示协议版本 `2026-07-28`、`resources` 和 `extensions["io.modelcontextprotocol/skills"].directoryRead: true`。首次使用时只列举一次。根据名称和描述选择入口，清单中已有有效条目时直接读正文。例如，以下两次请求即可查到本地工具用法。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli server info dev-agent-toolkit-tools'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/get --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/SKILL.md"}'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/directory/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit"}'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/read --json "$1"' _ '{"uri":"skill://dev-agent-toolkit/hooks/index.md"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/list'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/read --json "$1"' _ '{"uri":"skill://local-mcp-tools/SKILL.md"}'
 ```
 
-`skills/list` 返回同一条目，包括完整 YAML 前置元数据和按 URI 排序的文件清单。每个文件都标有原始字节数和 SHA-256 摘要。`resources/list` 只展示入口。目录 URI 末尾不加斜杠，逐层读取 `inode/directory` 子项即可浏览辅助文件。服务端只提供文本，包括两份 Python 脚本。内容核验、授权、安装、激活和执行由宿主负责。
+已知入口但没有有效条目时用 `skills/get` 代替全量列举。需要浏览时才读目录，目录 URI 末尾不加斜杠。工具名已知时可直接用 `tools/schema`。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/get --json "$1"' _ '{"uri":"skill://git-repository-workflows/SKILL.md"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/directory/read --json "$1"' _ '{"uri":"skill://git-repository-workflows/hooks"}'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools tools/schema --json "$1"' _ '{"name":"check_staged_changes"}'
+```
+
+服务端一页返回七个条目，每项含完整 YAML 元数据、按 URI 排序的清单、原始字节数和 SHA-256。`resources/list` 仅列出入口。每个 Skill 自带适用条件和资料。依照返回的 TTL 和缓存范围，按来源与 URI 去重，向同一服务请求并核对摘要。相对链接从当前资源所在目录解析，再选择清单中的 URI。正文均为文本，含 GitHub 草稿脚本。阅读不等于启用、安装、授权或执行。
+
+已选定多个入口，且请求彼此独立时可用 `batch` 共用连接。以下示例只取 Git 与 GitHub 的入口。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli batch dev-agent-toolkit-tools --json "$1"' _ '[{"method":"resources/read","params":{"uri":"skill://git-repository-workflows/SKILL.md"}},{"method":"resources/read","params":{"uri":"skill://github-issues-and-pull-requests/SKILL.md"}}]'
+```
+
+分页或多轮操作用同一会话。将示例中的 `SESSION_ID` 换成打开时返回的 ID。在返回 `nextCursor` 时，将其原样放入下一次请求的 `cursor`，空字符串也要传递。结束或出错时关闭会话。
+
+```bash
+/bin/bash -c 'exec mcp-client-cli session open dev-agent-toolkit-tools'
+/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/list --session "$1"' _ 'SESSION_ID'
+/bin/bash -c 'exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
+```
 
 ## 独立 MCP Client
 
@@ -86,15 +106,19 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 ## 独立安装 Skill
 
-本地 Skill 和服务端内置快照分别更新。首次安装见[首次安装](#首次安装)第 2 步。更新时在源码仓库根目录预览、执行并核对状态。
+本地文件与服务端内置快照分别更新。无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择单个 Skill。自定义 `--target` 是仓库外的完整目录，预览、安装、查看和更新时使用同一名称和路径。
 
 ```bash
-/bin/bash ./dev-agent-toolkit-helper skills update --dry-run
-/bin/bash ./dev-agent-toolkit-helper skills update
-/bin/bash ./dev-agent-toolkit-helper skills show
+/bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows --dry-run
+/bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows
+/bin/bash ./dev-agent-toolkit-helper skills show --name git-repository-workflows
+/bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows --dry-run
+/bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows
 ```
 
-通过 `--target` 选择其他仓库外目录时，每次使用同一目标。脚本会保留本地修改并拒绝覆盖。详见 [Skill 合同](skills/dev-agent-toolkit/hooks/install-skill.md)。
+显式传 `--all` 才会处理七个默认目录，不能和 `--name`、`--target` 合用。批量写入先预检全部目标，各目录独立原子发布。首次安装要求目标全部不存在，更新要求目标均为完整受管目录。若已安装部分或中断，先 `show --all` 再逐项补齐。脚本拒绝覆盖本地修改和非受管目录。
+
+旧版 `dev-agent-toolkit` 保留原状。先按[迁移说明](docs/skills.md)核对旧清单和拆分范围，再选取需要的新目录。详见 [Skill 合同](skills/local-mcp-tools/hooks/install-skill.md)。
 
 ## 迁移全局 AGENTS.md 管理
 
@@ -104,8 +128,8 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 ### Skill 安装或更新失败
 
-核对本地 Python 版本、源码是否完整以及目标快照状态。见 [Skill 安装排查](skills/dev-agent-toolkit/references/installation.md)。
+核对本地 Python 版本、源码是否完整以及目标快照状态。见 [Skill 安装排查](skills/local-mcp-tools/references/installation.md)。
 
 ### CLI 缺少 OpenAI 环境变量
 
-检查启动 CLI 的进程是否持有非空变量，以及实际服务声明的变量名。环境变更后使用新会话。见 [客户端环境传递与排查](skills/dev-agent-toolkit/references/openai-workflow-tools.md#本地-mcp-client-环境传递与排查)。
+检查启动 CLI 的进程是否持有非空变量，以及实际服务声明的变量名。环境变更后使用新会话。见 [客户端环境传递与排查](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#本地-mcp-client-环境传递与排查)。

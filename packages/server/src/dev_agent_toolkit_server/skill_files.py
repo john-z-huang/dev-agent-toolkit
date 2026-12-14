@@ -5,10 +5,27 @@ Keep this module standalone so an isolated Hatch build needs no runtime packages
 
 from pathlib import Path
 
-_SCRIPTS = {"scripts/github_draft.py", "scripts/validate_github_draft.py"}
+SKILL_NAMES = (
+    "local-mcp-tools",
+    "git-repository-workflows",
+    "github-issues-and-pull-requests",
+    "code-analysis-and-editing",
+    "shell-commands-and-runtimes",
+    "api-input-review-and-content-generation",
+    "session-history-and-memory",
+)
+
+GITHUB_SCRIPTS = {"scripts/github_draft.py", "scripts/validate_github_draft.py"}
 
 
-def skill_files(root: Path) -> dict[str, Path]:
+def skill_files(root: Path) -> dict[str, dict[str, Path]]:
+    """Allowlist published roots, excluding templates, tests and local additions."""
+    if root.is_symlink() or len(set(SKILL_NAMES)) != len(SKILL_NAMES):
+        raise ValueError("Invalid or duplicate Skill root")
+    return {name: _files(root / name) for name in SKILL_NAMES}
+
+
+def _files(root: Path) -> dict[str, Path]:
     if root.is_symlink() or not (root / "SKILL.md").is_file():
         raise ValueError("Missing Skill snapshot")
     files = {}
@@ -19,6 +36,8 @@ def skill_files(root: Path) -> dict[str, Path]:
         if not path.is_file() or any(part.startswith(".") for part in relative.parts):
             continue
         name = relative.as_posix()
-        if path.suffix == ".md" or name in _SCRIPTS:
+        if path.suffix == ".md" or (
+            root.name == "github-issues-and-pull-requests" and name in GITHUB_SCRIPTS
+        ):
             files[name] = path
     return files

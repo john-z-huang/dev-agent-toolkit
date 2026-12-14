@@ -18,16 +18,23 @@ import tempfile
 import tomllib
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
+from runpy import run_path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 # Preserve the owner recorded by previously installed snapshots.
 OWNER = "dev-agent-toolkit-tools"
-SKILL = "dev-agent-toolkit"
+LEGACY = "dev-agent-toolkit"
+SKILL = "local-mcp-tools"
+# Use the release allowlist without importing the server or its dependencies.
+_catalog = run_path(
+    str(ROOT / "packages/server/src/dev_agent_toolkit_server/skill_files.py")
+)
+SKILL_NAMES = _catalog["SKILL_NAMES"]
 MARKER = ".dev-agent-toolkit-skill.json"
 MAX_FILES = 200
 MAX_BYTES = 2_000_000
-_SKILL_SCRIPTS = {"scripts/github_draft.py", "scripts/validate_github_draft.py"}
+_SKILL_SCRIPTS = _catalog["GITHUB_SCRIPTS"]
 
 
 class SkillError(Exception):
@@ -47,7 +54,7 @@ def _manifest(data: bytes) -> dict:
             or type(value["schema"]) is not int
             or value["schema"] != 1
             or value["owner"] != OWNER
-            or value["skill"] != SKILL
+            or value["skill"] not in (*SKILL_NAMES, LEGACY)
             or not isinstance(value["version"], str)
             or not 0 < len(value["version"]) <= 120
             or not isinstance(value["files"], dict)
@@ -80,7 +87,11 @@ def _manifest(data: bytes) -> dict:
 
 def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes]]:
     """Validate the checkout and assemble a managed Skill snapshot."""
-    if source.is_symlink() or not (source / "SKILL.md").is_file():
+    if (
+        source.parent.is_symlink()
+        or source.is_symlink()
+        or not (source / "SKILL.md").is_file()
+    ):
         raise SkillError("缺少完整 Skill 指令源")
     payload = {}
     total = 0
@@ -91,9 +102,13 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
         if path.is_dir():
             continue
         name = relative.as_posix()
-        if (path.suffix != ".md" and name not in _SKILL_SCRIPTS) or any(
-            part.startswith(".") for part in relative.parts
-        ):
+        if (
+            path.suffix != ".md"
+            and not (
+                source.name == "github-issues-and-pull-requests"
+                and name in _SKILL_SCRIPTS
+            )
+        ) or any(part.startswith(".") for part in relative.parts):
             raise SkillError("Skill 源只允许 Markdown 资料及指定的 GitHub 草稿脚本")
         with path.open("rb") as stream:
             data = stream.read(MAX_BYTES - total + 1)
@@ -101,6 +116,13 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
         if total > MAX_BYTES or len(payload) >= MAX_FILES:
             raise SkillError("Skill 源超过文件数量或总大小上限")
         payload[name] = data
+    header = payload["SKILL.md"].split(b"---\n", 2)
+    if (
+        len(header) != 3
+        or header[0]
+        or f"name: {source.name}".encode() not in header[1].splitlines()
+    ):
+        raise SkillError("Skill 名称与目录不一致")
     root = source.resolve()
     for name, data in payload.items():
         if not name.endswith(".md"):
@@ -111,21 +133,21 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
                 if url.scheme or not url.path:
                     continue
                 target = (source / name).parent / unquote(url.path)
-                if not target.resolve().is_relative_to(root) or not target.exists():
+                if not target.resolve().is_relative_to(root) or not target.is_file():
                     raise SkillError(f"Skill 内部链接缺失或越界: {name}: {link}")
         except (UnicodeError, ValueError):
             raise SkillError(f"Skill Markdown 或链接无效: {name}") from None
     manifest = {
         "schema": 1,
         "owner": OWNER,
-        "skill": SKILL,
+        "skill": source.name,
         "version": version,
         "files": {name: _digest(data) for name, data in payload.items()},
     }
     return _manifest(_manifest_bytes(manifest)), payload
 
 
-def _checkout_bundle(root: Path) -> tuple[dict, dict[str, bytes]]:
+def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
     try:
         with (root / "packages" / "cli" / "pyproject.toml").open("rb") as config:
             version = tomllib.load(config)["project"]["version"]
@@ -135,11 +157,11 @@ def _checkout_bundle(root: Path) -> tuple[dict, dict[str, bytes]]:
         raise SkillError(
             "无法从 checkout 的 packages/cli/pyproject.toml 读取版本"
         ) from None
-    return load_skill_source(root / "skills" / SKILL, version)
+    return load_skill_source(root / "skills" / name, version)
 
 
-def _target(raw: str | None) -> Path:
-    raw = raw if raw is not None else str(Path.home() / ".agents" / "skills" / SKILL)
+def _target(raw: str | None, name: str = SKILL) -> Path:
+    raw = raw if raw is not None else str(Path.home() / ".agents" / "skills" / name)
     if not raw or "\x00" in raw or ".." in Path(raw).parts:
         raise SkillError("目标不能为空或含路径穿越")
     target = Path(os.path.abspath(Path(raw).expanduser()))
@@ -271,12 +293,13 @@ def manage_skill(
     action: str,
     raw_target: str | None = None,
     *,
+    name: str = SKILL,
     dry_run: bool = False,
     source_root: Path = ROOT,
 ) -> dict:
     try:
         return _manage_skill(
-            action, raw_target, dry_run=dry_run, source_root=source_root
+            action, raw_target, name=name, dry_run=dry_run, source_root=source_root
         )
     except OSError:
         raise SkillError(
@@ -299,7 +322,9 @@ def _write_skill_stage(stage: Path, payload: dict[str, bytes], manifest: dict) -
         os.fsync(stream.fileno())
 
 
-def _skill_preflight(action: str, target: Path) -> tuple[dict | None, dict | None]:
+def _skill_preflight(
+    action: str, target: Path, name: str
+) -> tuple[dict | None, dict | None]:
     """重新核对目标边界，安装拒绝覆盖，更新要求完整受管快照。"""
     _target(str(target))
     if action == "install":
@@ -308,7 +333,14 @@ def _skill_preflight(action: str, target: Path) -> tuple[dict | None, dict | Non
                 "目标已存在；受管安装请运行 /bin/bash scripts/skills.sh update"
             )
         return None, None
-    return _installed(target)
+    current, snapshot = _installed(target)
+    if current["skill"] == LEGACY:
+        raise SkillError(
+            "原 Skill 已拆分。保留旧目录，用 show --target 查看清单，再用 install --name 或 install --all 安装到新目录"
+        )
+    if current["skill"] != name:
+        raise SkillError("目标属于其他 Skill，拒绝更新")
+    return current, snapshot
 
 
 def _old_skill_snapshot_matches(stage: Path, before: dict | None) -> bool:
@@ -320,16 +352,18 @@ def _old_skill_snapshot_matches(stage: Path, before: dict | None) -> bool:
 
 
 def _manage_skill(
-    action: str, raw_target: str | None, *, dry_run: bool, source_root: Path
+    action: str, raw_target: str | None, *, name: str, dry_run: bool, source_root: Path
 ) -> dict:
     if action not in {"install", "update", "show"}:
         raise SkillError("未知 Skill 操作")
-    manifest, payload = _checkout_bundle(source_root)
-    target = _target(raw_target)
+    if name not in SKILL_NAMES:
+        raise SkillError("未知 Skill 名称")
+    manifest, payload = _checkout_bundle(source_root, name)
+    target = _target(raw_target, name)
     result = {
         "ok": True,
         "target": str(target),
-        "skill": SKILL,
+        "skill": name,
         "package_version": manifest["version"],
     }
 
@@ -337,19 +371,41 @@ def _manage_skill(
         if not target.exists():
             return {**result, "status": "not_installed", "installed_version": None}
         current, _ = _installed(target)
+        if current["skill"] == LEGACY:
+            return {
+                **result,
+                "skill": LEGACY,
+                "status": "legacy",
+                "installed_version": current["version"],
+                "files": sorted(current["files"]),
+                "replacements": SKILL_NAMES,
+            }
+        if current["skill"] != name:
+            raise SkillError("目标属于其他 Skill，请用 --name 选择对应名称")
         return {
             **result,
             "status": "installed",
             "installed_version": current["version"],
         }
-    _, before = _skill_preflight(action, target)
+    current, _ = _skill_preflight(action, target, name)
     _rename_function()  # 写入前确认平台能力；文件系统支持由原子操作判定。
     if dry_run:
-        return {**result, "status": "preview", "action": action, "changed": False}
+        old = current["files"] if current else {}
+        files = manifest["files"]
+        return {
+            **result,
+            "status": "preview",
+            "action": action,
+            "changed": False,
+            "write": sorted(
+                path for path, digest in files.items() if old.get(path) != digest
+            ),
+            "remove": sorted(old.keys() - files.keys()),
+        }
     target.parent.mkdir(parents=True, exist_ok=True)
     _target(str(target))
     with _lock(target):
-        _, before = _skill_preflight(action, target)
+        _, before = _skill_preflight(action, target, name)
         if before == {**manifest["files"], MARKER: _digest(_manifest_bytes(manifest))}:
             return {**result, "status": "unchanged", "changed": False}
         parent_identity = target.parent.stat()
@@ -361,7 +417,7 @@ def _manage_skill(
             _write_skill_stage(stage, payload, manifest)
             _, cleanup_snapshot = _installed(stage)
             # 在发布前重复边界、目录身份与完整快照检查。
-            _, latest = _skill_preflight(action, target)
+            _, latest = _skill_preflight(action, target, name)
             parent_now = target.parent.stat()
             if latest != before or (parent_now.st_dev, parent_now.st_ino) != (
                 parent_identity.st_dev,
@@ -400,6 +456,46 @@ def _manifest_bytes(manifest: dict) -> bytes:
     ).encode("utf-8")
 
 
+def manage_selection(
+    action: str,
+    target: str | None,
+    *,
+    name: str | None,
+    all_skills: bool,
+    dry_run: bool,
+) -> dict:
+    if all_skills and target is not None:
+        raise SkillError("--target 只适用于单个 Skill，不能与 --all 合用")
+    names = SKILL_NAMES if all_skills else (name or SKILL,)
+    legacy = Path.home() / ".agents" / "skills" / LEGACY
+    if target is None and legacy.exists():
+        print(
+            f"原 Skill 已拆分，保留 {legacy}。用 show --target 查看原文件，install --name 或 install --all 加 --dry-run 预览新文件。请重新核验授权。",
+            file=sys.stderr,
+        )
+
+    def run(preview: bool) -> list[dict]:
+        results = []
+        for selected in names:
+            try:
+                results.append(
+                    manage_skill(action, target, name=selected, dry_run=preview)
+                )
+            except SkillError as error:
+                done = [item["skill"] for item in results if item.get("changed")]
+                detail = (
+                    f"。已写入 {', '.join(done)}，用 show --all 核对" if done else ""
+                )
+                raise SkillError(f"{selected}: {error}{detail}") from None
+        return results
+
+    # No writes if any target fails preflight. Publication stays atomic per directory.
+    if all_skills and action != "show" and not dry_run:
+        run(True)
+    results = run(dry_run)
+    return {"ok": True, "skills": results} if all_skills else results[0]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         prog="skills.sh", description="从当前源码仓库管理 Skill 快照"
@@ -411,8 +507,15 @@ def main() -> int:
         ("show", "查看来源版本、目标状态和已安装版本"),
     ):
         command = commands.add_parser(action, help=description)
+        selection = command.add_mutually_exclusive_group()
+        selection.add_argument(
+            "--name", choices=SKILL_NAMES, help=f"选择一个 Skill，默认 {SKILL}"
+        )
+        selection.add_argument(
+            "--all", action="store_true", help="显式选择全部 Skill，按目录分别发布"
+        )
         command.add_argument(
-            "--target", help=f"完整目标目录，默认 ~/.agents/skills/{SKILL}"
+            "--target", help="单个 Skill 的完整目标目录，默认 ~/.agents/skills/<name>"
         )
         if action != "show":
             command.add_argument(
@@ -420,8 +523,12 @@ def main() -> int:
             )
     args = parser.parse_args()
     try:
-        result = manage_skill(
-            args.action, args.target, dry_run=getattr(args, "dry_run", False)
+        result = manage_selection(
+            args.action,
+            args.target,
+            name=args.name,
+            all_skills=args.all,
+            dry_run=getattr(args, "dry_run", False),
         )
     except SkillError as error:
         print(

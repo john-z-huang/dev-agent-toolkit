@@ -13,8 +13,8 @@ from mcp import Client, StdioServerParameters, types
 from mcp.shared.exceptions import MCPError
 from pydantic import TypeAdapter
 
-SOURCE = Path(__file__).resolve().parents[3] / "skills/dev-agent-toolkit"
-ROOT = "skill://dev-agent-toolkit"
+SOURCE = Path(__file__).resolve().parents[3] / "skills"
+ROOT = "skill://local-mcp-tools"
 ENTRY = f"{ROOT}/SKILL.md"
 SOURCE_SERVER = StdioServerParameters(
     command=sys.executable, args=["-m", "dev_agent_toolkit_cli"]
@@ -30,7 +30,12 @@ async def request(client, method, **params):
 
 async def check_snapshot(test, server, source=SOURCE, files=None):
     if files is None:
-        files = {p for p in source.rglob("*") if p.is_file()}
+        files = {
+            p
+            for entry in source.glob("*/SKILL.md")
+            for p in entry.parent.rglob("*")
+            if p.is_file() and p.suffix in {".md", ".py"}
+        }
     async with asyncio.timeout(30), Client(server, cache=None) as client:
         test.assertEqual(client.protocol_version, "2026-07-28")
         capabilities = client.server_capabilities
@@ -49,51 +54,76 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             test.assertNotIn("nextCursor", result)
             return result
 
-        skill = (await complete("skills/get", uri=ENTRY))["skill"]
-        test.assertEqual((await complete("skills/list"))["skills"], [skill])
-        test.assertEqual(skill["uri"], ENTRY)
-        yaml_text = (source / "SKILL.md").read_text(encoding="utf-8").split("---", 2)[1]
-        test.assertEqual(skill["frontmatter"], yaml.safe_load(yaml_text))
-        (entry,) = (await client.list_resources()).resources
-        test.assertEqual(entry.uri, ENTRY)
-        test.assertEqual(entry.name, skill["frontmatter"]["name"])
-        test.assertEqual(entry.description, skill["frontmatter"]["description"])
-        test.assertEqual(entry.mime_type, "text/markdown")
-
-        manifest = []
-        for path in sorted(files):
-            uri = f"{ROOT}/{quote(path.relative_to(source).as_posix())}"
-            data = path.read_bytes()
-            manifest.append(
-                {
-                    "uri": uri,
-                    "size": len(data),
-                    "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
-                }
+        test.assertLess(len(client.instructions.encode()), 8664)
+        skills = (await complete("skills/list"))["skills"]
+        entries = {str(e.uri): e for e in (await client.list_resources()).resources}
+        expected = {
+            f"skill://{entry.parent.name}/SKILL.md"
+            for entry in source.glob("*/SKILL.md")
+        }
+        test.assertEqual(len(expected), 7)
+        test.assertCountEqual([s["uri"] for s in skills], expected)
+        test.assertEqual(set(entries), expected)
+        for skill in skills:
+            uri = skill["uri"]
+            test.assertEqual((await complete("skills/get", uri=uri))["skill"], skill)
+            root = uri.removesuffix("/SKILL.md")
+            directory_root = source / root.removeprefix("skill://")
+            test.assertEqual(skill["frontmatter"]["name"], directory_root.name)
+            yaml_text = (
+                (directory_root / "SKILL.md")
+                .read_text(encoding="utf-8")
+                .split("---", 2)[1]
             )
-            (file,) = (await client.read_resource(uri)).contents
-            test.assertEqual(file.uri, uri)
-            test.assertEqual(file.text.encode("utf-8"), data, uri)
-        test.assertEqual(
-            skill["resources"], sorted(manifest, key=lambda item: item["uri"])
-        )
+            test.assertEqual(skill["frontmatter"], yaml.safe_load(yaml_text))
+            entry = entries[uri]
+            test.assertEqual(entry.uri, uri)
+            test.assertEqual(entry.name, skill["frontmatter"]["name"])
+            test.assertEqual(entry.description, skill["frontmatter"]["description"])
+            test.assertEqual(entry.mime_type, "text/markdown")
 
-        pending = [(ROOT, source)]
-        while pending:
-            uri, directory = pending.pop()
-            children = (await complete("resources/directory/read", uri=uri))[
-                "resources"
-            ]
-            test.assertCountEqual(
-                [item["name"] for item in children],
-                [p.name for p in directory.iterdir() if p.is_dir() or p in files],
+            manifest = []
+            for path in sorted(files):
+                if not path.is_relative_to(directory_root):
+                    continue
+                uri = f"{root}/{quote(path.relative_to(directory_root).as_posix())}"
+                data = path.read_bytes()
+                manifest.append(
+                    {
+                        "uri": uri,
+                        "size": len(data),
+                        "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+                    }
+                )
+                (file,) = (await client.read_resource(uri)).contents
+                test.assertEqual(file.uri, uri)
+                test.assertEqual(file.text.encode("utf-8"), data, uri)
+            test.assertEqual(
+                skill["resources"], sorted(manifest, key=lambda item: item["uri"])
             )
-            for item in children:
-                path = directory / item["name"]
-                test.assertEqual(item["uri"], f"{uri}/{quote(path.name)}")
-                test.assertEqual(item["mimeType"] == "inode/directory", path.is_dir())
-                if path.is_dir():
-                    pending.append((item["uri"], path))
+
+            pending = [(root, directory_root)]
+            while pending:
+                uri, directory = pending.pop()
+                children = (await complete("resources/directory/read", uri=uri))[
+                    "resources"
+                ]
+                test.assertCountEqual(
+                    [item["name"] for item in children],
+                    [
+                        p.name
+                        for p in directory.iterdir()
+                        if p in files or any(p in file.parents for file in files)
+                    ],
+                )
+                for item in children:
+                    path = directory / item["name"]
+                    test.assertEqual(item["uri"], f"{uri}/{quote(path.name)}")
+                    test.assertEqual(
+                        item["mimeType"] == "inode/directory", path.is_dir()
+                    )
+                    if path.is_dir():
+                        pending.append((item["uri"], path))
 
 
 class SkillsStdioTests(unittest.IsolatedAsyncioTestCase):
@@ -105,6 +135,13 @@ class SkillsStdioTests(unittest.IsolatedAsyncioTestCase):
             for method, params in (
                 ("skills/get", {"uri": "skill://other/SKILL.md"}),
                 ("skills/get", {}),
+                ("skills/get", {"uri": "skill://dev-agent-toolkit/SKILL.md"}),
+                ("skills/list", {"cursor": ""}),
+                ("resources/read", {"uri": ROOT + "/hooks/git-commit.md"}),
+                (
+                    "resources/directory/read",
+                    {"uri": ROOT + "/../git-repository-workflows/hooks"},
+                ),
                 ("skills/get", {"uri": ENTRY, "cursor": ""}),
                 ("skills/list", {"cursor": "unknown"}),
                 ("resources/read", {"uri": ROOT + "/unknown.md"}),

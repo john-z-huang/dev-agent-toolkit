@@ -74,7 +74,7 @@ class SkillInstallationTests(unittest.TestCase):
         source.mkdir(parents=True)
         (project / "pyproject.toml").write_text('[project]\nversion = "2.3.4"\n')
         document = source / "SKILL.md"
-        document.write_bytes(b"# Checkout skill\n")
+        document.write_bytes(b"---\nname: local-mcp-tools\n---\n# Checkout skill\n")
 
         self.bundle_patch.stop()
         preview = self.manage("install", source_root=checkout, dry_run=True)
@@ -83,7 +83,9 @@ class SkillInstallationTests(unittest.TestCase):
         self.manage("install", source_root=checkout)
         self.assertEqual((self.target / "SKILL.md").read_bytes(), document.read_bytes())
 
-        document.write_bytes(b"# Updated checkout skill\n")
+        document.write_bytes(
+            b"---\nname: local-mcp-tools\n---\n# Updated checkout skill\n"
+        )
         self.assertEqual(
             self.manage("update", source_root=checkout)["status"], "updated"
         )
@@ -91,12 +93,67 @@ class SkillInstallationTests(unittest.TestCase):
         self.assertEqual(
             self.manage("update", source_root=checkout)["status"], "unchanged"
         )
-        document.write_bytes(b"# Checkout skill\n\n[broken](missing.md)\n")
+        document.write_bytes(
+            b"---\nname: local-mcp-tools\n---\n# Checkout skill\n\n[broken](missing.md)\n"
+        )
         with self.assertRaisesRegex(service.SkillError, "内部链接"):
             self.manage("update", source_root=checkout)
         self.assertEqual(
-            (self.target / "SKILL.md").read_bytes(), b"# Updated checkout skill\n"
+            (self.target / "SKILL.md").read_bytes(),
+            b"---\nname: local-mcp-tools\n---\n# Updated checkout skill\n",
         )
+
+    def test_legacy_migration_is_additive_and_protects_existing_targets(self):
+        self.bundle_patch.stop()
+        with patch.object(Path, "home", return_value=self.root):
+            base = self.root / ".agents/skills"
+            old = base / service.LEGACY
+            old.mkdir(parents=True)
+            manifest, payload = bundle()
+            manifest["skill"] = service.LEGACY
+            service._write_skill_stage(old, payload, manifest)
+            before = service._snapshot(old)
+            info = service.manage_skill("show", str(old))
+            self.assertEqual(info["status"], "legacy")
+            self.assertEqual(info["files"], sorted(payload))
+            with self.assertRaisesRegex(service.SkillError, "拆分"):
+                service.manage_skill("update", str(old))
+
+            def all_skills(action, preview=False):
+                return service.manage_selection(
+                    action, None, name=None, all_skills=True, dry_run=preview
+                )["skills"]
+
+            self.assertEqual(len(all_skills("install", True)), 7)
+            self.assertEqual(list(base.iterdir()), [old])
+            self.assertTrue(
+                all(item["status"] == "installed" for item in all_skills("install"))
+            )
+            self.assertTrue(
+                all(item["status"] == "unchanged" for item in all_skills("update"))
+            )
+            self.assertEqual(service._snapshot(old), before)
+            with self.assertRaisesRegex(service.SkillError, "其他 Skill"):
+                service.manage_skill(
+                    "update", str(base / service.SKILL), name="git-repository-workflows"
+                )
+            (old / "notes").write_text("keep")
+            with self.assertRaisesRegex(service.SkillError, "额外文件"):
+                service.manage_skill("update", str(old))
+            self.assertEqual((old / "notes").read_text(), "keep")
+
+    def test_all_preflights_every_target_before_install(self):
+        self.bundle_patch.stop()
+        with patch.object(Path, "home", return_value=self.root):
+            base = self.root / ".agents/skills"
+            unmanaged = base / service.SKILL_NAMES[-1]
+            unmanaged.mkdir(parents=True)
+            for target in (None, str(base)):
+                with self.assertRaises(service.SkillError):
+                    service.manage_selection(
+                        "install", target, name=None, all_skills=True, dry_run=False
+                    )
+            self.assertEqual(list(base.iterdir()), [unmanaged])
 
     def test_existing_unknown_empty_and_nonempty_directories_are_preserved(self):
         self.target.mkdir(parents=True)
@@ -112,7 +169,7 @@ class SkillInstallationTests(unittest.TestCase):
                 )
 
     def test_default_install_and_update_use_skill_name_as_directory(self):
-        expected = self.root / ".agents" / "skills" / "dev-agent-toolkit"
+        expected = self.root / ".agents" / "skills" / service.SKILL
         with patch.object(Path, "home", return_value=self.root):
             result = service.manage_skill("install", dry_run=True)
             self.assertEqual(result["target"], str(expected))

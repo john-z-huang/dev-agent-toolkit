@@ -8,11 +8,14 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from runpy import run_path
 from urllib.parse import unquote, urlsplit
 
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+SELECTOR = Path("packages/server/src/dev_agent_toolkit_server/skill_files.py")
+CATALOG = run_path(str(ROOT / SELECTOR))["skill_files"](ROOT / "skills")
 
 
 class SkillDistributionTests(unittest.TestCase):
@@ -23,11 +26,25 @@ class SkillDistributionTests(unittest.TestCase):
                 continue
             for link in re.findall(r"\]\(([^)]+)\)", data.decode()):
                 url = urlsplit(link)
-                if url.scheme or not url.path:
+                if url.scheme:
                     continue
-                linked = (source / name).parent / unquote(url.path)
+                linked = (
+                    (source / name).parent / unquote(url.path)
+                    if url.path
+                    else source / name
+                )
                 self.assertTrue(linked.resolve().is_relative_to(source), (name, link))
-                self.assertTrue(linked.exists(), (name, link))
+                relative = linked.resolve().relative_to(source).as_posix()
+                self.assertIn(relative, shipped, (name, link))
+                if url.fragment:
+                    headings = re.findall(
+                        r"^#+ +(.+)$", shipped[relative].decode(), re.MULTILINE
+                    )
+                    slugs = {
+                        re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+                        for heading in headings
+                    }
+                    self.assertIn(unquote(url.fragment), slugs, (name, link))
 
     def assert_no_agents_links(self, documents: dict[str, bytes]) -> None:
         """交付内容不得链接或引用只用于仓库开发的 .agents/ 文档。"""
@@ -56,12 +73,61 @@ class SkillDistributionTests(unittest.TestCase):
                 name,
             )
 
+    def test_common_contracts_and_independent_hooks(self):
+        generate = run_path(str(ROOT / "scripts/sync_skill_contracts.py"))[
+            "generated_files"
+        ]
+        for path, expected in generate():
+            self.assertEqual(path.read_bytes(), expected, path)
+        domains = {
+            "local-mcp-tools": [
+                "hooks/install-skill.md",
+                "hooks/install-tooling.md",
+                "hooks/updated-local-mcp.md",
+            ],
+            "git-repository-workflows": ["hooks/git-commit.md", "hooks/worktree.md"],
+            "github-issues-and-pull-requests": ["hooks/github-delivery.md"],
+            "code-analysis-and-editing": [
+                "hooks/code-understanding.md",
+                "hooks/project-change.md",
+            ],
+            "shell-commands-and-runtimes": ["hooks/environment.md"],
+            "api-input-review-and-content-generation": ["hooks/external-api.md"],
+            "session-history-and-memory": ["hooks/session-facts.md"],
+        }
+        self.assertEqual(CATALOG.keys(), domains.keys())
+        for skill, hooks in domains.items():
+            entry = CATALOG[skill]["SKILL.md"].read_text()
+            self.assertIn("所有适用 Hook", entry)
+            self.assertIn("只重查受影响条件", entry)
+            self.assertIn("条件缺失、拒绝、审核失败", entry)
+            self.assertIn("不得换工具绕过", entry)
+            for hook in [*hooks, "hooks/recovery.md", "hooks/completion.md"]:
+                self.assertIn(f"({hook})", entry, skill)
+                text = CATALOG[skill][hook].read_text()
+                for condition in ("进入", "执行", "离开", "重新进入"):
+                    self.assertIn(f"## {condition}条件", text, hook)
+        self.assertLessEqual(
+            CATALOG["local-mcp-tools"]["SKILL.md"].stat().st_size, 4096
+        )
+
     def test_skill_script_installs_and_updates_from_checkout(self):
+        for skill in CATALOG:
+            with self.subTest(skill=skill):
+                self.check_single_install(skill)
+
+    def check_single_install(self, skill):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary).resolve()
             project = root / "checkout with spaces"
-            source = project / "skills" / "dev-agent-toolkit"
-            shutil.copytree(ROOT / "skills" / "dev-agent-toolkit", source)
+            source = project / "skills" / skill
+            shutil.copytree(
+                ROOT / "skills" / skill,
+                source,
+                ignore=shutil.ignore_patterns("__pycache__"),
+            )
+            (project / SELECTOR).parent.mkdir(parents=True)
+            shutil.copy2(ROOT / SELECTOR, project / SELECTOR)
             (project / "packages" / "cli").mkdir(parents=True)
             shutil.copy2(
                 ROOT / "packages" / "cli" / "pyproject.toml",
@@ -71,7 +137,7 @@ class SkillDistributionTests(unittest.TestCase):
             scripts.mkdir()
             for name in ("skills.sh", "skill_installation.py"):
                 shutil.copy2(ROOT / "scripts" / name, scripts)
-            target = root / "skill home" / "dev-agent-toolkit"
+            target = root / "skill home" / skill
 
             def run(action, *options, expected=0):
                 result = subprocess.run(
@@ -79,6 +145,8 @@ class SkillDistributionTests(unittest.TestCase):
                         "/bin/bash",
                         str(scripts / "skills.sh"),
                         action,
+                        "--name",
+                        skill,
                         "--target",
                         str(target),
                         *options,
@@ -109,43 +177,34 @@ class SkillDistributionTests(unittest.TestCase):
             }
             self.assert_no_global_manager(list(shipped))
             expected_files = {
-                p.relative_to(source).as_posix(): p.read_bytes()
-                for p in source.rglob("*.md")
+                name: path.read_bytes() for name, path in CATALOG[skill].items()
             }
-            for script in (
-                "scripts/github_draft.py",
-                "scripts/validate_github_draft.py",
-            ):
-                expected_files[script] = (source / script).read_bytes()
             self.assertEqual(shipped, expected_files)
-            self.assertIn("hooks/index.md", shipped)
-            self.assertIn("hooks/recovery.md", shipped)
-            self.assertIn("references/git-hooks.md", shipped)
+            if skill == "github-issues-and-pull-requests":
+                self.assertTrue(
+                    {
+                        "scripts/github_draft.py",
+                        "scripts/validate_github_draft.py",
+                        "assets/pr.md",
+                        "assets/issue.md",
+                    }
+                    <= shipped.keys()
+                )
+            else:
+                self.assertFalse(
+                    any(path.startswith(("scripts/", "assets/")) for path in shipped)
+                )
             # 宿主兼容规则必须随 Skill 安装，不依赖仓库根 AGENTS.md。
             skill_text = shipped["SKILL.md"].decode()
             self.assertIn("## 宿主审批兼容", skill_text)
             self.assertIn("写入审批以当前宿主的权限和配置为准", skill_text)
             self.assertIn("## 项目 MCP 调用", skill_text)
             self.assertIn("mcp-client-cli", skill_text)
-            self.assertNotIn("hooks/install-codex-mcp.md", shipped)
-            self.assertNotIn("hooks/install-pi-mcp.md", shipped)
-            self.assertIn(
-                "### 本地 MCP Client 环境传递与排查",
-                shipped["references/openai-workflow-tools.md"].decode(),
-            )
-            self.assertIn(
-                "## 宿主适用范围",
-                shipped["references/session-facts.md"].decode(),
-            )
             self.assertIn("无需安装或模拟其他宿主的机制", skill_text)
             self.assertNotIn("AGENTS.md", shipped)
-            self.assertIn(
-                "../SKILL.md#宿主审批兼容",
-                shipped["references/mcp-tools.md"].decode(),
-            )
             self.assertFalse(any(name.startswith("workflows/") for name in shipped))
             metadata = yaml.safe_load(shipped["SKILL.md"].decode().split("---", 2)[1])
-            self.assertEqual(metadata["name"], "dev-agent-toolkit")
+            self.assertEqual(metadata["name"], skill)
             self.assertTrue(metadata["description"].strip())
             self.assertEqual(
                 manifest["files"],
@@ -154,7 +213,7 @@ class SkillDistributionTests(unittest.TestCase):
                     for name, data in shipped.items()
                 },
             )
-            self.assert_skill_links(source, shipped)
+            self.assert_skill_links(target, shipped)
             self.assert_no_agents_links(shipped)
             before = shipped["SKILL.md"]
             (source / "SKILL.md").write_bytes(before + b"\nUpdated snapshot.\n")

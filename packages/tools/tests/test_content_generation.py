@@ -120,7 +120,7 @@ class ContentGenerationTests(ContentGenerationTestCase):
                     asset = (
                         Path(__file__).resolve().parents[3]
                         / "skills"
-                        / "dev-agent-toolkit"
+                        / "github-issues-and-pull-requests"
                         / "assets"
                         / f"{kind}.md"
                     )

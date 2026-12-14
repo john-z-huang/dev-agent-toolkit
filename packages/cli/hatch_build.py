@@ -72,11 +72,13 @@ class CustomBuildHook(BuildHookInterface):
                     select_files = run_path(str(source / "skill_files.py"))[
                         "skill_files"
                     ]
-                    skill = root.parent.parent / "skills/dev-agent-toolkit"
-                    for name, path in select_files(skill).items():
-                        build_data["force_include"][str(path)] = (
-                            f"{destination}/_skill/{name}"
-                        )
+                    for skill, files in select_files(
+                        root.parent.parent / "skills"
+                    ).items():
+                        for name, path in files.items():
+                            build_data["force_include"][str(path)] = (
+                                f"{destination}/_skills/{skill}/{name}"
+                            )
 
         commit = _source_git_commit(root)
         if commit is None:

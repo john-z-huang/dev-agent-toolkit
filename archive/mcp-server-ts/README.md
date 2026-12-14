@@ -1,6 +1,6 @@
 # 已归档的 TypeScript MCP 实现
 
-此目录包含历史 TypeScript MCP v2 stdio 实现，已停止维护。当前的[安装流程](../../INSTALL.md)仅安装和注册 [Python MCP 服务](../../mcp-server)。工具输入、副作用和授权边界见 [MCP 工具目录](../../skills/dev-agent-toolkit/references/mcp-tools.md)。
+此目录包含历史 TypeScript MCP v2 stdio 实现，已停止维护。当前的[安装流程](../../INSTALL.md)仅安装和注册 [Python MCP 服务](../../packages/server)。工具输入、副作用和授权边界见 [MCP 工具目录](../../INSTALL.md#按任务查找用法)。
 
 历史 TypeScript 服务需要 Node.js 20 或更高版本。下文仅供查阅旧配置和工具映射。
 

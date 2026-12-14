@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from .instructions import SERVER_DESCRIPTION, SERVER_INSTRUCTIONS
 from .registration import register_tools
-from .skills import ENTRY_URI, SkillsExtension
+from .skills import ENTRY_URIS, SkillsExtension
 
 _COMMIT_MESSAGE_TOOL = "generate_git_commit_message"
 _INVALID_ARGUMENTS = "Invalid tool arguments; review the published input schema."
@@ -24,7 +24,7 @@ class _SafeMCPServer(MCPServer):
     async def list_resources(self) -> list[Resource]:
         # Supporting files remain readable by URI without flooding discovery.
         return [
-            item for item in await super().list_resources() if item.uri == ENTRY_URI
+            item for item in await super().list_resources() if item.uri in ENTRY_URIS
         ]
 
     async def list_tools(self) -> list[Tool]:
