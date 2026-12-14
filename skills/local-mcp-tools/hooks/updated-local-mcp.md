@@ -7,14 +7,8 @@
 ## 执行条件
 
 1. 按 [项目工具安装合同](install-tooling.md) 核对实际安装入口、版本和来源。若更新结果不明，先回读状态。
-2. 按 [本地 MCP 调用](../SKILL.md#项目-mcp-调用) 核对注册项指向已更新的可执行文件。用单次调用或新会话查询工具 Schema。Toolkit 可调用 [`get_mcp_server_build_info`](../references/mcp-tools.md#正在运行的-mcp-构建信息) 核对构建版本和提交。
-3. 显式 CLI 会话可能仍复用更新前启动的进程。用新会话调用新版工具，并按需要重新绑定项目。完成已授权操作后关闭不用的会话。实际失败时按 [恢复 Hook](recovery.md) 处理。
-
-下面以客户端注册表中名为 `dev-agent-toolkit-tools` 的服务为例。
-
-```bash
-/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
-```
+2. 按[本地 MCP 调用](../SKILL.md#项目-mcp-调用)核实注册项指向更新后的可执行文件。旧会话仍可能连接旧进程，改用单次调用或新会话，并按需重新绑定项目。
+3. 用 `get_mcp_server_build_info` 核对版本和构建提交。同版本重装或源码有未提交改动时，结合发行包来源和目标工具的 `tools/schema` 验证。关闭不用的会话，失败时按[恢复条件](recovery.md)处理。
 
 ## 离开条件
 

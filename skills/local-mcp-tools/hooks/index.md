@@ -1,6 +1,6 @@
 # 本地工具参考
 
-调用方法见[入口](../SKILL.md)。核对[运行版本](../references/mcp-tools.md)、[命令行补充边界](../references/cli-fallback.md)、[只读查询](../references/read-only-queries.md)或[自动化脚本](../references/automation-index.md)。
+调用方法见[入口](../SKILL.md)。按需查阅[命令行补充边界](../references/cli-fallback.md)、[只读查询](../references/read-only-queries.md)或[自动化脚本](../references/automation-index.md)。
 
 ## 安装与更新
 

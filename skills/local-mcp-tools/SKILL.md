@@ -5,9 +5,9 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 # 发现与调用本地 MCP 工具
 
-用 `mcp-client-cli registry list` 查服务 ID，必要时用 `registry get` 核对程序、参数和工作目录。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
+用 `registry list` 查服务 ID，`registry get` 核对启动配置。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
 
-从核实的项目根目录查询运行中服务的构建信息。
+在项目根目录查询服务构建信息。
 
 ```bash
 /bin/bash -c 'exec mcp-client-cli registry list'
@@ -15,7 +15,7 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 /bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
 ```
 
-字符串用 `--arg NAME VALUE`，其他结构用 `--json`、`--stdin` 或 `--file`。检查工具注解、权限、`result.structuredContent` 或 `result.content` 和业务成功字段。GitHub 工具使用已授权的 `gh`。
+字符串用 `--arg NAME VALUE`，其他结构用 `--json`、`--stdin` 或 `--file`。检查工具注解和权限，从 `result.structuredContent` 或 `result.content` 核实结果。GitHub 工具使用已授权的 `gh`。
 
 独立只读请求可用 `batch`。分页、多轮或项目切换用 `session open <服务>`，复用同一 `--session <ID>`，结束时 `session close <ID>`。查 Skill 用 `skills/list`，已知 URI 且无有效条目时用 `skills/get`，按需 `resources/read`。
 
@@ -25,15 +25,15 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 ## 适用条件
 
-按动作和资源状态组合所有适用 Hook，自行安排顺序，判断进入、执行、离开和重新进入条件。区分未查、不适用和通过，状态变化只重查受影响条件。读取不代表启用或授权。相对链接以当前文件为基准，MCP 只读同一服务、本 Skill 清单中的完整 URI，去掉锚点并核对摘要。
+按动作和资源状态组合所有适用 Hook，判断进入、执行、离开和重新进入条件。区分未查、不适用和通过，状态变化只重查受影响条件。读取不代表启用或授权。相对链接从当前文件解析，只读同一服务、本 Skill 清单内的 URI，去掉锚点并核对摘要。
 
 ## 项目 MCP 调用
 
-用 `mcp-client-cli` 复用已登记的服务，未知工具查 `tools/list`，已知工具查 `tools/schema` 后按需 `call`。核实工作树，仓库工具传绝对根路径 `repo_path`。核对业务结果。仅在能力未覆盖时用获准的等效方式补足并保留检查。只读操作不得改变状态。
+用 `mcp-client-cli` 连接已登记服务。复用有效工具描述，缺参数按名查 `tools/schema`，未知工具查 `tools/list`。核实工作树，`repo_path` 传绝对根路径。`call` 后核对业务结果。仅能力未覆盖时按授权等效补足，保留检查和只读边界。
 
 ## 宿主审批兼容
 
-- 命令执行或展示前先向用户简述目的、步骤、影响范围和成功标准。保护用户改动，禁止输出或记录凭据、添加 Agent 署名或生成声明。
-- 写入审批以当前宿主的权限和配置为准。确认无单独审批时按实际权限行动，无需安装或模拟其他宿主的机制。逐项核对授权范围、审批和工具校验。修改不授权提交、推送、合并、删除、重写历史、配置或 Memory 写入。授权不跨 Skill 继承，已有授权不重复询问。
-- 外发限获准目的地和最少必要事实，遵守用户限制。判断或生成请求须通过实际出站审核，结果须复核。用途、内容或目的地变化时重审。
+- 执行或展示命令前，先向用户简述目的、步骤、影响和成功标准。保护用户改动，禁止输出或记录凭据、添加 Agent 署名或生成声明。
+- 写入审批以当前宿主的权限和配置为准。确认无独立审批时无需安装或模拟其他宿主的机制。逐项核对授权、审批和校验。修改不授权提交、推送、合并、删除、重写历史、配置或 Memory 写入。授权不跨 Skill 继承，已有授权不重复询问。
+- 遵守外发限制，仅向获准目的地发送必要事实。判断或生成须经出站审核并复核结果。用途、内容或目的地变化时重审。
 - 条件缺失、拒绝、审核失败或结果不明时暂停受影响操作，不得换工具绕过。按[恢复](hooks/recovery.md)核实现场，交接或报告前核对[交付](hooks/completion.md)。
