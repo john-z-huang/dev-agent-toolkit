@@ -1,9 +1,10 @@
 [tool.uv.workspace]
-members = ["cli", "server", "tools"]
+members = ["cli", "server", "tools", "mcp-server-protocol-impl"]
 
 [tool.uv.sources]
 dev-agent-toolkit-server = { workspace = true }
 dev-agent-toolkit-mcp-tools = { workspace = true }
+mcp-server-protocol-impl = { workspace = true }
 
 [dependency-groups]
 dev = [

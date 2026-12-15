@@ -10,6 +10,11 @@ from runpy import run_path
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
 
 _GIT_COMMIT_FILE = "git-commit.txt"
+_BUNDLED_PACKAGES = {
+    "server": "dev_agent_toolkit_server",
+    "tools": "dev_agent_toolkit_tools",
+    "mcp-server-protocol-impl": "mcp_server_protocol_impl",
+}
 
 
 def _source_git_commit(root: Path) -> str | None:
@@ -54,11 +59,10 @@ class CustomBuildHook(BuildHookInterface):
 
     def initialize(self, version, build_data):
         root = Path(self.root)
-        # The sdist carries all three Python packages under src/. Rebuilding it
+        # The sdist carries all bundled packages under src/. Rebuilding it
         # must not consult another checkout or resolve private distributions.
         if version != "editable":
-            for member in ("server", "tools"):
-                package = f"dev_agent_toolkit_{member}"
+            for member, package in _BUNDLED_PACKAGES.items():
                 if (root / "src" / package).is_dir():
                     continue
                 source = root.parent / member / "src" / package

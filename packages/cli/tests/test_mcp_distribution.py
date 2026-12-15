@@ -17,6 +17,12 @@ from mcp import StdioServerParameters
 from packages.cli.tests.test_skills_stdio import SOURCE, check_snapshot
 
 ROOT = Path(__file__).resolve().parents[3]
+PACKAGES = {
+    "cli": "dev_agent_toolkit_cli",
+    "server": "dev_agent_toolkit_server",
+    "tools": "dev_agent_toolkit_tools",
+    "mcp-server-protocol-impl": "mcp_server_protocol_impl",
+}
 
 
 class MCPDistributionTests(unittest.TestCase):
@@ -118,6 +124,8 @@ class MCPDistributionTests(unittest.TestCase):
             with tarfile.open(sdist) as archive:
                 names = {name.partition("/")[2] for name in archive.getnames()}
                 self.assertIn("git-commit.txt", names)
+                for module in PACKAGES.values():
+                    self.assertIn(f"src/{module}/__init__.py", names)
                 self.assertTrue({"src/" + name for name in snapshot} <= names)
                 self.assertFalse(
                     any(
@@ -156,15 +164,15 @@ class MCPDistributionTests(unittest.TestCase):
                     dict(entry_points["console_scripts"]),
                     {"dev-agent-toolkit-tools": "dev_agent_toolkit_cli:main"},
                 )
-                self.assertNotIn(
-                    "Requires-Dist: dev-agent-toolkit-",
-                    archive.read(info + "METADATA").decode(),
-                )
+                metadata = archive.read(info + "METADATA").decode()
+                self.assertNotIn("Requires-Dist: dev-agent-toolkit-", metadata)
+                self.assertNotIn("Requires-Dist: mcp-server-protocol-impl", metadata)
                 expected = set(snapshot)
                 for name, path in snapshot.items():
                     self.assertEqual(archive.read(name), path.read_bytes())
-                for src in package.glob("*/src"):
-                    for path in src.glob("dev_agent_toolkit_*/**/*"):
+                for member, module in PACKAGES.items():
+                    src = package / member / "src"
+                    for path in (src / module).rglob("*"):
                         if path.suffix in {".py", ".json"}:
                             expected.add(path.relative_to(src).as_posix())
                 self.assertEqual(
@@ -205,15 +213,20 @@ class MCPDistributionTests(unittest.TestCase):
 
     def test_server_dependencies_cover_bundled_packages(self):
         package = ROOT / "packages"
-        project = tomllib.loads((package / "cli" / "pyproject.toml").read_text())[
-            "project"
-        ]
-        for path in (
-            package / "server/pyproject.toml",
-            package / "tools/pyproject.toml",
-        ):
-            member = tomllib.loads(path.read_text())["project"]
+        projects = {
+            name: tomllib.loads((package / name / "pyproject.toml").read_text())[
+                "project"
+            ]
+            for name in PACKAGES
+        }
+        project = projects.pop("cli")
+        internal = {member["name"] for member in projects.values()}
+        for name, member in projects.items():
             self.assertNotIn("scripts", member)
+            if name in {"server", "tools"}:
+                self.assertIn("mcp-server-protocol-impl", member["dependencies"])
+            else:
+                self.assertTrue(internal.isdisjoint(member["dependencies"]))
             for requirement in member["dependencies"]:
-                if not requirement.startswith("dev-agent-toolkit-"):
+                if requirement not in internal:
                     self.assertIn(requirement, project["dependencies"], member["name"])

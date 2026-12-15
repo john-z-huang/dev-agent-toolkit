@@ -12,6 +12,7 @@ members = [
     "dev-agent-toolkit-mcp-tools",
     "dev-agent-toolkit-server",
     "dev-agent-toolkit-tools",
+    "mcp-server-protocol-impl",
 ]
 
 [manifest.dependency-groups]
@@ -237,8 +238,10 @@ dependencies = [
     { name = "anyio" },
     { name = "httpx2", extra = ["socks"] },
     { name = "mcp" },
+    { name = "mcp-server-protocol-impl" },
     { name = "openai" },
     { name = "pydantic" },
+    { name = "typing-extensions" },
 ]
 
 [package.metadata]
@@ -246,8 +249,10 @@ requires-dist = [
     { name = "anyio", specifier = ">=4,<5" },
     { name = "httpx2", extras = ["socks"], specifier = ">=2.16,<3" },
     { name = "mcp", specifier = ">=2,<3" },
+    { name = "mcp-server-protocol-impl", editable = "mcp-server-protocol-impl" },
     { name = "openai", specifier = ">=3.37,<4" },
     { name = "pydantic", specifier = ">=2,<3" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 
 [[package]]
@@ -256,17 +261,13 @@ version = "0.4.3"
 source = { editable = "server" }
 dependencies = [
     { name = "dev-agent-toolkit-mcp-tools" },
-    { name = "mcp" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
+    { name = "mcp-server-protocol-impl" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "dev-agent-toolkit-mcp-tools", editable = "tools" },
-    { name = "mcp", specifier = ">=2,<3" },
-    { name = "pydantic", specifier = ">=2,<3" },
-    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "mcp-server-protocol-impl", editable = "mcp-server-protocol-impl" },
 ]
 
 [[package]]
@@ -280,6 +281,7 @@ dependencies = [
     { name = "openai" },
     { name = "pydantic" },
     { name = "pyyaml" },
+    { name = "typing-extensions" },
 ]
 
 [package.dev-dependencies]
@@ -295,6 +297,7 @@ requires-dist = [
     { name = "openai", specifier = ">=3.37,<4" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 
 [package.metadata.requires-dev]
@@ -541,6 +544,25 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/9d/8d/e0d339616f4810e9051d4aba6887afab289ab1f81875fe908b606cdfd0e3/mcp-2.3.0.tar.gz", hash = "sha256:8b147a50441cf059dc88c684e0aeed3687f0aa0f39c6cde7b90330effd2b34d8", size = 4171955, upload-time = "2026-10-02T22:06:56.091Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/d7/4a2878f128df729db3ca04e71bfce26405cc2e0c9ebe19c592feeb4c61b9/mcp-2.3.0-py3-none-any.whl", hash = "sha256:dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377", size = 368664, upload-time = "2026-10-02T22:06:52.119Z" },
+]
+
+[[package]]
+name = "mcp-server-protocol-impl"
+version = "0.4.3"
+source = { editable = "mcp-server-protocol-impl" }
+dependencies = [
+    { name = "mcp" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "typing-extensions" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp", specifier = ">=2,<3" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 
 [[package]]
