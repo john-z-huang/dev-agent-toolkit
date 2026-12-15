@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SELECTOR = Path("packages/server/src/dev_agent_toolkit_server/skill_files.py")
+SELECTOR = Path("packages/mcp-server-register/src/mcp_server_register/skill_files.py")
 CATALOG = run_path(str(ROOT / SELECTOR))["skill_files"](ROOT / "skills")
 
 
@@ -128,10 +128,10 @@ class SkillDistributionTests(unittest.TestCase):
             )
             (project / SELECTOR).parent.mkdir(parents=True)
             shutil.copy2(ROOT / SELECTOR, project / SELECTOR)
-            (project / "packages" / "cli").mkdir(parents=True)
+            (project / "packages" / "mcp-server-cli").mkdir(parents=True)
             shutil.copy2(
-                ROOT / "packages" / "cli" / "pyproject.toml",
-                project / "packages" / "cli",
+                ROOT / "packages" / "mcp-server-cli" / "pyproject.toml",
+                project / "packages" / "mcp-server-cli",
             )
             scripts = project / "scripts"
             scripts.mkdir()

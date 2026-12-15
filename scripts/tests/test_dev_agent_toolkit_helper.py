@@ -24,7 +24,7 @@ class ToolkitHelperTests(unittest.TestCase):
             server_build = [
                 "build",
                 "--managed-python",
-                str(LAUNCHER.parent / "packages" / "cli"),
+                str(LAUNCHER.parent / "packages" / "mcp-server-cli"),
                 "--out-dir",
                 str(LAUNCHER.parent / "dist"),
             ]
@@ -66,15 +66,15 @@ class ToolkitHelperTests(unittest.TestCase):
                 encoding="utf-8",
             )
             uv.chmod(0o755)
-            (dist / "dev_agent_toolkit_tools-2.3.3-py3-none-any.whl").touch()
+            (dist / "mcp_server_cli-2.3.3-py3-none-any.whl").touch()
             version = "2.3.4rc1"
             env = {
                 **os.environ,
                 "PATH": f"{root}:/usr/bin:/bin",
-                "EXPECTED_PROJECT": str(checkout / "packages" / "cli"),
+                "EXPECTED_PROJECT": str(checkout / "packages" / "mcp-server-cli"),
                 "PROJECT_VERSION": version,
             }
-            wheel = dist / f"dev_agent_toolkit_tools-{version}-py3-none-any.whl"
+            wheel = dist / f"mcp_server_cli-{version}-py3-none-any.whl"
             command = [str(launcher), "mcp", "install"]
             result = subprocess.run(
                 command, cwd=root, env=env, capture_output=True, check=False

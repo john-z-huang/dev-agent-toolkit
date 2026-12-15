@@ -1,0 +1,13 @@
+[project]
+name = "mcp-server-register"
+version = "0.4.3"
+description = "MCP server registration, instructions and tool schemas"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp-server-tools",
+    "mcp-server-protocol-impl",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

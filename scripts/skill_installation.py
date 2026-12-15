@@ -28,7 +28,7 @@ TOOLKIT = "dev-agent-toolkit"
 SKILL = "local-mcp-tools"
 # Use the release allowlist without importing the server or its dependencies.
 _catalog = run_path(
-    str(ROOT / "packages/server/src/dev_agent_toolkit_server/skill_files.py")
+    str(ROOT / "packages/mcp-server-register/src/mcp_server_register/skill_files.py")
 )
 SKILL_NAMES = _catalog["SKILL_NAMES"]
 MARKER = ".dev-agent-toolkit-skill.json"
@@ -153,13 +153,15 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
 
 def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
     try:
-        with (root / "packages" / "cli" / "pyproject.toml").open("rb") as config:
+        with (root / "packages" / "mcp-server-cli" / "pyproject.toml").open(
+            "rb"
+        ) as config:
             version = tomllib.load(config)["project"]["version"]
         if not isinstance(version, str):
             raise ValueError
     except (KeyError, OSError, TypeError, ValueError):
         raise SkillError(
-            "无法从 checkout 的 packages/cli/pyproject.toml 读取版本"
+            "无法从 checkout 的 packages/mcp-server-cli/pyproject.toml 读取版本"
         ) from None
     return load_skill_source(root / "skills" / name, version)
 

@@ -32,8 +32,8 @@ HELP
 install_server_wheel() {
     local version wheel
     if [[ $# -eq 0 || ( $# -eq 1 && $1 == --force ) ]]; then
-        version="$(uv version --short --project "$script_dir/packages/cli")" || exit $?
-        wheel="$script_dir/dist/dev_agent_toolkit_tools-$version-py3-none-any.whl"
+        version="$(uv version --short --project "$script_dir/packages/mcp-server-cli")" || exit $?
+        wheel="$script_dir/dist/mcp_server_cli-$version-py3-none-any.whl"
         if [[ ! -f "$wheel" ]]; then
             printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-agent-toolkit-helper mcp build。\n  %s\n' \
                 "$wheel" >&2

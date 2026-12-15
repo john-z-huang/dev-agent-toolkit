@@ -1,0 +1,49 @@
+[project]
+name = "mcp-server-cli"
+version = "0.4.3"
+description = "Dev Agent Toolkit MCP stdio server"
+requires-python = ">=3.11"
+dependencies = [
+    "anyio>=4,<5",
+    "httpx2[socks]>=2.16,<3",
+    "mcp>=2,<3",
+    "openai>=3.37,<4",
+    "pydantic>=2,<3",
+    "pyyaml>=6,<7",
+    "typing-extensions>=4.12",
+]
+
+[project.urls]
+Repository = "https://github.com/john-z-huang/dev-agent-toolkit"
+
+[project.scripts]
+dev-agent-toolkit-tools = "mcp_server_cli:main"
+
+# The CLI ships the internal libraries inside its wheel. Only workspace development
+# needs them as separate distributions.
+[dependency-groups]
+dev = ["mcp-server-register"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+dev-mode-dirs = [
+    "src",
+    "../mcp-server-register/src",
+    "../mcp-server-tools/src",
+    "../mcp-server-protocol-impl/src",
+]
+packages = [
+    "src/mcp_server_cli",
+    "src/mcp_server_register",
+    "src/mcp_server_tools",
+    "src/mcp_server_protocol_impl",
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/hatch_build.py", "/pyproject.toml"]
+
+[tool.hatch.build.hooks.custom]
+path = "hatch_build.py"
