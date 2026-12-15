@@ -68,7 +68,7 @@ class SkillInstallationTests(unittest.TestCase):
 
     def test_checkout_install_and_update_use_current_source(self):
         checkout = self.root / "checkout"
-        project = checkout / "packages" / "cli"
+        project = checkout / "packages" / "mcp-server-cli"
         source = checkout / "skills" / service.SKILL
         project.mkdir(parents=True)
         source.mkdir(parents=True)

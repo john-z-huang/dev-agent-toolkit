@@ -16,7 +16,7 @@
 /bin/bash -c 'exec uv python find --system --no-python-downloads ">=3.11"'
 ```
 
-若预览报告 Skill 源不完整，核对 checkout 中的 `skills/<name>/SKILL.md`、引用资源和 `packages/cli/pyproject.toml`。若错误来自目标快照，保留目录和受管清单后按下节回读。
+若预览报告 Skill 源不完整，核对 checkout 中的 `skills/<name>/SKILL.md`、引用资源和 `packages/mcp-server-cli/pyproject.toml`。若错误来自目标快照，保留目录和受管清单后按下节回读。
 
 ## 安装与更新中断处理
 

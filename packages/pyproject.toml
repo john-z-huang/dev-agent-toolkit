@@ -1,9 +1,15 @@
 [tool.uv.workspace]
-members = ["cli", "server", "tools"]
+members = [
+    "mcp-server-cli",
+    "mcp-server-register",
+    "mcp-server-tools",
+    "mcp-server-protocol-impl",
+]
 
 [tool.uv.sources]
-dev-agent-toolkit-server = { workspace = true }
-dev-agent-toolkit-mcp-tools = { workspace = true }
+mcp-server-register = { workspace = true }
+mcp-server-tools = { workspace = true }
+mcp-server-protocol-impl = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -27,4 +33,4 @@ extra-paths = [".."]
 
 [tool.ty.src]
 # Keep the same source and build-hook scope after moving tests into the members.
-exclude = ["*/tests/"]
+exclude = ["tests/", "*/tests/"]

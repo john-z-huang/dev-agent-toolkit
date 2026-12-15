@@ -56,7 +56,11 @@
 
 仓库根目录的 [`dev-agent-toolkit-helper`](dev-agent-toolkit-helper) 是随源码提供的 Bash 脚本。先选命令组 `mcp` 或 `skills`，再写动作和选项。在命令组或动作后加 `--help` 可查看对应帮助。从其他目录运行时，使用脚本的绝对路径。
 
-按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [CLI 项目](packages/cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
+按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [mcp-server-cli](packages/mcp-server-cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 `mcp_server_cli-<版本>-py3-none-any.whl`。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
+
+uv 工具清单中的发行包名是 `mcp-server-cli`。从旧版升级时，若原来的 `dev-agent-toolkit-tools` 已占用同名命令，确认该命令属于本项目后再用 `mcp install --force` 更新。客户端仍使用原来的命令路径和服务 ID。
+
+升级后，`uv tool list --show-paths` 可能同时列出新旧两个发行包，并显示同一个命令路径。核对该路径最终指向 `mcp-server-cli` 环境，再通过客户端新连接调用 `get_mcp_server_build_info` 确认实际运行的构建。新旧发行包的版本号可能相同。
 
 wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。升级服务端会更新内置快照，保留已独立安装的 Skill。详见[项目工具合同](skills/local-mcp-tools/hooks/install-tooling.md)。
 

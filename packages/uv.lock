@@ -9,9 +9,10 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "dev-agent-toolkit-mcp-tools",
-    "dev-agent-toolkit-server",
-    "dev-agent-toolkit-tools",
+    "mcp-server-cli",
+    "mcp-server-protocol-impl",
+    "mcp-server-register",
+    "mcp-server-tools",
 ]
 
 [manifest.dependency-groups]
@@ -228,77 +229,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/36/8b/e6d153808bf353e152abd2fd4d8f09670d956ac78379ac46e60d7efbf04c/cryptography-50.0.2-pp311-pypy311_pp80-macosx_11_0_arm64.whl", hash = "sha256:3dc4fd8058cea1644971207d530e1a03a184a805ffc8ebdddf0599d78a331b81", size = 3873097, upload-time = "2026-09-30T15:29:56.097Z" },
     { url = "https://files.pythonhosted.org/packages/ca/1d/1271f287ff7170ddafc2aad36260c4eec20ccd2fea70f38455e9d56d427b/cryptography-50.0.2-pp311-pypy311_pp80-win_amd64.whl", hash = "sha256:7b75de3c8b3be1cdb1052747c929440c3eea46c1bc2cb8a6e3a48388e9b7b452", size = 3805376, upload-time = "2026-09-30T15:29:58.729Z" },
 ]
-
-[[package]]
-name = "dev-agent-toolkit-mcp-tools"
-version = "0.4.3"
-source = { editable = "tools" }
-dependencies = [
-    { name = "anyio" },
-    { name = "httpx2", extra = ["socks"] },
-    { name = "mcp" },
-    { name = "openai" },
-    { name = "pydantic" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anyio", specifier = ">=4,<5" },
-    { name = "httpx2", extras = ["socks"], specifier = ">=2.16,<3" },
-    { name = "mcp", specifier = ">=2,<3" },
-    { name = "openai", specifier = ">=3.37,<4" },
-    { name = "pydantic", specifier = ">=2,<3" },
-]
-
-[[package]]
-name = "dev-agent-toolkit-server"
-version = "0.4.3"
-source = { editable = "server" }
-dependencies = [
-    { name = "dev-agent-toolkit-mcp-tools" },
-    { name = "mcp" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "dev-agent-toolkit-mcp-tools", editable = "tools" },
-    { name = "mcp", specifier = ">=2,<3" },
-    { name = "pydantic", specifier = ">=2,<3" },
-    { name = "pyyaml", specifier = ">=6,<7" },
-]
-
-[[package]]
-name = "dev-agent-toolkit-tools"
-version = "0.4.3"
-source = { editable = "cli" }
-dependencies = [
-    { name = "anyio" },
-    { name = "httpx2", extra = ["socks"] },
-    { name = "mcp" },
-    { name = "openai" },
-    { name = "pydantic" },
-    { name = "pyyaml" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "dev-agent-toolkit-server" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "anyio", specifier = ">=4,<5" },
-    { name = "httpx2", extras = ["socks"], specifier = ">=2.16,<3" },
-    { name = "mcp", specifier = ">=2,<3" },
-    { name = "openai", specifier = ">=3.37,<4" },
-    { name = "pydantic", specifier = ">=2,<3" },
-    { name = "pyyaml", specifier = ">=6,<7" },
-]
-
-[package.metadata.requires-dev]
-dev = [{ name = "dev-agent-toolkit-server", editable = "server" }]
 
 [[package]]
 name = "h11"
@@ -541,6 +471,98 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/9d/8d/e0d339616f4810e9051d4aba6887afab289ab1f81875fe908b606cdfd0e3/mcp-2.3.0.tar.gz", hash = "sha256:8b147a50441cf059dc88c684e0aeed3687f0aa0f39c6cde7b90330effd2b34d8", size = 4171955, upload-time = "2026-10-02T22:06:56.091Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/20/d7/4a2878f128df729db3ca04e71bfce26405cc2e0c9ebe19c592feeb4c61b9/mcp-2.3.0-py3-none-any.whl", hash = "sha256:dd0c44c089d16453e8ae31a3877a0054d7a2314caaa81f5e0541b9b1734b2377", size = 368664, upload-time = "2026-10-02T22:06:52.119Z" },
+]
+
+[[package]]
+name = "mcp-server-cli"
+version = "0.5.0"
+source = { editable = "mcp-server-cli" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx2", extra = ["socks"] },
+    { name = "mcp" },
+    { name = "openai" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "typing-extensions" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "mcp-server-register" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4,<5" },
+    { name = "httpx2", extras = ["socks"], specifier = ">=2.16,<3" },
+    { name = "mcp", specifier = ">=2,<3" },
+    { name = "openai", specifier = ">=3.37,<4" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "typing-extensions", specifier = ">=4.12" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "mcp-server-register", editable = "mcp-server-register" }]
+
+[[package]]
+name = "mcp-server-protocol-impl"
+version = "0.5.0"
+source = { editable = "mcp-server-protocol-impl" }
+dependencies = [
+    { name = "mcp" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+    { name = "typing-extensions" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp", specifier = ">=2,<3" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "pyyaml", specifier = ">=6,<7" },
+    { name = "typing-extensions", specifier = ">=4.12" },
+]
+
+[[package]]
+name = "mcp-server-register"
+version = "0.5.0"
+source = { editable = "mcp-server-register" }
+dependencies = [
+    { name = "mcp-server-protocol-impl" },
+    { name = "mcp-server-tools" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "mcp-server-protocol-impl", editable = "mcp-server-protocol-impl" },
+    { name = "mcp-server-tools", editable = "mcp-server-tools" },
+]
+
+[[package]]
+name = "mcp-server-tools"
+version = "0.5.0"
+source = { editable = "mcp-server-tools" }
+dependencies = [
+    { name = "anyio" },
+    { name = "httpx2", extra = ["socks"] },
+    { name = "mcp" },
+    { name = "mcp-server-protocol-impl" },
+    { name = "openai" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "anyio", specifier = ">=4,<5" },
+    { name = "httpx2", extras = ["socks"], specifier = ">=2.16,<3" },
+    { name = "mcp", specifier = ">=2,<3" },
+    { name = "mcp-server-protocol-impl", editable = "mcp-server-protocol-impl" },
+    { name = "openai", specifier = ">=3.37,<4" },
+    { name = "pydantic", specifier = ">=2,<3" },
+    { name = "typing-extensions", specifier = ">=4.12" },
 ]
 
 [[package]]
