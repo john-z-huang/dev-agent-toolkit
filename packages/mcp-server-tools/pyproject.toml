@@ -1,6 +1,6 @@
 [project]
 name = "mcp-server-tools"
-version = "0.4.3"
+version = "0.5.0"
 description = "Tool implementations for Dev Agent Toolkit"
 requires-python = ">=3.11"
 dependencies = [

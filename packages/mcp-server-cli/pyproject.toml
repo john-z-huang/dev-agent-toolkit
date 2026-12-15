@@ -1,6 +1,6 @@
 [project]
 name = "mcp-server-cli"
-version = "0.4.3"
+version = "0.5.0"
 description = "Dev Agent Toolkit MCP stdio server"
 requires-python = ">=3.11"
 dependencies = [
