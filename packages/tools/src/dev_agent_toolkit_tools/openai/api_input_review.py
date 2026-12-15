@@ -11,6 +11,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 
 from . import api_input_policy, openai_client
+from .results import Finding, InputReview
 
 ApiInputCategory = Literal[
     "clear",
@@ -112,7 +113,7 @@ def _recommendation(category: str) -> str:
     }.get(category, "检查字段是否仍完整且适合本次用途；内容变化后必须重新审核。")
 
 
-def _base_result(purpose: str, content: str) -> dict[str, Any]:
+def _base_result(purpose: str, content: str) -> InputReview:
     return {
         "passed": False,
         "status": "unavailable",
@@ -124,8 +125,8 @@ def _base_result(purpose: str, content: str) -> dict[str, Any]:
     }
 
 
-def _local_result(purpose: str, content: str, result: dict[str, Any]) -> dict[str, Any]:
-    mapped = []
+def _local_result(purpose: str, content: str, result: dict[str, Any]) -> InputReview:
+    mapped: list[Finding] = []
     for item in result["findings"]:
         category = item["category"]
         mapped.append(
@@ -235,27 +236,23 @@ def _validate_decision(response: Any) -> dict[str, str]:
 
 
 def _review_client_failure(
-    result: dict[str, Any], error: openai_client.OpenAIWorkflowError
-) -> dict[str, Any]:
+    result: InputReview, error: openai_client.OpenAIWorkflowError
+) -> InputReview:
     """只合并允许公开的失败字段，并区分未发请求与请求后失败。"""
     result["external_review_performed"] = error.request_attempted
     result["error_code"] = error.error_code
     if error.status_code:
         result["api_status_code"] = error.status_code
     if error.api_input_review is not None:
-        safe_review = {
-            key: error.api_input_review[key]
-            for key in (
-                "status",
-                "stage",
-                "findings",
-                "input_hash",
-                "policy_version",
-                "external_review_performed",
-            )
-            if key in error.api_input_review
-        }
-        result.update(safe_review)
+        review = error.api_input_review
+        result.update(
+            status=review["status"],
+            stage=review["stage"],
+            findings=review["findings"],
+            input_hash=review["input_hash"],
+            policy_version=review["policy_version"],
+            external_review_performed=review["external_review_performed"],
+        )
         result["external_review_performed"] = (
             error.request_attempted or result.get("external_review_performed") is True
         )
@@ -281,7 +278,7 @@ def review_request_fits(purpose: str, content: str) -> bool:
     return len(openai_client._payload_text(payload).encode("utf-8")) <= limit
 
 
-async def review_api_input(purpose: str, content: str) -> dict[str, Any]:
+async def review_api_input(purpose: str, content: str) -> InputReview:
     """检测完整用途与内容，本地通过后异步请求 Decisions 逐字段分类。
 
     通过私有客户端入口避免递归审核；取消继续传播，失败不能解释为放行。
@@ -316,7 +313,7 @@ async def review_api_input(purpose: str, content: str) -> dict[str, Any]:
         )
         return result
 
-    findings: list[dict[str, Any]] = []
+    findings: list[Finding] = []
     for field in ("purpose", "content"):
         category = decisions[field]
         if category == "clear":
@@ -347,7 +344,7 @@ async def review_api_input(purpose: str, content: str) -> dict[str, Any]:
     return result
 
 
-async def check_api_input(request: ApiInputReviewRequest) -> dict[str, Any]:
+async def check_api_input(request: ApiInputReviewRequest) -> InputReview:
     """校验公开审核输入并等待结果；不代发业务请求，也不授予发布或写入权限。"""
     try:
         parsed = (

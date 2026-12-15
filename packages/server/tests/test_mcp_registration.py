@@ -20,13 +20,11 @@ from dev_agent_toolkit_tools.memory.codex_session_facts import (
 )
 from dev_agent_toolkit_tools.repository import validation, workflows
 from dev_agent_toolkit_tools.worktree import worktrees
-from mcp.server import MCPServer
-from mcp.types import CallToolResult, TextContent
-from pydantic import create_model
-
+from jsonschema import Draft202012Validator
 from packages.server.tests.mcp_assertions import MCPTestCase, tool_json
 from packages.server.tests.mcp_fixture import mcp as complete_server
 from packages.tools.tests.worktree_fixtures import isolated_git_environment
+from pydantic import create_model
 
 
 class MCPRegistrationTests(MCPTestCase):
@@ -46,6 +44,9 @@ class MCPRegistrationTests(MCPTestCase):
             self.assertTrue(tool.description, tool.name)
             self.assertIsNotNone(tool.output_schema, tool.name)
             self.assertEqual(tool.output_schema["type"], "object", tool.name)
+            validator = Draft202012Validator(tool.output_schema)
+            for incomplete in ({}, {"ok": True}, {"ok": False}, {"unrelated": "data"}):
+                self.assertFalse(validator.is_valid(incomplete), tool.name)
 
             self.assert_described_properties(tool.input_schema, tool.name)
         deterministic_names = {
@@ -301,35 +302,6 @@ class MCPRegistrationTests(MCPTestCase):
             self.assertTrue(data["ok"], data)
             self.assertTrue(data["created"])
             self.assertEqual(data["start_head_oid"], head_oid)
-
-    async def test_preserves_errors_and_nonredundant_content(self) -> None:
-        payload = {"ok": True}
-        duplicate = TextContent(text=json.dumps(payload))
-        summary = TextContent(text="操作完成")
-        for reply in (
-            CallToolResult(
-                content=[duplicate], structured_content=payload, is_error=True
-            ),
-            CallToolResult(content=[summary], structured_content=payload),
-            CallToolResult(
-                content=[TextContent(text='{"ok": false}')], structured_content=payload
-            ),
-            CallToolResult(
-                content=[TextContent(text='{"ok": 1}')], structured_content=payload
-            ),
-            CallToolResult(content=[duplicate, summary], structured_content=payload),
-            CallToolResult(
-                content=[TextContent(text=duplicate.text, meta={"source": "test"})],
-                structured_content=payload,
-            ),
-        ):
-            with (
-                self.subTest(reply=reply),
-                patch.object(MCPServer, "call_tool", return_value=reply),
-            ):
-                expected = reply.model_dump()
-                result = await complete_server.call_tool("sample", {})
-                self.assertEqual(result.model_dump(), expected)
 
     async def test_real_tool_calls_return_expected_guidance_order_and_memory_payload(
         self,

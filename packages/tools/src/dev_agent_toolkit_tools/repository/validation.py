@@ -14,6 +14,7 @@ from .paths import run_repo, validated_repo_path
 from .policy import ATTRIBUTION_PATTERN, CHINESE_PATTERN, OID_PATTERN, SUBJECT_PATTERN
 from .policy import branch_errors as _branch_errors
 from .process import run_fixed
+from .results import CleanupResult, MessageCheck, StagedCheck
 
 
 def check_branch_names(
@@ -57,7 +58,7 @@ def check_branch_names(
     return {"passed": all(item["passed"] for item in checks), "checks": checks}
 
 
-def check_commit_message(message: str) -> dict[str, Any]:
+def check_commit_message(message: str) -> MessageCheck:
     """检查提交信息标题、中文说明和禁止的工具署名；不读取或修改 Git 状态。"""
     lines = [
         line
@@ -79,7 +80,7 @@ def check_commit_message(message: str) -> dict[str, Any]:
     return {"passed": not errors, "subject": subject, "errors": errors}
 
 
-def check_staged_changes(repo_path: str) -> dict[str, Any]:
+def check_staged_changes(repo_path: str) -> StagedCheck:
     """运行固定的 `git diff --cached --check` 检查暂存区空白错误。
 
     只读 Git 暂存区；不运行测试、用户提供的命令或任何 shell 命令。
@@ -280,7 +281,7 @@ def cleanup_merged_pr_local_branch(
     repo: str | None = None,
     branch_name: str | None = None,
     merged_head_oid: str | None = None,
-) -> dict[str, Any]:
+) -> CleanupResult:
     """在明确的人类授权后同步已合并 PR 的 base 并删除本地 head 分支。
 
     Require explicit user authorization and any applicable host write approval. The tool
@@ -296,8 +297,13 @@ def cleanup_merged_pr_local_branch(
     root, info, _ = preflight
     result = _cleanup_local_branch(root, info, branch_name, merged_head_oid)
     if result["completed"]:
-        result.update(repo=repo, pr_number=pr_number)
-    return result
+        return {
+            "completed": True,
+            "actions": result["actions"],
+            "repo": repo,
+            "pr_number": pr_number,
+        }
+    return {"completed": False, "actions": result["actions"], "error": result["error"]}
 
 
 def _cleanup_local_branch(

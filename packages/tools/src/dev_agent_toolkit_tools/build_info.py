@@ -4,6 +4,7 @@ import re
 from importlib.metadata import PackageNotFoundError, distribution
 
 from . import UV_TOOL_NAME
+from .results import BuildInfoResult
 
 
 def _load_build_info() -> tuple[str | None, str | None]:
@@ -23,5 +24,5 @@ def _load_build_info() -> tuple[str | None, str | None]:
 SERVER_VERSION, _GIT_COMMIT = _load_build_info()
 
 
-def get_mcp_server_build_info() -> dict[str, str | None]:
+def get_mcp_server_build_info() -> BuildInfoResult:
     return {"server_version": SERVER_VERSION, "git_commit": _GIT_COMMIT}

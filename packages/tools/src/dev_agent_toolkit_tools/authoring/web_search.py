@@ -11,7 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from dev_agent_toolkit_tools.openai import openai_client
 
-from .ai_workflow import _decisions
+from ..openai.results import ApiFailure
+from .ai_workflow import _decision_failed, _decisions
+from .results import Citation, SearchEvidence, SearchResult
 
 
 class WebSearchRequest(BaseModel):
@@ -115,7 +117,7 @@ def _is_web_url(value: Any) -> bool:
         return False
 
 
-def _search_result(response: Any) -> dict[str, Any]:
+def _search_result(response: Any) -> SearchEvidence | ApiFailure:
     """只采纳实际工具调用和 API 引用元数据，不从模型正文猜测来源。"""
     data = response.model_dump(mode="json")
     output = data.get("output") or []
@@ -131,7 +133,9 @@ def _search_result(response: Any) -> dict[str, Any]:
     calls = [item for item in output if item.get("type") == "web_search_call"]
     if not calls or any(item.get("status") != "completed" for item in calls):
         return {"ok": False, "error_code": "search_not_completed"}
-    blocks, citations, sources = [], [], []
+    blocks: list[str] = []
+    citations: list[Citation] = []
+    sources: list[str] = []
     for item in output:
         if item.get("type") != "message":
             continue
@@ -177,7 +181,7 @@ def _search_result(response: Any) -> dict[str, Any]:
     }
 
 
-async def web_search(request: WebSearchRequest) -> dict[str, Any]:
+async def web_search(request: WebSearchRequest) -> SearchResult:
     # 分类和搜索共用冻结事实，不允许等待期间更改查询或域名限制。
     facts = request.model_dump(mode="json")
     decision = await _decisions(
@@ -185,9 +189,15 @@ async def web_search(request: WebSearchRequest) -> dict[str, Any]:
         facts,
         purpose="为公开网络搜索选择 low、medium 或 high 推理强度，不执行搜索。",
     )
-    if "error_code" in decision:
+    if _decision_failed(decision):
         return {"ok": False, "stage": "effort_selection", **decision}
     effort = decision["search_effort"]
+    if effort not in ("low", "medium", "high"):
+        return {
+            "ok": False,
+            "stage": "effort_selection",
+            "error_code": "invalid_decision_response",
+        }
     try:
         response = await openai_client.create_web_search_response(
             instructions=_SEARCH_INSTRUCTIONS,
@@ -203,6 +213,13 @@ async def web_search(request: WebSearchRequest) -> dict[str, Any]:
             **error.as_result(),
         }
     result = _search_result(response)
+    if not result["ok"]:
+        return {
+            **result,
+            "stage": "search",
+            "model": openai_client.RESPONSES_MODEL_NAME,
+            "reasoning_effort": effort,
+        }
     return {
         "stage": "search",
         "model": openai_client.RESPONSES_MODEL_NAME,

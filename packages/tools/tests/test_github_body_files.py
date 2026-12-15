@@ -50,11 +50,15 @@ class GitHubBodyFileTests(unittest.TestCase):
             )
 
         issue = {
+            "number": 12,
+            "title": "已审阅的标题",
             "state": "OPEN",
             "labels": [{"name": "bug"}],
             "assignees": [{"login": "tester"}],
         }
         pr = {
+            "number": 13,
+            "title": "已审阅的标题",
             "state": "OPEN",
             "baseRefName": "main",
             "headRefName": "fix/synthetic",
@@ -87,6 +91,31 @@ class GitHubBodyFileTests(unittest.TestCase):
         self.assertEqual(set(uploads), {"issue", "pr"})
         self.assertTrue(all(not path.exists() for path in uploads.values()))
         self.assertEqual(draft.read_bytes(), body)
+
+    def test_incomplete_readback_keeps_created_issue_number(self):
+        draft = self.root / "body.md"
+        draft.write_text("说明")
+        with (
+            patch.object(workflows, "_issue_label_error", return_value=None),
+            patch.object(workflows, "_gh_current_login", return_value=("tester", None)),
+            patch.object(
+                workflows,
+                "run_fixed",
+                return_value=CompletedProcess(
+                    [], 0, "https://github.com/owner/repo/issues/12"
+                ),
+            ),
+            patch.object(
+                workflows, "_gh_object", return_value=({"state": "OPEN"}, None)
+            ),
+        ):
+            result = workflows.create_github_issue(
+                **self.create_args, body_file=str(draft), labels=["bug"]
+            )
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["created"])
+        self.assertEqual(result["issue_number"], 12)
+        self.assertTrue(result["error"])
 
     def test_invalid_drafts_and_wrong_issue_reference_stop_before_gh(self):
         draft = self.root / "reviewed.md"

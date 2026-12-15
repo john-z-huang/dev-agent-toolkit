@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import shutil
 from pathlib import Path, PurePosixPath
-from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -18,6 +17,16 @@ from dev_agent_toolkit_tools.repository.git import (
 from dev_agent_toolkit_tools.repository.paths import run_repo, validated_repo_path
 from dev_agent_toolkit_tools.repository.policy import branch_errors
 from dev_agent_toolkit_tools.repository.process import run_fixed
+
+from .results import (
+    CopyResult,
+    CreateWorktreeResult,
+    FileEntry,
+    ListWorktreesResult,
+    ManifestResult,
+    RemoveWorktreeResult,
+    Worktree,
+)
 
 
 class ManifestEntry(BaseModel):
@@ -32,24 +41,26 @@ class ManifestEntry(BaseModel):
     )
 
 
-def list_repository_worktrees(repo_path: str) -> dict[str, Any]:
+def list_repository_worktrees(repo_path: str) -> ListWorktreesResult:
     """只读列出指定仓库的 worktree 路径、HEAD 和分支；不创建或移除 worktree。"""
     result, root, error = run_repo(
         repo_path, ["git", "worktree", "list", "--porcelain"]
     )
     if error:
         return {"ok": False, "worktrees": [], "error": error}
-    entries: list[dict[str, str | bool]] = []
-    current: dict[str, str | bool] = {}
+    entries: list[Worktree] = []
+    current: Worktree | None = None
     for line in result.stdout.splitlines() + [""]:
         if not line:
             if current:
                 entries.append(current)
-                current = {}
+                current = None
             continue
         key, _, value = line.partition(" ")
         if key == "worktree":
-            current["path"] = value
+            current = Worktree(path=value)
+        elif current is None:
+            continue
         elif key == "HEAD":
             current["head"] = value
         elif key == "branch":
@@ -58,12 +69,14 @@ def list_repository_worktrees(repo_path: str) -> dict[str, Any]:
             current["detached"] = True
         elif key == "locked":
             current["locked"] = True
-    return {
-        "ok": result.returncode == 0,
-        "repo_path": root,
-        "worktrees": entries,
-        "error": None if result.returncode == 0 else "git worktree list failed",
-    }
+    if result.returncode:
+        return {
+            "ok": False,
+            "repo_path": root,
+            "worktrees": entries,
+            "error": "git worktree list failed",
+        }
+    return {"ok": True, "repo_path": root, "worktrees": entries, "error": None}
 
 
 def _absolute_new_path(path: str) -> tuple[str, None] | tuple[None, str]:
@@ -103,10 +116,11 @@ def _sha256(path: Path) -> tuple[str | None, int | None, str | None]:
 
 def remove_repository_worktree(
     repo_path: str, target_worktree_path: str, branch_name: str
-) -> dict[str, Any]:
+) -> RemoveWorktreeResult:
     """仅在用户明确要求移除指定本地 worktree 并授权后执行 `git worktree remove <path>`。要求路径属于同仓库、检出 branch_name、工作区干净；副作用：删除该 worktree 目录。不会删除本地分支或远端分支，也不使用 --force。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     requested = Path(target_worktree_path).expanduser()
     if not requested.is_absolute() or ".." in requested.parts:
@@ -164,16 +178,18 @@ def _new_worktree_branch_error(
 
 def create_repository_worktree(
     repo_path: str, target_worktree_path: str, branch_name: str, base_branch: str
-) -> dict[str, Any]:
+) -> CreateWorktreeResult:
     """在授权后执行 `git worktree add <target> -b <branch> <base>`。会新增本地分支和目录；不执行同步、复制未跟踪文件或需求编辑。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     error = _new_worktree_branch_error(root, branch_name, base_branch)
     if error:
         return {"ok": False, "error": error}
     target, error = _absolute_new_path(target_worktree_path)
     if target is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if Path(target).exists():
         return {"ok": False, "error": "target_worktree_path 已存在，拒绝复用或覆盖"}
@@ -209,17 +225,18 @@ def _has_symlink_parent(root: Path, relative_path: PurePosixPath) -> bool:
     return False
 
 
-def capture_untracked_file_manifest(repo_path: str) -> dict[str, Any]:
+def capture_untracked_file_manifest(repo_path: str) -> ManifestResult:
     """只读生成未被忽略的未跟踪普通文件清单，含相对 POSIX 路径、SHA-256 和字节数；不保存文件或搬动内容。拒绝符号链接和特殊文件。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "entries": [], "error": error}
     result = run_fixed(
         ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=root
     )
     if result.returncode != 0:
         return {"ok": False, "entries": [], "error": "git status failed"}
-    entries: list[dict[str, Any]] = []
+    entries: list[FileEntry] = []
     unsupported: list[str] = []
     for record in result.stdout.split("\0"):
         if not record.startswith("?? "):
@@ -237,10 +254,10 @@ def capture_untracked_file_manifest(repo_path: str) -> dict[str, Any]:
             unsupported.append(rel.as_posix())
             continue
         digest, size, hash_error = _sha256(path)
-        if hash_error:
+        if hash_error or digest is None or size is None:
             unsupported.append(rel.as_posix())
-        else:
-            entries.append({"path": rel.as_posix(), "sha256": digest, "size": size})
+            continue
+        entries.append(FileEntry(path=rel.as_posix(), sha256=digest, size=size))
     return {
         "ok": not unsupported,
         "repo_path": root,
@@ -327,10 +344,11 @@ def _copy_manifest_entry(
 
 def copy_untracked_files_to_worktree(
     repo_path: str, target_worktree_path: str, manifest: list[ManifestEntry]
-) -> dict[str, Any]:
+) -> CopyResult:
     """在授权后按先前清单复制未跟踪文件到同仓库 worktree。只复制 SHA-256/size 完全匹配的普通文件；拒绝覆盖、路径穿越、symlink 及目标不是同一仓库 worktree。需满足适用的宿主写入审批要求。"""
     source, error = validated_repo_path(repo_path)
     if source is None:
+        assert error is not None
         return {"ok": False, "copied": [], "error": error}
     target_requested = Path(target_worktree_path).expanduser()
     if not target_requested.is_absolute() or ".." in target_requested.parts:

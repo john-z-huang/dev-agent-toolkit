@@ -25,6 +25,7 @@ from openai import (
 from pydantic import BaseModel
 
 from . import api_input_policy
+from .results import ApiError, InputReview, ReviewDetails
 
 if TYPE_CHECKING:
     from openai.types import DecisionCreateParams
@@ -148,6 +149,20 @@ def _install_log_redaction() -> None:
 _install_log_redaction()
 
 
+def _review_details(review: InputReview) -> ReviewDetails | None:
+    # A failed or incomplete review must still prevent the outbound request.
+    if not ReviewDetails.__required_keys__.issubset(review):
+        return None
+    return ReviewDetails(
+        status=review["status"],
+        stage=review["stage"],
+        findings=review["findings"],
+        input_hash=review["input_hash"],
+        policy_version=review["policy_version"],
+        external_review_performed=review["external_review_performed"],
+    )
+
+
 class OpenAIWorkflowError(Exception):
     """仅携带安全错误分类和必要状态，不保留原始 SDK 异常或凭据。"""
 
@@ -157,7 +172,7 @@ class OpenAIWorkflowError(Exception):
         status_code: int | None = None,
         *,
         request_attempted: bool = False,
-        api_input_review: dict[str, Any] | None = None,
+        api_input_review: ReviewDetails | None = None,
     ) -> None:
         super().__init__(error_code)
         self.error_code = error_code
@@ -165,8 +180,8 @@ class OpenAIWorkflowError(Exception):
         self.request_attempted = request_attempted
         self.api_input_review = api_input_review
 
-    def as_result(self) -> dict[str, Any]:
-        result: dict[str, Any] = {"error_code": self.error_code}
+    def as_result(self) -> ApiError:
+        result: ApiError = {"error_code": self.error_code}
         if self.status_code is not None:
             result["status_code"] = self.status_code
         if self.api_input_review is not None:
@@ -321,18 +336,7 @@ async def _invoke(
                 "insufficient_evidence": "api_input_insufficient_evidence",
                 "unavailable": "api_input_review_unavailable",
             }.get(status, "api_input_review_unavailable")
-            details = {
-                key: review[key]
-                for key in (
-                    "status",
-                    "stage",
-                    "findings",
-                    "input_hash",
-                    "policy_version",
-                    "external_review_performed",
-                )
-                if key in review
-            }
+            details = _review_details(review)
             api_status = review.get("api_status_code")
             raise OpenAIWorkflowError(
                 error_code,
@@ -346,18 +350,7 @@ async def _invoke(
         if not local["passed"]:
             # 已知本地检查不通过；复用审核服务生成诊断，此分支不会发送审核请求。
             blocked = await review_api_input(purpose, payload_text)
-            details = {
-                key: blocked[key]
-                for key in (
-                    "status",
-                    "stage",
-                    "findings",
-                    "input_hash",
-                    "policy_version",
-                    "external_review_performed",
-                )
-                if key in blocked
-            }
+            details = _review_details(blocked)
             raise OpenAIWorkflowError(
                 blocked.get("error_code")
                 or local.get("error_code")

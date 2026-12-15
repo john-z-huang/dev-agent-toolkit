@@ -18,6 +18,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from typing_extensions import TypeIs
 
 from dev_agent_toolkit_tools.memory.codex_session_facts import (
     CodexSessionSource,
@@ -32,6 +33,24 @@ from dev_agent_toolkit_tools.repository.policy import (
     ROOT_BRANCH_NAMES,
     SUBJECT_PATTERN,
     WORK_BRANCH_PATTERN,
+)
+
+from ..openai.results import ApiError
+from .results import (
+    BranchValidation,
+    Candidate,
+    CommitValidation,
+    Effort,
+    GeneratedCandidate,
+    GenerationFailure,
+    GenerationResult,
+    LookupAction,
+    PersistenceAction,
+    PolicyValidation,
+    QualityApproved,
+    SessionDecision,
+    Usage,
+    ValidationDecision,
 )
 
 
@@ -334,7 +353,7 @@ coverage_sufficient：草稿应以有用的具体背景和可追溯依据，覆�
 {_ISSUE_PR_GIT_EVIDENCE_RULES}
 对已有 Git 改动的 Issue/PR，逐项核对完整提交范围的重要变更是否被覆盖。只有最后一次提交的证据、范围未知或 patch 未读全时 coverage_sufficient=false，缺失范围/证据放入 missing_facts；全部证据已提供但草稿遗漏早期提交的重要变更时 coverage_sufficient=false，遗漏项和来源 ID 放入 review_notes。不得要求逐提交罗列正文，已回退的变更不能当成最终成果。
 missing_facts 只列重要缺失或冲突；review_notes 解释每个 false 项及需修订内容，适用时标出来源 ID。不得编造新证据 ID，也不得声称已经执行本地硬校验。"""
-_EFFORT_BY_KIND = {
+_EFFORT_BY_KIND: dict[str, Effort] = {
     "commit_message": "low",
     "plan": "high",
     "session_summary": "high",
@@ -420,12 +439,16 @@ def _decision_questions(
     return prepared
 
 
+def _decision_failed(result: dict[str, str] | ApiError) -> TypeIs[ApiError]:
+    return "error_code" in result
+
+
 async def _decisions(
     questions: list[dict[str, Any]],
     facts: dict[str, Any],
     *,
     purpose: str = "依据已提供的判断问题，评估结构化的开发工作流事实。",
-) -> dict[str, str] | dict[str, Any]:
+) -> dict[str, str] | ApiError:
     """请求固定选项判断，并核对答案数量、问题名称和合法枚举。"""
     api_input = [{"role": "user", "content": _json(facts)}]
     try:
@@ -476,74 +499,53 @@ def _question(
 
 
 async def _validation_result(
-    local_result: dict[str, Any],
+    local_passed: bool,
     *,
     question: dict[str, Any],
     facts: dict[str, Any],
     rules: str = "",
-) -> dict[str, Any]:
-    """合并本地硬校验与模型判断；本地失败不联网，API 失败也不能放行。"""
-    local_passed = local_result.get("passed") is True
-    result = dict(local_result)
-    result["local_passed"] = local_passed
-    result["decision"] = None
-    result["ai_status"] = "skipped_local_failure"
-    result["requires_agent_review"] = True
+) -> tuple[ValidationDecision, bool]:
+    """Return the decision and whether local details may be disclosed."""
+    result = ValidationDecision(
+        passed=False,
+        local_passed=local_passed,
+        decision=None,
+        ai_status="skipped_local_failure",
+        requires_agent_review=True,
+    )
     if not local_passed:
-        result["passed"] = False
-        return result
+        return result, True
     decision_questions = _decision_questions([question], rules)
     answers = await _decisions(
         decision_questions,
         facts,
         purpose=f"将已提供的 {question['name']} 判断规则应用于本地观测。",
     )
-    if "error_code" in answers:
-        if (
-            answers["error_code"] == "sensitive_value_in_request"
-            or answers["error_code"].startswith("api_input_")
-            or answers["error_code"]
-            in {"sensitive_input_detected", "request_too_large"}
-        ):
-            return {
-                "passed": False,
-                "local_passed": local_passed,
-                "decision": None,
-                "ai_status": "blocked_by_api_input_policy"
-                if answers["error_code"].startswith("api_input_")
-                or answers["error_code"] == "sensitive_input_detected"
-                else "failed",
-                "error_code": answers["error_code"],
-                **(
-                    {"api_input_review": answers["api_input_review"]}
-                    if isinstance(answers.get("api_input_review"), dict)
-                    else {}
-                ),
-                **(
-                    {"api_status_code": answers["status_code"]}
-                    if answers.get("status_code")
-                    else {}
-                ),
-                "requires_agent_review": True,
-            }
-        result["passed"] = False
-        result["ai_status"] = "failed"
-        result["error_code"] = answers["error_code"]
+    if _decision_failed(answers):
+        code = answers["error_code"]
+        blocked = code.startswith("api_input_") or code == "sensitive_input_detected"
+        redact = blocked or code in {"sensitive_value_in_request", "request_too_large"}
+        result["ai_status"] = "blocked_by_api_input_policy" if blocked else "failed"
+        result["error_code"] = code
+        if redact and isinstance(answers.get("api_input_review"), dict):
+            result["api_input_review"] = answers["api_input_review"]
         if answers.get("status_code"):
             result["api_status_code"] = answers["status_code"]
-        return result
+        return result, not redact
     choice = answers[question["name"]]
+    if choice not in ("compliant", "requires_fix", "insufficient_evidence"):
+        raise ValueError("Invalid decision")
     result["decision"] = choice
     result["ai_status"] = "completed"
-    result["passed"] = local_passed and choice == "compliant"
+    result["passed"] = choice == "compliant"
     result["requires_agent_review"] = choice != "compliant"
-    return result
+    return result, True
 
 
 async def check_branch_names(
     branch_names: list[str] | None = None,
     repo_path: str | None = None,
-) -> dict[str, Any]:
+) -> BranchValidation:
     """在线程中完成可能读取 Git 的本地校验，再等待 Decisions 补充判断。"""
     local = await anyio.to_thread.run_sync(
         partial(
@@ -574,16 +576,20 @@ async def check_branch_names(
             "insufficient_evidence": "必需的分支名称/检查结果缺失，或所提供的检查数据存在冲突。",
         },
     )
-    result = await _validation_result(
-        local,
+    decision, include_local = await _validation_result(
+        local["passed"],
         question=question,
         facts=facts,
     )
-    result["checked_branch_count"] = len(checked_names)
+    result: BranchValidation = {**decision, "checked_branch_count": len(checked_names)}
+    if include_local:
+        result["checks"] = local["checks"]
+        if "error" in local:
+            result["error"] = local["error"]
     return result
 
 
-async def check_commit_message(message: str) -> dict[str, Any]:
+async def check_commit_message(message: str) -> CommitValidation:
     """保留本地提交信息硬校验，再将必要正文交给 Decisions。"""
     local = validation.check_commit_message(message)
     subject = local.get("subject", "")
@@ -615,11 +621,16 @@ async def check_commit_message(message: str) -> dict[str, Any]:
             "insufficient_evidence": "三个必需的本地检查布尔值至少有一项缺失或互相矛盾。",
         },
     )
-    return await _validation_result(
-        local,
+    decision, include_local = await _validation_result(
+        local["passed"],
         question=question,
         facts=facts,
     )
+    result: CommitValidation = {**decision}
+    if include_local:
+        result["subject"] = local["subject"]
+        result["errors"] = local["errors"]
+    return result
 
 
 async def audit_issue_pr_policy(
@@ -629,7 +640,7 @@ async def audit_issue_pr_policy(
     pr_number: int | None = None,
     expected_base: str | None = None,
     expected_head: str | None = None,
-) -> dict[str, Any]:
+) -> PolicyValidation:
     """在线程中执行阻塞的 Git/gh 审计，仅将检查摘要交给 Decisions。"""
     local = await anyio.to_thread.run_sync(
         partial(
@@ -662,15 +673,21 @@ async def audit_issue_pr_policy(
             "insufficient_evidence": "摘要缺失或与已请求本地检查所需的事实相矛盾。",
         },
     )
-    return await _validation_result(
-        local,
+    decision, include_local = await _validation_result(
+        local["passed"],
         question=question,
         facts=facts,
         rules="仅对这些本地观测应用本问题 instructions 中定义的请求范围内检查。不得增加对未请求对象、字段或外部条件的检查。本地 false 绝不能被覆盖。",
     )
+    result: PolicyValidation = {**decision}
+    if include_local:
+        result["errors"] = local["errors"]
+        if "repo" in local:
+            result["repo"] = local["repo"]
+    return result
 
 
-def _session_expected_lookup(request: SessionDecisionRequest) -> str:
+def _session_expected_lookup(request: SessionDecisionRequest) -> LookupAction:
     if not request.has_relevant_sources:
         return "query_project"
     if not request.history_accessible:
@@ -684,7 +701,7 @@ def _session_expected_lookup(request: SessionDecisionRequest) -> str:
     return "query_project"
 
 
-def _session_expected_persistence(request: SessionDecisionRequest) -> str:
+def _session_expected_persistence(request: SessionDecisionRequest) -> PersistenceAction:
     if not request.persistence_allowed or request.new_fact_origin in {
         "current_session",
         "none",
@@ -705,7 +722,7 @@ def _session_expected_persistence(request: SessionDecisionRequest) -> str:
 
 async def decide_codex_session_action(
     request: SessionDecisionRequest,
-) -> dict[str, Any]:
+) -> SessionDecision:
     """等待历史查询和持久化动作建议；不读取原会话或写入 Memory。"""
     if not isinstance(request, SessionDecisionRequest):
         request = SessionDecisionRequest.model_validate(request)
@@ -742,7 +759,7 @@ async def decide_codex_session_action(
         facts,
         purpose="依据已提供的来源状态事实，建议历史查询和持久化动作。",
     )
-    if "error_code" in response:
+    if _decision_failed(response):
         return {
             "ok": False,
             "error_code": response["error_code"],
@@ -758,11 +775,12 @@ async def decide_codex_session_action(
             ),
             "requires_agent_review": True,
         }
-    lookup = response["lookup_action"]
-    persistence = response["persistence_action"]
-    if lookup != _session_expected_lookup(
-        request
-    ) or persistence != _session_expected_persistence(request):
+    lookup = _session_expected_lookup(request)
+    persistence = _session_expected_persistence(request)
+    if (
+        lookup != response["lookup_action"]
+        or persistence != response["persistence_action"]
+    ):
         return {
             "ok": False,
             "error_code": "decision_inconsistent_with_session_rules",
@@ -782,13 +800,13 @@ async def decide_codex_session_action(
     }
 
 
-def _effort_for_kind(kind: str) -> str:
+def _effort_for_kind(kind: str) -> Effort:
     return _EFFORT_BY_KIND.get(kind, "medium")
 
 
-def _safe_usage(response: Any) -> dict[str, int]:
+def _safe_usage(response: Any) -> Usage:
     usage = _get(response, "usage")
-    result: dict[str, int] = {}
+    result: Usage = {}
     for name in ("input_tokens", "output_tokens", "total_tokens"):
         value = _get(usage, name)
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
@@ -821,7 +839,7 @@ async def _review_issue_pr(
     request: ContentGenerationRequest,
     generated: GeneratedContent,
     revision_feedback: list[str] | None = None,
-) -> dict[str, Any]:
+) -> QualityApproved | GenerationFailure:
     """通过统一客户端审查有界候选；模型建议不替代本地验证或发布授权。"""
     review_input = _json(
         {
@@ -886,7 +904,11 @@ async def _review_issue_pr(
         "adoptable": adoptable,
         "quality_status": "ready_for_agent_review" if adoptable else "needs_revision",
         "quality_review": {
-            **review.model_dump(mode="json"),
+            "language_compliant": review.language_compliant,
+            "evidence_supported": review.evidence_supported,
+            "coverage_sufficient": review.coverage_sufficient,
+            "missing_facts": review.missing_facts,
+            "review_notes": review.review_notes,
             "assessment_source": "model_advice",
         },
         "quality_review_usage": _safe_usage(response),
@@ -989,7 +1011,7 @@ def commit_request_fits(request: ContentGenerationRequest) -> bool:
 
 async def generate_skill_content(
     request: ContentGenerationRequest, *, revision_context: dict[str, Any] | None = None
-) -> dict[str, Any]:
+) -> GenerationResult:
     """生成供 Agent 审阅的候选，不执行代码、发布内容或写入 Memory。
 
     Issue/PR 的生成结果还需质量审查；两阶段共用事实快照，各自通过出站审核。
@@ -1038,7 +1060,7 @@ async def generate_skill_content(
     assert generated is not None
     candidate_error = _generated_content_error(request, generated)
     if candidate_error:
-        failure = {
+        failure: GenerationFailure = {
             "ok": False,
             "error_code": candidate_error,
             "requires_agent_review": True,
@@ -1046,7 +1068,7 @@ async def generate_skill_content(
         if candidate_error == "generated_commit_message_rejected":
             failure["adoptable"] = False
         return failure
-    quality: dict[str, Any] = {}
+    quality = None
     if request.kind in {"issue", "pr"}:
         quality = await _review_issue_pr(
             request,
@@ -1057,10 +1079,15 @@ async def generate_skill_content(
         )
         if not quality["ok"]:
             return {**quality, "adoptable": False, "requires_agent_review": True}
-    return {
+    result: GeneratedCandidate = {
         "ok": True,
-        **quality,
-        "candidate": generated.model_dump(mode="json"),
+        "candidate": Candidate(
+            title=generated.title,
+            content=generated.content,
+            used_evidence_refs=generated.used_evidence_refs,
+            missing_facts=generated.missing_facts,
+            review_notes=generated.review_notes,
+        ),
         "model": openai_client.RESPONSES_MODEL_NAME,
         "api": "Responses.parse",
         "reasoning_effort": effort,
@@ -1070,3 +1097,6 @@ async def generate_skill_content(
         "stored": False,
         "executed_external_actions": False,
     }
+    if quality is not None:
+        return {**result, **quality}
+    return result

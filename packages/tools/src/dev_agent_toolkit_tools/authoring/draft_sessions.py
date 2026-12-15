@@ -7,13 +7,24 @@ import json
 import time
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any
 from uuid import uuid4
 
 from pydantic import Field, StrictInt, model_validator
+from typing_extensions import TypeIs
 
 from . import ai_workflow
 from .ai_workflow import ContentGenerationRequest, EvidenceItem, StrictInput
+from .results import (
+    DraftClose,
+    DraftError,
+    DraftFailure,
+    DraftLookup,
+    DraftResult,
+    DraftStorage,
+    GenerationResult,
+    NoCandidate,
+    ReviewedCandidate,
+)
 
 TTL_SECONDS = 1800
 MAX_SESSIONS = 16
@@ -93,9 +104,9 @@ class DraftSession:
     touched: float = field(default_factory=time.monotonic)
     revision: int = 0
     evidence_revision: int = 1
-    result: dict = field(default_factory=dict)
+    result: ReviewedCandidate | NoCandidate = field(default_factory=NoCandidate)
     feedback: list[str] = field(default_factory=list)
-    attempts: dict = field(default_factory=dict)
+    attempts: dict[str, tuple[str, DraftResult]] = field(default_factory=dict)
     busy: bool = False
 
 
@@ -103,7 +114,11 @@ def _json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def _error(code):
+def _reviewed(result: GenerationResult) -> TypeIs[ReviewedCandidate]:
+    return result["ok"] and "quality_review" in result
+
+
+def _error(code: str) -> DraftError:
     return {"ok": False, "adoptable": False, "error_code": code}
 
 
@@ -121,7 +136,7 @@ class DraftStore:
                 del self.sessions[sid]
         self.starts = {k: v for k, v in self.starts.items() if v[1] in self.sessions}
 
-    def get(self, sid):
+    def get(self, sid: str) -> DraftLookup:
         if not sid or len(sid) > 120:
             return _error("invalid_draft_session_id")
         self._prune()
@@ -142,7 +157,7 @@ class DraftStore:
             }
         )
 
-    def close(self, sid):
+    def close(self, sid: str) -> DraftClose:
         if not sid or len(sid) > 120:
             return _error("invalid_draft_session_id")
         self._prune()
@@ -155,7 +170,7 @@ class DraftStore:
         self.starts = {k: v for k, v in self.starts.items() if v[1] != sid}
         return {"ok": True, "status": "closed", "draft_session_id": sid}
 
-    async def start(self, request: StartDraftRequest):
+    async def start(self, request: StartDraftRequest) -> DraftResult:
         request = request.model_copy(deep=True)
         self._prune()
         digest = hashlib.sha256(
@@ -168,19 +183,13 @@ class DraftStore:
             session = self.sessions[sid]
             if session.busy:
                 return _error("draft_in_progress")
-            return deepcopy(
-                session.attempts.get(
-                    request.request_id,
-                    (
-                        None,
-                        {
-                            **_error("draft_attempt_incomplete"),
-                            "draft_session_id": sid,
-                            "revision": session.revision,
-                        },
-                    ),
-                )[1]
-            )
+            if request.request_id not in session.attempts:
+                return {
+                    **_error("draft_attempt_incomplete"),
+                    "draft_session_id": sid,
+                    "revision": session.revision,
+                }
+            return deepcopy(session.attempts[request.request_id][1])
         if len(self.sessions) >= MAX_SESSIONS:
             return _error("draft_capacity_exceeded")
         if len(_json(request.model_dump(mode="json")).encode()) > 32768:
@@ -192,17 +201,18 @@ class DraftStore:
         result = await self._run(
             sid, session, request.draft, [], request.request_id, digest, False
         )
-        if request.request_id not in session.attempts:
-            result = {
-                **result,
+        if not result["ok"] and "draft_session_id" not in result:
+            failed: DraftFailure = {
+                **_error(result["error_code"]),
                 "draft_session_id": sid,
                 "revision": session.revision,
                 "evidence_revision": session.evidence_revision,
             }
-            session.attempts[request.request_id] = (digest, deepcopy(result))
+            session.attempts[request.request_id] = (digest, deepcopy(failed))
+            return failed
         return result
 
-    async def revise(self, request: ReviseDraftRequest):
+    async def revise(self, request: ReviseDraftRequest) -> DraftResult:
         request = request.model_copy(deep=True)
         self._prune()
         session = self.sessions.get(request.draft_session_id)
@@ -261,8 +271,15 @@ class DraftStore:
         )
 
     async def _run(
-        self, sid, session, request, feedback, request_id, digest, evidence_changed
-    ):
+        self,
+        sid: str,
+        session: DraftSession,
+        request: ContentGenerationRequest,
+        feedback: list[str],
+        request_id: str,
+        digest: str,
+        evidence_changed: bool,
+    ) -> DraftResult:
         context = None
         if session.result or feedback:
             context = {
@@ -292,18 +309,23 @@ class DraftStore:
                     request, revision_context=context
                 )
             )
-            completed = result.get("ok") is True
-            response = {
-                **result,
-                "draft_session_id": sid,
-                "revision": session.revision + int(completed),
-                "evidence_revision": session.evidence_revision
-                + int(completed and evidence_changed),
-                "changes_summary": feedback[-1][:256] if feedback else "首轮候选",
-                "stored": True,
-                "storage": "process_memory",
-                "executed_external_actions": False,
-            }
+            storage = DraftStorage(
+                draft_session_id=sid,
+                revision=session.revision + int(result["ok"]),
+                evidence_revision=session.evidence_revision
+                + int(result["ok"] and evidence_changed),
+                changes_summary=feedback[-1][:256] if feedback else "首轮候选",
+                stored=True,
+                storage="process_memory",
+                executed_external_actions=False,
+            )
+            response: DraftResult
+            if _reviewed(result):
+                response = {**result, **storage}
+            elif not result["ok"]:
+                response = {**result, **storage}
+            else:
+                return _error("invalid_quality_review")
             if len(_json(response).encode()) > 65536:
                 response = {
                     **_error("draft_result_too_large"),
@@ -311,9 +333,8 @@ class DraftStore:
                     "revision": session.revision,
                     "evidence_revision": session.evidence_revision,
                 }
-                completed = False
             # Commit only after every bound and both API stages have succeeded.
-            if completed:
+            elif _reviewed(result):
                 session.request = request
                 session.feedback = feedback
                 session.revision += 1
@@ -329,17 +350,17 @@ class DraftStore:
 store = DraftStore()
 
 
-async def start_issue_pr_draft(request: StartDraftRequest) -> dict[str, Any]:
+async def start_issue_pr_draft(request: StartDraftRequest) -> DraftResult:
     return await store.start(request)
 
 
-async def revise_issue_pr_draft(request: ReviseDraftRequest) -> dict[str, Any]:
+async def revise_issue_pr_draft(request: ReviseDraftRequest) -> DraftResult:
     return await store.revise(request)
 
 
-def get_issue_pr_draft(draft_session_id: str) -> dict[str, Any]:
+def get_issue_pr_draft(draft_session_id: str) -> DraftLookup:
     return store.get(draft_session_id)
 
 
-def close_issue_pr_draft(draft_session_id: str) -> dict[str, Any]:
+def close_issue_pr_draft(draft_session_id: str) -> DraftClose:
     return store.close(draft_session_id)

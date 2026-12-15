@@ -5,17 +5,27 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any
 
 from mcp import Client, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from mcp.types import Tool
+from mcp_server_protocol_impl import Tool, serialize_call_result, serialize_tool
+from pydantic import TypeAdapter
 
 from . import SERVER_NAME, UV_TOOL_NAME
+from .bridge_results import (
+    BridgeArguments,
+    BridgeFailure,
+    BridgeResult,
+    FailureStatus,
+    LocalCall,
+    LocalTool,
+)
 
 BRIDGE_NAME = "call_updated_local_mcp"
 BRIDGE_METADATA_KEY = "dev-agent-toolkit/local-stdio"
 REQUEST_TIMEOUT_SECONDS = 20
+_TOOL = TypeAdapter(LocalTool)
+_CALL = TypeAdapter(LocalCall)
 
 
 def _installed_executable() -> Path | None:
@@ -48,14 +58,14 @@ def _eligible(tool: Tool) -> bool:
     )
 
 
-def _failure(status: str) -> dict[str, Any]:
+def _failure(status: FailureStatus) -> BridgeFailure:
     return {"ok": False, "status": status}
 
 
 async def call_updated_local_mcp(
     tool_name: str | None = None,
-    arguments: dict[str, Any] | None = None,
-) -> dict[str, Any]:
+    arguments: BridgeArguments | None = None,
+) -> BridgeResult:
     """Discover or call one explicitly supported tool in the fresh stdio server."""
     if tool_name is None:
         if arguments is not None:
@@ -108,26 +118,32 @@ async def call_updated_local_mcp(
                         "status": "listed",
                         "server_version": server.version,
                         "tools": [
-                            tool.model_dump(
-                                mode="json", by_alias=True, exclude_none=True
-                            )
+                            _TOOL.validate_python(serialize_tool(tool))
                             for tool in available.values()
                         ],
                     }
                 if tool_name not in available:
                     return _failure("tool_not_available")
-                result = await client.call_tool(tool_name, arguments or {})
+                result = await client.call_tool(
+                    tool_name, dict(arguments) if arguments else {}
+                )
                 if result.is_error:
                     return _failure("tool_error")
-                target_failed = (result.structured_content or {}).get("ok") is False
+                payload = _CALL.validate_python(serialize_call_result(result))
+                if payload["structuredContent"].get("ok") is False:
+                    return {
+                        "ok": False,
+                        "status": "target_failed",
+                        "server_version": server.version,
+                        "tool_name": tool_name,
+                        "result": payload,
+                    }
                 return {
-                    "ok": not target_failed,
-                    "status": "target_failed" if target_failed else "called",
+                    "ok": True,
+                    "status": "called",
                     "server_version": server.version,
                     "tool_name": tool_name,
-                    "result": result.model_dump(
-                        mode="json", by_alias=True, exclude_none=True
-                    ),
+                    "result": payload,
                 }
     except TimeoutError:
         return _failure("timeout")

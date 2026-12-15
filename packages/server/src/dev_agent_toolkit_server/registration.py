@@ -1,7 +1,5 @@
 """The complete public tool catalog, in discovery order."""
 
-from functools import partial
-
 from dev_agent_toolkit_tools.authoring import (
     ai_workflow,
     draft_sessions,
@@ -11,7 +9,10 @@ from dev_agent_toolkit_tools.authoring.commit_content import generate_git_commit
 from dev_agent_toolkit_tools.authoring.web_search import web_search
 from dev_agent_toolkit_tools.build_info import get_mcp_server_build_info
 from dev_agent_toolkit_tools.environment import get_mcp_environment
-from dev_agent_toolkit_tools.local_mcp import call_updated_local_mcp
+from dev_agent_toolkit_tools.local_mcp import (
+    BRIDGE_METADATA_KEY,
+    call_updated_local_mcp,
+)
 from dev_agent_toolkit_tools.memory import codex_session_facts as sessions
 from dev_agent_toolkit_tools.memory.serena_memory import SerenaMemoryReadService
 from dev_agent_toolkit_tools.openai.api_input_review import check_api_input
@@ -19,14 +20,38 @@ from dev_agent_toolkit_tools.repository import validation, workflows
 from dev_agent_toolkit_tools.worktree import worktree_sync as sync
 from dev_agent_toolkit_tools.worktree import worktrees
 from dev_agent_toolkit_tools.worktree.create_branch import create_repository_branch
-from mcp.server import MCPServer
-from mcp.types import ToolAnnotations
+from mcp_server_protocol_impl import (
+    MCPServer,
+    ToolAnnotations,
+    ToolHandler,
+    ToolSpec,
+    register_tool,
+)
 
-from .adapter import register_tool
+from .descriptions import PARAMETER_DESCRIPTIONS, TOOL_DESCRIPTIONS
 
 
 def register_tools(server: MCPServer) -> None:
-    add = partial(register_tool, server)
+    def add(
+        service: ToolHandler,
+        annotations: ToolAnnotations,
+        *,
+        local_stdio: bool = False,
+        name: str | None = None,
+    ) -> None:
+        key = name or service.__name__
+        register_tool(
+            server,
+            service,
+            ToolSpec(
+                name=key,
+                description=TOOL_DESCRIPTIONS[key],
+                parameter_descriptions=PARAMETER_DESCRIPTIONS[key],
+                annotations=annotations,
+                meta={BRIDGE_METADATA_KEY: True} if local_stdio else None,
+            ),
+        )
+
     local_read = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     remote_read = ToolAnnotations(read_only_hint=True, open_world_hint=True)
     api_read = ToolAnnotations(

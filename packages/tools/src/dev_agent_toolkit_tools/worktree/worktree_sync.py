@@ -11,9 +11,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import StrictBool
+from typing_extensions import Unpack
 
 try:
     import fcntl
@@ -25,19 +26,23 @@ from dev_agent_toolkit_tools.repository.paths import validated_repo_path
 
 from . import create_branch
 from . import worktree_recovery as recovery
+from .results import (
+    AuditDetails,
+    AuditSyncResult,
+    FetchResult,
+    MergeResult,
+    MergeType,
+    OperationFlags,
+    OperationKind,
+    RebaseResult,
+    RecoveryFields,
+    RecoveryResult,
+    SyncStatus,
+)
 
 _HEX_OID = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
 _REMOTE_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
 _GIT_CONFIG_REDIRECT = re.compile(r"GIT_CONFIG_(?:KEY|VALUE)_\d+$")
-_OPERATION_FLAGS: tuple[tuple[str, str], ...] = (
-    ("merge", "MERGE_HEAD"),
-    ("rebase_merge", "rebase-merge"),
-    ("rebase_apply", "rebase-apply"),
-    ("cherry_pick", "CHERRY_PICK_HEAD"),
-    ("revert", "REVERT_HEAD"),
-    ("sequencer", "sequencer"),
-    ("bisect", "BISECT_LOG"),
-)
 _REDIRECTING_GIT_ENV = set(create_branch._REDIRECTING_GIT_ENV)
 
 
@@ -213,9 +218,8 @@ def _status(root: str) -> tuple[bool, list[str]]:
     return bool(lines), lines
 
 
-def _operation_flags(root: str) -> dict[str, bool]:
-    flags: dict[str, bool] = {}
-    for key, marker in _OPERATION_FLAGS:
+def _operation_flags(root: str) -> OperationFlags:
+    def present(marker: str) -> bool:
         path_result = _git(root, "rev-parse", "--git-path", marker)
         if path_result.returncode != 0:
             raise _SyncFailure("operation_state_unavailable", "无法检查 Git 操作状态")
@@ -224,14 +228,23 @@ def _operation_flags(root: str) -> dict[str, bool]:
             path = Path(root) / path
         try:
             path.lstat()
-            flags[key] = True
+            return True
         except FileNotFoundError:
-            flags[key] = False
+            return False
         except OSError:
             raise _SyncFailure(
                 "operation_state_unavailable", "无法检查 Git 操作状态"
             ) from None
-    return flags
+
+    return OperationFlags(
+        merge=present("MERGE_HEAD"),
+        rebase_merge=present("rebase-merge"),
+        rebase_apply=present("rebase-apply"),
+        cherry_pick=present("CHERRY_PICK_HEAD"),
+        revert=present("REVERT_HEAD"),
+        sequencer=present("sequencer"),
+        bisect=present("BISECT_LOG"),
+    )
 
 
 def _locked_worktree(root: str) -> bool:
@@ -375,7 +388,7 @@ def _read_ref_oid(root: str, ref: str, *, missing_ok: bool) -> str | None:
 
 def _relation(
     root: str, head_oid: str, base_oid: str
-) -> tuple[str, str | None, int, int]:
+) -> tuple[SyncStatus, str | None, int, int]:
     merge_base = _git(root, "merge-base", "--all", head_oid, base_oid)
     if merge_base.returncode == 0:
         bases = [
@@ -472,11 +485,11 @@ def _timestamp() -> str:
 def _audit_result(
     root: str | None,
     *,
-    status: str,
+    status: SyncStatus,
     error_code: str | None = None,
     error: str | None = None,
-    **values: Any,
-) -> dict[str, Any]:
+    **values: Unpack[AuditDetails],
+) -> AuditSyncResult:
     return {
         "ok": error_code is None,
         "repo_path": root,
@@ -488,7 +501,7 @@ def _audit_result(
     }
 
 
-def _recovery_fields(root: str) -> dict[str, Any]:
+def _recovery_fields(root: str) -> RecoveryFields:
     try:
         return recovery.recovery_snapshot(root, git=_git)
     except recovery._RecoveryFailure as exc:
@@ -517,7 +530,7 @@ def _recovery_failure(exc: recovery._RecoveryFailure) -> _SyncFailure:
 
 def audit_worktree_base_sync(
     repo_path: str, base_ref: str, remote: str | None = None
-) -> dict[str, Any]:
+) -> AuditSyncResult:
     """Read local HEAD/base relationships and optional live publication status; never fetches."""
     root: str | None = None
     base_oid: str | None = None
@@ -525,7 +538,7 @@ def audit_worktree_base_sync(
     network_accessed = False
     publication_remote_oid: str | None = None
     publication_status = "unknown"
-    recovery_fields: dict[str, Any] = {
+    recovery_fields: RecoveryFields = {
         "recovery_context": {"status": "unknown", "operation_id": None},
         "current_state_fingerprint": None,
     }
@@ -633,7 +646,7 @@ class _FetchProgress:
 
     def result(
         self, error_code: str | None = None, error: str | None = None
-    ) -> dict[str, Any]:
+    ) -> FetchResult:
         succeeded = error_code is None
         return {
             "ok": succeeded,
@@ -669,7 +682,7 @@ def _zero_oid(root: str) -> str:
     raise _SyncFailure("object_format_unavailable", "Git 返回了不支持的对象格式")
 
 
-def _fetch_tracking_ref(root: str, progress: _FetchProgress) -> dict[str, Any]:
+def _fetch_tracking_ref(root: str, progress: _FetchProgress) -> FetchResult:
     """先下载到 FETCH_HEAD，再以原 OID 为条件更新跟踪引用。"""
     assert progress.ref is not None
     progress.before_oid = _read_ref_oid(root, progress.ref, missing_ok=True)
@@ -729,7 +742,7 @@ def _fetch_tracking_ref(root: str, progress: _FetchProgress) -> dict[str, Any]:
 
 def fetch_repository_branch(
     repo_path: str, remote: str, branch_name: str
-) -> dict[str, Any]:
+) -> FetchResult:
     """Fetch one remote branch through FETCH_HEAD, then CAS its tracking ref without rewinds."""
     progress = _FetchProgress(remote=remote, branch=str(branch_name))
     try:
@@ -764,21 +777,6 @@ def _preflight(
     resolved_ref, base_oid = _resolve_ref(root, base_ref)
     _assert_expected_oid(base_oid, expected_base_oid, "expected_base_oid")
     return {**state, "base_ref": resolved_ref, "base_oid": base_oid}
-
-
-def _common_result(
-    root: str | None, branch_name: str, base_ref: Any, **values: Any
-) -> dict[str, Any]:
-    return {
-        "ok": False,
-        "repo_path": root,
-        "branch_name": branch_name,
-        "base_ref": base_ref,
-        "error_code": None,
-        "error": None,
-        "needs_review": False,
-        **values,
-    }
 
 
 def _merge_base_ancestor(root: str, ancestor: str, descendant: str) -> bool:
@@ -1017,7 +1015,7 @@ def _rebase_old_boundary(
 
 
 def _check_rebase_publication(
-    root: str, remote_name: str, branch: str, result: dict[str, Any]
+    root: str, remote_name: str, branch: str, result: RebaseResult
 ) -> None:
     """记录实时远端 tip；存在同名公开分支时拒绝改写历史。"""
     published_oid = _read_remote_branch_oid(root, remote_name, branch)
@@ -1034,7 +1032,7 @@ def rebase_repository_branch(
     expected_base_oid: str | None = None,
     old_base_oid: str | None = None,
     remote: str = "origin",
-) -> dict[str, Any]:
+) -> RebaseResult:
     """Rebase only an unpublished local branch after live publication and OID checks."""
     root: str | None = None
     network_accessed = False
@@ -1044,10 +1042,19 @@ def rebase_repository_branch(
     record: dict[str, Any] | None = None
     initial: dict[str, Any] = {}
     collisions: list[str] = []
-    result = _common_result(
-        None,
-        str(branch_name),
-        base_branch,
+    result = RebaseResult(
+        ok=False,
+        repo_path=None,
+        branch_name=str(branch_name),
+        base_ref=base_branch,
+        error_code=None,
+        error=None,
+        needs_review=False,
+        head_oid_before=None,
+        head_oid_after=None,
+        base_oid=None,
+        network_accessed=False,
+        old_base_oid=None,
         rebased=False,
         action_started=False,
         conflict_paths=[],
@@ -1160,7 +1167,7 @@ def rebase_repository_branch(
                     error="rebase 未完成；现场已保留，未执行 continue、abort、reset 或回滚",
                 )
                 result["still_in_progress"] = bool(state_now["operation_in_progress"])
-                result.update(_recovery_fields(root))
+                result.update(**_recovery_fields(root))
                 return result
 
             final_oid, final_branch, _ = _head(root)
@@ -1183,7 +1190,7 @@ def rebase_repository_branch(
                     error_code="rebase_readback_failed",
                     error="rebase 已执行，但最终分支、祖先关系或干净状态回读不符合预期",
                 )
-                result.update(_recovery_fields(root))
+                result.update(**_recovery_fields(root))
                 return result
             _clear_recovery_record(root, record)
             result.update(
@@ -1218,7 +1225,7 @@ def rebase_repository_branch(
         if record is not None:
             result["operation_id"] = record["operation_id"]
         if record_created and root is not None:
-            result.update(_recovery_fields(root))
+            result.update(**_recovery_fields(root))
         return result
 
 
@@ -1240,7 +1247,9 @@ def _require_remote_tip_in_history(
         )
 
 
-def _verified_merge_type(root: str, initial: dict[str, Any], final_oid: str) -> str:
+def _verified_merge_type(
+    root: str, initial: dict[str, Any], final_oid: str
+) -> MergeType:
     """区分无变化、快进与合并提交，并核对合并提交保留两个指定父提交。"""
     if final_oid == initial["head_oid"]:
         merge_type = "up_to_date"
@@ -1271,7 +1280,7 @@ def merge_repository_branch(
     expected_head_oid: str,
     expected_base_oid: str,
     remote: str = "origin",
-) -> dict[str, Any]:
+) -> MergeResult:
     """Merge a pinned base into the exact current branch, preserving existing history."""
     root: str | None = None
     initial: dict[str, Any] = {}
@@ -1281,10 +1290,18 @@ def merge_repository_branch(
     action_succeeded: bool | None = None
     record: dict[str, Any] | None = None
     collisions: list[str] = []
-    result = _common_result(
-        None,
-        str(branch_name),
-        base_ref,
+    result = MergeResult(
+        ok=False,
+        repo_path=None,
+        branch_name=str(branch_name),
+        base_ref=base_ref,
+        error_code=None,
+        error=None,
+        needs_review=False,
+        head_oid_before=None,
+        head_oid_after=None,
+        base_oid=None,
+        network_accessed=False,
         merged=False,
         action_started=False,
         merge_type=None,
@@ -1396,7 +1413,7 @@ def merge_repository_branch(
                 )
                 result["still_in_progress"] = bool(state_now["operation_in_progress"])
                 if record is not None:
-                    result.update(_recovery_fields(root))
+                    result.update(**_recovery_fields(root))
                 return result
 
             final_oid, final_branch, _ = _head(root)
@@ -1419,7 +1436,7 @@ def merge_repository_branch(
                     error_code="merge_readback_failed",
                     error="merge 已执行，但最终分支、祖先关系或干净状态回读不符合预期",
                 )
-                result.update(_recovery_fields(root))
+                result.update(**_recovery_fields(root))
                 return result
             merge_type = _verified_merge_type(root, initial, final_oid)
             _clear_recovery_record(root, record)
@@ -1455,7 +1472,7 @@ def merge_repository_branch(
         if record is not None:
             result["operation_id"] = record["operation_id"]
         if record_created and root is not None:
-            result.update(_recovery_fields(root))
+            result.update(**_recovery_fields(root))
         return result
 
 
@@ -1485,7 +1502,7 @@ def _validate_recovery_request(
     operation_id: str,
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[dict[str, Any], RecoveryFields]:
     expected_head = _recovery_request_head(
         operation_id, expected_current_head_oid, expected_state_fingerprint
     )
@@ -1519,8 +1536,11 @@ def _validate_recovery_request(
 
 
 def _recovery_result(
-    root: str | None, kind: str, action: str, operation_id: str
-) -> dict[str, Any]:
+    root: str | None,
+    kind: OperationKind,
+    action: Literal["continue", "abort"],
+    operation_id: str,
+) -> RecoveryResult:
     return {
         "ok": False,
         "repo_path": root,
@@ -1587,11 +1607,11 @@ def _continue_protected_snapshot(root: str, record: dict[str, Any]) -> dict[str,
 
 def _continue_managed_operation(
     repo_path: str,
-    kind: str,
+    kind: OperationKind,
     operation_id: str,
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     root: str | None = None
     action_started = False
     network_accessed = False
@@ -1701,7 +1721,7 @@ def _continue_managed_operation(
         if record is not None:
             result["operation_id"] = record["operation_id"]
         if action_started and root is not None:
-            result.update(_recovery_fields(root))
+            result.update(**_recovery_fields(root))
         return result
 
 
@@ -1710,7 +1730,7 @@ def continue_repository_merge(
     operation_id: str,
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     return _continue_managed_operation(
         repo_path,
         "merge",
@@ -1725,7 +1745,7 @@ def continue_repository_rebase(
     operation_id: str,
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     return _continue_managed_operation(
         repo_path,
         "rebase",
@@ -1797,12 +1817,12 @@ def _aborted_operation_readback(
 
 def _abort_managed_operation(
     repo_path: str,
-    kind: str,
+    kind: OperationKind,
     operation_id: str,
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
     confirm_discard_resolution_work: StrictBool,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     root: str | None = None
     action_started = False
     result = _recovery_result(None, kind, "abort", str(operation_id))
@@ -1897,7 +1917,7 @@ def _abort_managed_operation(
         if record is not None:
             result["operation_id"] = record["operation_id"]
         if action_started and root is not None:
-            result.update(_recovery_fields(root))
+            result.update(**_recovery_fields(root))
         return result
 
 
@@ -1907,7 +1927,7 @@ def abort_repository_merge(
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
     confirm_discard_resolution_work: StrictBool,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     if (
         not isinstance(confirm_discard_resolution_work, bool)
         or confirm_discard_resolution_work is not True
@@ -1934,7 +1954,7 @@ def abort_repository_rebase(
     expected_current_head_oid: str,
     expected_state_fingerprint: str,
     confirm_discard_resolution_work: StrictBool,
-) -> dict[str, Any]:
+) -> RecoveryResult:
     if (
         not isinstance(confirm_discard_resolution_work, bool)
         or confirm_discard_resolution_work is not True

@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections import deque
 from pathlib import Path, PureWindowsPath
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import Field
+
+from .results import ReadFailed, TailReadResult, WriteCheckFailed, WriteCheckResult
 
 MAX_TAIL_LINES = 10_000
 MAX_CONTENT_CHARS = 64_000
@@ -179,7 +181,7 @@ class SerenaMemoryReadService:
 
     def tail_read(
         self, memory_path: MemoryPath, tail_lines: TailLines
-    ) -> dict[str, Any]:
+    ) -> TailReadResult:
         if (
             isinstance(tail_lines, bool)
             or not isinstance(tail_lines, int)
@@ -213,13 +215,13 @@ class SerenaMemoryReadService:
         memory_path: MemoryPath,
         changed_content: ChangedContent,
         tail_lines: TailLines,
-    ) -> dict[str, Any]:
+    ) -> WriteCheckResult:
         if not isinstance(changed_content, str) or not changed_content:
             return self._check_failure("changed_content_invalid")
         if len(changed_content) > MAX_CHANGED_CONTENT_CHARS:
             return self._check_failure("changed_content_too_large")
         result = self.tail_read(memory_path, tail_lines)
-        if result.get("status") != "available":
+        if result["status"] != "available":
             return self._check_failure(
                 str(result.get("reason_code", "memory_read_failed"))
             )
@@ -241,7 +243,7 @@ class SerenaMemoryReadService:
         }
 
     @staticmethod
-    def _failure(reason: str) -> dict[str, Any]:
+    def _failure(reason: str) -> ReadFailed:
         return {
             "status": "unavailable",
             "reason": reason,
@@ -250,7 +252,7 @@ class SerenaMemoryReadService:
         }
 
     @staticmethod
-    def _check_failure(reason: str) -> dict[str, Any]:
+    def _check_failure(reason: str) -> WriteCheckFailed:
         return {
             "status": "unavailable",
             "reason": reason,

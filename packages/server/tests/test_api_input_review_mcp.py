@@ -2,6 +2,7 @@ import json
 import logging
 import unittest
 from io import StringIO
+from unittest.mock import patch
 
 from dev_agent_toolkit_tools.openai import api_input_policy
 from mcp import Client
@@ -72,7 +73,21 @@ class ApiInputReviewMcpTests(unittest.IsolatedAsyncioTestCase):
             api_input_policy.MAX_FIELD_BYTES,
         )
 
-    async def test_extra_tool_argument_value_is_sanitized_at_real_mcp_boundary(self):
+    @patch(
+        "dev_agent_toolkit_tools.openai.api_input_review.review_api_input",
+        return_value={
+            "passed": True,
+            "status": "passed",
+            "stage": "complete",
+            "input_hash": "a" * 64,
+            "external_review_performed": True,
+            "findings": [],
+            "policy_version": api_input_policy.POLICY_VERSION,
+        },
+    )
+    async def test_extra_tool_argument_value_is_sanitized_at_real_mcp_boundary(
+        self, review
+    ):
         logger = logging.getLogger("mcp.server.mcpserver.server")
         stream = StringIO()
         handler = logging.StreamHandler(stream)
@@ -95,8 +110,9 @@ class ApiInputReviewMcpTests(unittest.IsolatedAsyncioTestCase):
             logger.removeHandler(handler)
             logger.setLevel(previous_level)
             handler.close()
-        text_result = "\n".join(
-            item.text for item in result.content if hasattr(item, "text")
-        )
-        self.assertNotIn("synthetic-extra-secret-456", text_result)
+        self.assertFalse(result.is_error, result.content)
+        self.assertTrue(result.structured_content["passed"])
+        self.assertEqual(result.content, [])
+        review.assert_awaited_once_with("review", "ordinary synthetic content")
+        self.assertNotIn("synthetic-extra-secret-456", result.model_dump_json())
         self.assertNotIn("synthetic-extra-secret-456", stream.getvalue())

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
 
 from dev_agent_toolkit_tools.repository.paths import validated_repo_path
 from dev_agent_toolkit_tools.repository.staged_commit import (
@@ -16,6 +15,7 @@ from dev_agent_toolkit_tools.repository.staged_commit import (
 from . import ai_workflow
 from .ai_workflow import ContentGenerationRequest
 from .commit_evidence import staged_evidence
+from .results import CommitMessageResult, GenerationFailure, Snapshot
 
 _REQUEST = (
     "为当前整个暂存区起草一个简洁的提交标题，必要时附正文。证据覆盖各暂存文件和 hunk。改动行按 hunk 或按文件摘录。"
@@ -38,11 +38,11 @@ def _staged_request(staged: StagedDiff) -> ContentGenerationRequest:
     raise StagedDiffError("staged_diff_too_large")
 
 
-def _staged_error(code: str) -> dict:
+def _staged_error(code: str) -> GenerationFailure:
     return {"ok": False, "adoptable": False, "error_code": code}
 
 
-async def generate_git_commit_message(repo_path: str) -> dict[str, Any]:
+async def generate_git_commit_message(repo_path: str) -> CommitMessageResult:
     try:
         root, _ = await asyncio.to_thread(validated_repo_path, repo_path)
     except (OSError, UnicodeError):
@@ -57,7 +57,7 @@ async def generate_git_commit_message(repo_path: str) -> dict[str, Any]:
         return _staged_error(str(error))
 
     result = await ai_workflow.generate_skill_content(request)
-    if not result.get("ok"):
+    if not result["ok"]:
         return {**result, "adoptable": False}
     try:
         current = await read_staged_diff(root)
@@ -82,7 +82,11 @@ async def generate_git_commit_message(repo_path: str) -> dict[str, Any]:
         "message": message,
         "staged_paths": staged.paths,
         "staged_sha256": staged.sha256,
-        "snapshot": snapshot.model_dump(),
+        "snapshot": Snapshot(
+            branch=snapshot.branch,
+            head_oid=snapshot.head_oid,
+            staged_sha256=snapshot.staged_sha256,
+        ),
         "missing_facts": candidate["missing_facts"],
         "review_notes": candidate["review_notes"],
         "requires_agent_review": True,

@@ -16,6 +16,16 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from dev_agent_toolkit_tools.repository.paths import validated_repo_path
 
+from .results import (
+    Ambiguity,
+    MemoryMetadata,
+    PrepareMemoryResult,
+    PriorityGroup,
+    SessionOrder,
+    Source,
+    SummaryGuidance,
+)
+
 _TIMESTAMP_PATTERN = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$"
 )
@@ -141,7 +151,7 @@ def _read_guidance_resource() -> dict[str, Any]:
 def get_codex_session_summary_guidance(
     custom_questions: list[str] | None = None,
     custom_template: str | None = None,
-) -> dict[str, Any]:
+) -> SummaryGuidance:
     """返回默认或用户指定的摘要问题和模板；不读取历史会话或写入 Memory。"""
     if custom_questions is not None and (
         not isinstance(custom_questions, list)
@@ -189,15 +199,22 @@ def get_codex_session_summary_guidance(
     }
 
 
-def _source_payload(source: CodexSessionSource) -> dict[str, Any]:
-    return source.model_dump(mode="json")
+def _source_payload(source: CodexSessionSource) -> Source:
+    assert source.thread_id is not None
+    return Source(
+        source_link=source.source_link,
+        thread_id=source.thread_id,
+        created_at=source.created_at,
+        ended_at=source.ended_at,
+        title=source.title,
+    )
 
 
 def _merge_session_metadata(
     sources: list[CodexSessionSource],
-) -> OrderedDict[str, dict[str, Any]]:
+) -> OrderedDict[str, Source]:
     """合并同一来源的互补元数据，并拒绝冲突或倒置的时间边界。"""
-    merged: OrderedDict[str, dict[str, Any]] = OrderedDict()
+    merged: OrderedDict[str, Source] = OrderedDict()
     for source in sources:
         source_data = _source_payload(source)
         thread_id = source_data["thread_id"]
@@ -230,12 +247,12 @@ def _merge_session_metadata(
     return merged
 
 
-def order_codex_session_sources(sources: list[CodexSessionSource]) -> dict[str, Any]:
+def order_codex_session_sources(sources: list[CodexSessionSource]) -> SessionOrder:
     """按传入的真实 created_at 分组排序；不推算或核验宿主元数据。"""
     merged = _merge_session_metadata(sources)
 
-    groups: dict[str, list[dict[str, Any]]] = {}
-    missing_time: list[dict[str, Any]] = []
+    groups: dict[str, list[Source]] = {}
+    missing_time: list[Source] = []
     for source in merged.values():
         created_at = source["created_at"]
         if created_at is None:
@@ -246,8 +263,8 @@ def order_codex_session_sources(sources: list[CodexSessionSource]) -> dict[str, 
     ordered_groups = sorted(
         groups.items(), key=lambda item: _parse_timestamp(item[0]), reverse=True
     )
-    priority_groups: list[dict[str, Any]] = []
-    ambiguities: list[dict[str, Any]] = []
+    priority_groups: list[PriorityGroup] = []
+    ambiguities: list[Ambiguity] = []
     for rank, (created_at, group_sources) in enumerate(ordered_groups, start=1):
         tied = len(group_sources) > 1
         priority_groups.append(
@@ -381,7 +398,7 @@ def prepare_codex_session_memory(
     topic: str = "codex-sessions",
     persistence_allowed: bool = True,
     existing_memory_name: str | None = None,
-) -> dict[str, Any]:
+) -> PrepareMemoryResult:
     """准备 Serena write_memory payload；不调用 Serena 或写入文件。"""
     if not persistence_allowed:
         return {
@@ -413,7 +430,12 @@ def prepare_codex_session_memory(
     if error or root is None:
         return {"ok": False, "error": error or "repo_path 校验失败", "payload": None}
 
-    metadata = {
+    assert (
+        source.thread_id is not None
+        and source.created_at is not None
+        and source.title is not None
+    )
+    metadata: MemoryMetadata = {
         "created_at": source.created_at,
         "ended_at": source.ended_at or "unknown",
         "title": source.title,

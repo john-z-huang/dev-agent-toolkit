@@ -35,7 +35,18 @@ class GitHubMergeTests(unittest.TestCase):
     def read_gh(self, args, *, cwd):
         self.assertEqual(cwd, "/repo")
         if args[:3] == ["gh", "pr", "view"]:
-            data = self.pr if not self.merge.called else {**self.pr, "state": "MERGED"}
+            data = (
+                self.pr
+                if not self.merge.called
+                else {
+                    "number": 12,
+                    "state": "MERGED",
+                    "mergedAt": "2026-11-01T12:00:00Z",
+                    "baseRefName": self.pr["baseRefName"],
+                    "headRefName": self.pr["headRefName"],
+                    "mergeCommit": {"oid": "b" * 40},
+                }
+            )
         elif args[:3] == ["gh", "pr", "checks"]:
             self.assertIn("--required", args)
             return self.checks
@@ -90,8 +101,9 @@ class GitHubMergeTests(unittest.TestCase):
             (1, '[{"bucket":"fail"}]', self.checks.stderr),
             (8, "", self.checks.stderr),
             (0, "invalid JSON", ""),
-            (0, '[{"bucket":"pending"}]', ""),
-            (0, '[{"bucket":"fail"}]', ""),
+            (0, '[{"name":"ci","bucket":"pending"}]', ""),
+            (0, '[{"name":"ci","bucket":"fail"}]', ""),
+            (0, '[{"bucket":"pass"}]', ""),
         ):
             with self.subTest(code=code, stdout=stdout, stderr=stderr):
                 self.read.reset_mock()

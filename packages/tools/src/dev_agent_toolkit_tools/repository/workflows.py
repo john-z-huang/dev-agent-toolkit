@@ -6,7 +6,9 @@ import asyncio
 import json
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
+
+from pydantic import TypeAdapter, ValidationError
 
 from .git import (
     _requested_repo_paths,
@@ -28,6 +30,26 @@ from .github_cli import (
 from .paths import validated_repo_path
 from .policy import REPO_PATTERN
 from .process import run_fixed
+from .results import (
+    AuditRepositoryResult,
+    BranchResult,
+    CommitResult,
+    CreateIssueResult,
+    CreatePullResult,
+    GitHubRepository,
+    HooksResult,
+    Issue,
+    Label,
+    LabelsResult,
+    MergeDetails,
+    MergePullResult,
+    PullRequest,
+    PushForkResult,
+    PushIssueResult,
+    RequiredCheck,
+    StageResult,
+    UpstreamResult,
+)
 from .staged_commit import (
     CommitSnapshot,
     StagedDiffError,
@@ -37,7 +59,7 @@ from .staged_commit import (
 from .validation import check_commit_message
 
 
-def audit_repository_state(repo_path: str) -> dict[str, Any]:
+def audit_repository_state(repo_path: str) -> AuditRepositoryResult:
     """只读审计指定仓库的根路径、当前分支、工作区状态、remote 名称及 GitHub Fork/default branch 信息。
 
     固定读取：git rev-parse、git status --short --branch、git remote、git branch --show-current、
@@ -45,6 +67,7 @@ def audit_repository_state(repo_path: str) -> dict[str, Any]:
     """
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     status = run_fixed(
         ["git", "status", "--short", "--branch", "--untracked-files=all"], cwd=root
@@ -55,14 +78,13 @@ def audit_repository_state(repo_path: str) -> dict[str, Any]:
         ["gh", "repo", "view", "--json", "nameWithOwner,parent,defaultBranchRef"],
         cwd=root,
     )
-    gh_info: dict[str, Any] | None = None
+    gh_info: GitHubRepository | None = None
     gh_error = None
     if gh.returncode == 0:
         try:
-            candidate = json.loads(gh.stdout)
-            gh_info = candidate if isinstance(candidate, dict) else None
-        except json.JSONDecodeError:
-            gh_error = "gh repo view returned invalid JSON"
+            gh_info = TypeAdapter(GitHubRepository).validate_json(gh.stdout)
+        except ValidationError:
+            gh_error = "gh repo view returned invalid repository data"
     else:
         gh_error = f"gh repo view unavailable or failed (exit {gh.returncode})"
     return {
@@ -84,10 +106,11 @@ def audit_repository_state(repo_path: str) -> dict[str, Any]:
     }
 
 
-def switch_repository_branch(repo_path: str, branch_name: str) -> dict[str, Any]:
+def switch_repository_branch(repo_path: str, branch_name: str) -> BranchResult:
     """在授权后切换指定仓库的本地分支。副作用：改变该 worktree 当前检出的分支；拒绝不安全或不存在的目标。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     error = valid_local_branch(root, branch_name)
     if error:
@@ -118,10 +141,11 @@ def switch_repository_branch(repo_path: str, branch_name: str) -> dict[str, Any]
     }
 
 
-def pull_origin_branch_fast_forward(repo_path: str, branch_name: str) -> dict[str, Any]:
+def pull_origin_branch_fast_forward(repo_path: str, branch_name: str) -> BranchResult:
     """在授权后将当前同名本地分支以 `git pull --ff-only origin <branch>` 快进同步。要求跟踪更改干净且当前分支匹配。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if not valid_remote_branch(branch_name):
         return {"ok": False, "error": "branch_name 格式无效"}
@@ -145,10 +169,11 @@ def pull_origin_branch_fast_forward(repo_path: str, branch_name: str) -> dict[st
     }
 
 
-def fetch_upstream_branch(repo_path: str, branch_name: str) -> dict[str, Any]:
+def fetch_upstream_branch(repo_path: str, branch_name: str) -> UpstreamResult:
     """在授权后执行固定的 `git fetch upstream <branch>` 更新 remote-tracking 信息。需满足适用的宿主写入审批要求；不合并、不推送。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if not valid_remote_branch(branch_name):
         return {"ok": False, "error": "branch_name 格式无效"}
@@ -167,10 +192,11 @@ def fetch_upstream_branch(repo_path: str, branch_name: str) -> dict[str, Any]:
 
 def merge_upstream_branch_fast_forward(
     repo_path: str, branch_name: str
-) -> dict[str, Any]:
+) -> BranchResult:
     """在授权后将 upstream/<branch> 以 `git merge --ff-only` 合入当前同名本地分支。副作用：更新本地分支和工作区；不创建 merge commit。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if not valid_remote_branch(branch_name):
         return {"ok": False, "error": "branch_name 格式无效"}
@@ -203,10 +229,11 @@ def merge_upstream_branch_fast_forward(
     }
 
 
-def configure_project_hooks_path(repo_path: str) -> dict[str, Any]:
+def configure_project_hooks_path(repo_path: str) -> HooksResult:
     """在授权后固定设置 `git config --local core.hooksPath .githooks`。要求 `.githooks/pre-commit` 和 `commit-msg` 已存在；不复制脚本、不安装远端 Hook。会修改仓库本地 Git 配置。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     hook_dir = Path(root) / ".githooks"
     required = [hook_dir / "pre-commit", hook_dir / "commit-msg"]
@@ -232,16 +259,19 @@ def configure_project_hooks_path(repo_path: str) -> dict[str, Any]:
     }
 
 
-def stage_repository_paths(repo_path: str, paths: list[str]) -> dict[str, Any]:
+def stage_repository_paths(repo_path: str, paths: list[str]) -> StageResult:
     """在用户明确授权且满足适用的宿主写入审批要求后，只将显式列出的普通仓库相对文件路径加入 Git index。允许精确的 tracked deletion；拒绝绝对路径、穿越、symlink、目录、重复路径及已有 staged changes。写入后核验 staged path 集合与请求完全相同；不 stage 清单外内容。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "staged_paths": [], "error": error}
     parsed, error = _requested_repo_paths(paths)
     if parsed is None:
+        assert error is not None
         return {"ok": False, "staged_paths": [], "error": error}
     before, error = _staged_path_names(root)
     if before is None:
+        assert error is not None
         return {"ok": False, "staged_paths": [], "error": error}
     if before:
         return {
@@ -272,16 +302,19 @@ def commit_repository_changes(
     message: str,
     expected_paths: list[str],
     expected_snapshot: CommitSnapshot | None = None,
-) -> dict[str, Any]:
+) -> CommitResult:
     """在用户明确授权且满足适用的宿主写入审批要求后提交已暂存内容。要求 staged paths 与 expected_paths 完全相等、提交信息通过既有策略、`git diff --cached --check` 通过。运行固定 `git commit -m <message>`，不使用绕过 Hook 的参数；返回提交 OID、实际消息、提交路径及提交后的工作区状态。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     expected, error = _requested_repo_paths(expected_paths)
     if expected is None:
+        assert error is not None
         return {"ok": False, "error": error}
     staged, error = _staged_path_names(root)
     if staged is None:
+        assert error is not None
         return {"ok": False, "error": error}
     wanted = {rel.as_posix() for rel in expected}
     actual = set(staged)
@@ -356,13 +389,15 @@ def commit_repository_changes(
     }
 
 
-def list_github_issue_labels(repo_path: str, repo: str | None = None) -> dict[str, Any]:
+def list_github_issue_labels(repo_path: str, repo: str | None = None) -> LabelsResult:
     """只读列出指定 GitHub 仓库现有 Issue labels，供 Issue 创建前复用仓库标签。最多读取 gh label list 的 100 个结果。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "labels": [], "error": error}
     resolved, error = _resolve_repo(repo, cwd=root)
     if resolved is None:
+        assert error is not None
         return {"ok": False, "labels": [], "error": error}
     result = run_fixed(
         [
@@ -401,7 +436,16 @@ def list_github_issue_labels(repo_path: str, repo: str | None = None) -> dict[st
             "labels": [],
             "error": "gh label list returned a non-list",
         }
-    return {"ok": True, "repo": resolved, "labels": labels, "limit": 100}
+    try:
+        parsed = TypeAdapter(list[Label]).validate_python(labels)
+    except ValidationError:
+        return {
+            "ok": False,
+            "repo": resolved,
+            "labels": [],
+            "error": "gh label list returned invalid labels",
+        }
+    return {"ok": True, "repo": resolved, "labels": parsed, "limit": 100}
 
 
 def _issue_label_error(root: str, repo: str, labels: list[str]) -> str | None:
@@ -428,10 +472,11 @@ def _issue_label_error(root: str, repo: str, labels: list[str]) -> str | None:
 
 def create_github_issue(
     repo_path: str, repo: str, title_file: str, body_file: str, labels: list[str]
-) -> dict[str, Any]:
+) -> CreateIssueResult:
     """读取已审阅的 title_file 和 body_file，创建并回读 GitHub Issue。需明确授权与适用宿主审批。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "created": False, "error": error}
     if not REPO_PATTERN.fullmatch(repo):
         return {"ok": False, "created": False, "error": "repo 必须为 owner/repo"}
@@ -451,6 +496,7 @@ def create_github_issue(
         return {"ok": False, "created": False, "error": label_error}
     login, error = _gh_current_login(root)
     if login is None:
+        assert error is not None
         return {"ok": False, "created": False, "error": error}
     temporary, upload_file = _temporary_body_file(body)
     try:
@@ -501,16 +547,19 @@ def create_github_issue(
     )
     if error:
         return {"ok": False, "created": True, "issue_number": number, "error": error}
-    label_names = {
-        item.get("name") for item in details.get("labels", []) if isinstance(item, dict)
-    }
-    assignees = {
-        item.get("login")
-        for item in details.get("assignees", [])
-        if isinstance(item, dict)
-    }
+    try:
+        issue = TypeAdapter(Issue).validate_python(details)
+    except ValidationError:
+        return {
+            "ok": False,
+            "created": True,
+            "issue_number": number,
+            "error": "Issue 已创建，回读字段不完整或格式无效",
+        }
+    label_names = {item["name"] for item in issue["labels"]}
+    assignees = {item["login"] for item in issue["assignees"]}
     verified = (
-        details.get("state") == "OPEN"
+        issue["state"] == "OPEN"
         and set(labels).issubset(label_names)
         and login in assignees
     )
@@ -518,7 +567,7 @@ def create_github_issue(
         "ok": verified,
         "created": True,
         "repo": repo,
-        "issue": details,
+        "issue": issue,
         "error": None
         if verified
         else "Issue 已创建，但开放状态、labels 或 @me assignee 回读校验失败",
@@ -527,10 +576,11 @@ def create_github_issue(
 
 def push_issue_branch_to_origin(
     repo_path: str, repo: str, branch_name: str, issue_number: int
-) -> dict[str, Any]:
+) -> PushIssueResult:
     """在明确推送授权后执行固定的 `git push origin <branch_name>`。要求当前本地分支匹配、工作区干净，且指定 GitHub Issue 开放、带 label 并指派给当前 gh 用户。副作用：向 origin 更新该分支；不强推。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if (
         not REPO_PATTERN.fullmatch(repo)
@@ -562,6 +612,7 @@ def push_issue_branch_to_origin(
         return {"ok": False, "error": error}
     login, error = _gh_current_login(root)
     if login is None:
+        assert error is not None
         return {"ok": False, "error": error}
     labels = issue.get("labels") or []
     assignees = issue.get("assignees") or []
@@ -589,7 +640,7 @@ def push_issue_branch_to_origin(
 
 
 def _created_pr_matches(
-    details: dict[str, Any],
+    details: PullRequest,
     login: str,
     base_branch: str,
     head_branch: str,
@@ -638,10 +689,11 @@ def create_github_pull_request(
     base_branch: str,
     head_branch: str,
     issue_number: int,
-) -> dict[str, Any]:
+) -> CreatePullResult:
     """读取已审阅的 title_file 和 body_file，创建并回读关联 PR。需明确授权与适用宿主审批。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "created": False, "error": error}
     if not REPO_PATTERN.fullmatch(repo) or issue_number <= 0:
         return {
@@ -690,6 +742,7 @@ def create_github_pull_request(
         }
     login, error = _gh_current_login(root)
     if login is None:
+        assert error is not None
         return {"ok": False, "created": False, "error": error}
     temporary, upload_file = _temporary_body_file(body)
     try:
@@ -744,29 +797,27 @@ def create_github_pull_request(
     )
     if error:
         return {"ok": False, "created": True, "pr_number": number, "error": error}
+    try:
+        pull_request = TypeAdapter(PullRequest).validate_python(details)
+    except ValidationError:
+        return {
+            "ok": False,
+            "created": True,
+            "pr_number": number,
+            "error": "PR 已创建，回读字段不完整或格式无效",
+        }
     verified = _created_pr_matches(
-        details, login, base_branch, head_branch, ref_pattern
+        pull_request, login, base_branch, head_branch, ref_pattern
     )
     return {
         "ok": verified,
         "created": True,
         "repo": repo,
-        "pull_request": details,
+        "pull_request": pull_request,
         "error": None
         if verified
         else "PR 已创建，但 state/base/head/Issue 关联/assignee 回读校验失败",
     }
-
-
-def _required_checks_error(checks: Any) -> str | None:
-    """所有必需检查必须明确通过；混入非对象项目也属于无效响应。"""
-    if not isinstance(checks, list) or any(
-        item.get("bucket") != "pass" for item in checks if isinstance(item, dict)
-    ):
-        return "required checks 未全部通过或响应格式无效"
-    if any(not isinstance(item, dict) for item in checks):
-        return "required checks 响应格式无效"
-    return None
 
 
 def merge_github_pull_request(
@@ -774,10 +825,11 @@ def merge_github_pull_request(
     repo: str,
     pr_number: int,
     merge_method: Literal["squash", "merge", "rebase"],
-) -> dict[str, Any]:
+) -> MergePullResult:
     """在明确授权合并后运行固定 `gh pr merge <number> --<merge_method>`，先核验 PR OPEN/MERGEABLE，必需检查须全部通过或确认未配置。base 为 main 时只允许 squash，不使用 --admin、--auto、--delete-branch。远端合并并关闭 PR 后返回合并前的 `pre_merge_head_oid`，供后续本地分支清理核验。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if not REPO_PATTERN.fullmatch(repo) or pr_number <= 0:
         return {"ok": False, "error": "repo/pr_number 参数无效"}
@@ -811,9 +863,12 @@ def merge_github_pull_request(
     )
     if error:
         return {"ok": False, "error": error}
-    checks_error = _required_checks_error(checks)
-    if checks_error:
-        return {"ok": False, "error": checks_error, "checks": checks}
+    try:
+        checks = TypeAdapter(list[RequiredCheck]).validate_python(checks)
+    except ValidationError:
+        return {"ok": False, "error": "required checks 响应格式无效"}
+    if any(check["bucket"] != "pass" for check in checks):
+        return {"ok": False, "error": "required checks 未全部通过", "checks": checks}
     result = run_fixed(
         ["gh", "pr", "merge", str(pr_number), f"--{merge_method}", "--repo", repo],
         cwd=root,
@@ -836,16 +891,22 @@ def merge_github_pull_request(
         ],
         root,
     )
+    try:
+        readback = (
+            TypeAdapter(MergeDetails).validate_python(final) if not error else None
+        )
+    except ValidationError:
+        readback = None
     verified = (
-        not error
-        and final.get("state") == "MERGED"
-        and final.get("baseRefName") == pr.get("baseRefName")
+        readback is not None
+        and readback["state"] == "MERGED"
+        and readback["baseRefName"] == pr.get("baseRefName")
     )
     return {
         "ok": verified,
         "merged": verified,
         "repo": repo,
-        "pull_request": final,
+        "pull_request": readback,
         "pre_merge_head_oid": pr.get("headRefOid"),
         "error": error
         or (
@@ -856,10 +917,11 @@ def merge_github_pull_request(
     }
 
 
-def push_fork_main_fast_forward(repo_path: str, repo: str) -> dict[str, Any]:
+def push_fork_main_fast_forward(repo_path: str, repo: str) -> PushForkResult:
     """在明确授权后仅将已确认 Fork 的本地 main 快进推送为 origin/main。要求 GitHub parent 非空、upstream/main 是本地 main 的祖先、当前检出 main 且工作区完全干净。副作用：更新个人 Fork 的 origin/main；不强推。需满足适用的宿主写入审批要求。"""
     root, error = validated_repo_path(repo_path)
     if root is None:
+        assert error is not None
         return {"ok": False, "error": error}
     if not REPO_PATTERN.fullmatch(repo):
         return {"ok": False, "error": "repo 必须为 owner/repo"}

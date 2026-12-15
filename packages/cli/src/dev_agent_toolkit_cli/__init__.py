@@ -18,6 +18,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.parse_args(argv)
 
     # Help, version and invalid arguments do not initialize any tools.
-    from dev_agent_toolkit_server import create_server
+    from dev_agent_toolkit_server import run_server
 
-    create_server().run(transport="stdio")
+    run_server()

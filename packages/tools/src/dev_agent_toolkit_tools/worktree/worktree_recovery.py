@@ -15,6 +15,8 @@ from pathlib import Path, PurePosixPath
 from subprocess import CompletedProcess
 from typing import Any, BinaryIO
 
+from .results import RecoveryContext, RecoveryFields
+
 GitRunner = Callable[..., CompletedProcess[str]]
 
 
@@ -1023,7 +1025,7 @@ def _snapshot_file_hashes(
     return path_hashes
 
 
-def recovery_snapshot(root: str, *, git) -> dict[str, Any]:
+def recovery_snapshot(root: str, *, git) -> RecoveryFields:
     """Read and validate one managed operation, returning its freshness token."""
     git_dir, _ = _record_path(root, git)
     record, raw_record = _read_record(root, git)
@@ -1106,7 +1108,7 @@ def recovery_snapshot(root: str, *, git) -> dict[str, Any]:
             state, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")
     ).hexdigest()
-    context = {
+    context: RecoveryContext = {
         "status": "managed_in_progress",
         "operation_id": record["operation_id"],
         "kind": record["kind"],

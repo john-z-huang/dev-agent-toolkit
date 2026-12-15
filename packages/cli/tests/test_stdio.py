@@ -36,6 +36,13 @@ class StdioTests(MCPTestCase):
             with patch.object(local_mcp, "sys", SimpleNamespace(prefix=str(prefix))):
                 listing = await local_mcp.call_updated_local_mcp()
                 self.assertEqual(listing["status"], "listed")
+                self.assertNotIn(
+                    local_mcp.BRIDGE_NAME, {tool["name"] for tool in listing["tools"]}
+                )
+                self.assertEqual(
+                    await local_mcp.call_updated_local_mcp(local_mcp.BRIDGE_NAME),
+                    {"ok": False, "status": "tool_not_available"},
+                )
                 self.assertTrue(
                     {
                         "list_repository_worktrees",

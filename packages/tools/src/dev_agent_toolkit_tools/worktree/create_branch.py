@@ -7,10 +7,11 @@ import re
 import stat
 import subprocess
 from pathlib import Path
-from typing import Any
 
 from dev_agent_toolkit_tools.repository.paths import validated_repo_path
 from dev_agent_toolkit_tools.repository.policy import branch_errors
+
+from .results import CreateBranchResult
 
 _HEX_OID = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
 _REDIRECTING_GIT_ENV = (
@@ -252,7 +253,7 @@ def _result(
     error_code: str | None = None,
     error: str | None = None,
     needs_review: bool = False,
-) -> dict[str, Any]:
+) -> CreateBranchResult:
     return {
         "ok": ok,
         "created": created,
@@ -349,7 +350,7 @@ def _branch_name_error(branch_name: str) -> tuple[str, str] | None:
 
 def create_repository_branch(
     repo_path: str, branch_name: str, expected_head_oid: str | None = None
-) -> dict[str, Any]:
+) -> CreateBranchResult:
     """在捕获的 HEAD commit 上原子创建本地分支，并将当前 worktree 的 HEAD 指向新分支。
 
     使用单个 ``git update-ref --stdin`` 事务创建引用并更新 HEAD，保留脏工作区、暂存项和未跟踪文件。
