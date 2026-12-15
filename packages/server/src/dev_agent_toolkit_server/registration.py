@@ -110,28 +110,27 @@ def register_tools(server: MCPServer) -> None:
         remote_destructive.model_copy(update={"idempotent_hint": True}),
     )
 
-    # Preserve the text-only responses of the session and authoring tools.
-    text = partial(add, structured_output=False)
-    text(sessions.get_codex_session_summary_guidance, repeatable_read, local_stdio=True)
-    text(sessions.order_codex_session_sources, repeatable_read)
-    text(sessions.prepare_codex_session_memory, repeatable_read)
-    text(ai_workflow.decide_codex_session_action, api_read)
-    text(generate_skill_content, api_read)
+    # Sessions and authoring
+    add(sessions.get_codex_session_summary_guidance, repeatable_read, local_stdio=True)
+    add(sessions.order_codex_session_sources, repeatable_read)
+    add(sessions.prepare_codex_session_memory, repeatable_read)
+    add(ai_workflow.decide_codex_session_action, api_read)
+    add(generate_skill_content, api_read)
     add(generate_git_commit_message, api_read)
-    text(check_api_input, api_read)
-    text(draft_sessions.start_issue_pr_draft, remote_write)
-    text(draft_sessions.revise_issue_pr_draft, remote_write)
-    text(
+    add(check_api_input, api_read)
+    add(draft_sessions.start_issue_pr_draft, remote_write)
+    add(draft_sessions.revise_issue_pr_draft, remote_write)
+    add(
         draft_sessions.get_issue_pr_draft,
         local_query.model_copy(update={"idempotent_hint": False}),
     )
-    text(draft_sessions.close_issue_pr_draft, local_destructive)
-    text(web_search, api_read)
+    add(draft_sessions.close_issue_pr_draft, local_destructive)
+    add(web_search, api_read)
 
     # Bind memory access once per server to its startup project.
     reader = SerenaMemoryReadService()
-    text(reader.tail_read, repeatable_read, name="serena_memory_tail_read")
-    text(reader.write_check, repeatable_read, name="serena_memory_write_check")
+    add(reader.tail_read, repeatable_read, name="serena_memory_tail_read")
+    add(reader.write_check, repeatable_read, name="serena_memory_write_check")
 
     add(get_mcp_environment, local_query)
     add(get_mcp_server_build_info, local_query, local_stdio=True)

@@ -1,9 +1,11 @@
-import json
 from unittest import IsolatedAsyncioTestCase
 
 
 def tool_json(result) -> dict:
-    return json.loads(result.content[0].text)
+    assert not result.is_error, result.content
+    assert result.content == []
+    assert isinstance(result.structured_content, dict)
+    return result.structured_content
 
 
 class MCPTestCase(IsolatedAsyncioTestCase):
