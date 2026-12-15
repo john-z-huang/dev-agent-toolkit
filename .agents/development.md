@@ -6,7 +6,7 @@
 
 - [七个独立入口](../README.md#按任务选择-skill)位于 `skills/<name>/SKILL.md`。按需选择同目录的 `hooks/` 和 `references/`。
 - 公共条件、恢复和交付只编辑 `skills/_shared/`。改动后从仓库根运行 `/bin/bash -c 'uv run --project packages --offline --locked -- python scripts/sync_skill_contracts.py'`，将生成的入口尾部及两个 Hook 与源文件一起交付。
-- [`packages/`](../packages/pyproject.toml) 是 uv 工作区，包含 CLI、服务注册和工具实现三个成员。
+- [`packages/`](../packages/pyproject.toml) 是 uv 工作区，包含 CLI、服务注册、工具实现和 MCP 协议实现四个成员。
 - `archive/mcp-server-ts/`：已归档且不再支持的历史 TypeScript MCP 实现；其历史说明见该目录的 [`README.md`](../archive/mcp-server-ts/README.md)。
 - `scripts/`：构建、Skill 管理脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
 - `.agents/`：本目录，仅用于开发和维护本仓库，不随发行包交付。
@@ -19,11 +19,14 @@
 |---|---|---|
 | [cli](../packages/cli/pyproject.toml) | `dev_agent_toolkit_cli` | 唯一命令入口、参数解析、启动 stdio 和构建发行包 |
 | [server](../packages/server/pyproject.toml) | `dev_agent_toolkit_server` | 创建服务、集中注册工具、维护服务指令、工具说明与参数 Schema |
-| [tools](../packages/tools/pyproject.toml) | `dev_agent_toolkit_tools` | 工具实现、请求模型、资源和本地校验 |
+| [tools](../packages/tools/pyproject.toml) | `dev_agent_toolkit_tools` | 业务函数、请求模型、本地校验和本地 MCP 客户端桥接 |
+| [mcp-server-protocol-impl](../packages/mcp-server-protocol-impl/pyproject.toml) | `mcp_server_protocol_impl` | 服务构造、工具注册、结果处理、stdio 和可选 Skills 扩展 |
 
-调用方向为 `cli → server → tools`。CLI 解析完参数再调用 `create_server()`。每次创建服务都会按启动目录绑定项目记忆。工具实现不依赖 CLI 或注册模块。
+调用方向为 `cli → server → tools`，`server` 和 `tools` 都直接依赖 `mcp-server-protocol-impl`。CLI 解析完参数后调用 `run_server()`。注册模块用 `create_server()` 组装工具、说明、启动目录下的项目记忆和 Skill 快照，再交给 `run_stdio()` 启动。
 
-测试与被测模块放在一起，目录统一命名为 `tests/`。跨层用例按调用入口归属，走 stdio 的用例放在 CLI，调用进程内 MCP 的用例放在服务注册模块，直接调用工具的用例放在工具模块。共享夹具放在对应模块的测试目录。仓库脚本和 Skill 分别使用 `scripts/tests/` 和 `skills/tests/`。运行方式见[离线测试](verification.md#离线测试)。
+[协议模块](../packages/mcp-server-protocol-impl/src/mcp_server_protocol_impl/) 不得导入其他工作区成员。它通过 `create_mcp_server()`、`ToolSpec` 和 `register_tool()` 适配 MCP SDK。项目传入 `ServerPolicy` 和工具元数据，选择可列出的资源及有严格参数要求的工具。`SkillsExtension` 接收内存快照，发布文件由 [`skill_files.py`](../packages/server/src/dev_agent_toolkit_server/skill_files.py) 选择。`tools` 使用共享的协议类型和序列化接口，自行管理桥接进程及白名单。独立使用方式见[最小服务](../packages/mcp-server-protocol-impl/tests/sample_server.py)。
+
+测试与被测模块放在一起，目录统一命名为 `tests/`。跨层用例按调用入口归属，通用注册、结果和扩展行为在协议模块验证，完整项目的 stdio 用例放在 CLI，调用组装后的进程内 MCP 的用例放在服务注册模块，直接调用工具的用例放在工具模块。共享夹具放在对应模块的测试目录。仓库脚本和 Skill 分别使用 `scripts/tests/` 和 `skills/tests/`。运行方式见[离线测试](verification.md#离线测试)。
 
 ### 新增或修改工具
 

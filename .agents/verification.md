@@ -4,7 +4,7 @@
 
 Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edit、补丁或其他编辑工具手工修正格式。
 
-从仓库根目录运行下列命令。Ruff 检查 `packages/`、`scripts/`、`skills/` 中的 Python 文件，包括各模块的测试。ty 检查三个工作区成员的源码和构建钩子。
+从仓库根目录运行下列命令。Ruff 检查 `packages/`、`scripts/`、`skills/` 中的 Python 文件，包括各模块的测试。ty 检查四个工作区成员的源码和构建钩子。
 
 ```bash
 /bin/bash -c 'cd packages && uv run --locked -- ruff format --config pyproject.toml . ../scripts ../skills'
@@ -26,6 +26,7 @@ Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edi
 | 测试目录 | 覆盖范围 |
 |---|---|
 | [packages/cli/tests](../packages/cli/tests/) | 命令行、发行包和实际 stdio 子进程 |
+| [packages/mcp-server-protocol-impl/tests](../packages/mcp-server-protocol-impl/tests/) | 独立协议包的隔离安装与 stdio、工具注册、结果和 Skills 扩展 |
 | [packages/server/tests](../packages/server/tests/) | 工具注册、Schema、参数校验及进程内 MCP 调用 |
 | [packages/tools/tests](../packages/tools/tests/) | 工具实现、离线 API 模拟和请求夹具 |
 | [scripts/tests](../scripts/tests/) | 仓库脚本、Git Hooks、Skill 安装逻辑和文档链接 |
