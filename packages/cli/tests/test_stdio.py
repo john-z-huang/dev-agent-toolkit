@@ -49,8 +49,9 @@ class StdioTests(MCPTestCase):
                     {"custom_questions": ["示例问题？"]},
                 )
                 self.assertEqual(response["status"], "called")
+                self.assertEqual(response["result"]["content"], [])
                 self.assertEqual(
-                    json.loads(response["result"]["content"][0]["text"])["questions"],
+                    response["result"]["structuredContent"]["questions"],
                     ["示例问题？"],
                 )
                 response = await local_mcp.call_updated_local_mcp(

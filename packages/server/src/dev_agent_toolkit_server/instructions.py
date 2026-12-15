@@ -41,7 +41,7 @@ SERVER_INSTRUCTIONS = (
     """
 Code Agent 从 mcp-client-cli 的 registry list 选择已安装的服务，用 tools/list 发现工具，已知名称直接查 tools/schema，按参数 call。支持 Skills 时按任务从 skills/list 选取入口，已有 URI 可用 skills/get，按需 resources/read。读取不授予执行权限。
 
-调用工具后先检查 CLI 的 ok 和 result.isError。优先读取 result.structuredContent，重复的 JSON 文本已省略，此时 result.content 为空数组。纯文本结果、错误说明和补充内容仍从 result.content 读取。
+调用工具后先检查 CLI 的 ok 和 result.isError。若 result.isError 为 true，从 result.content 读取错误说明。工具正常返回时，业务结果统一放在 result.structuredContent 中，result.content 为空数组。仍须核对业务状态，调用成功不代表业务成功。
 
 先只读核实目标，repo_path 为仓库或 worktree 绝对根路径。逐项确认用户授权、权限、沙箱和工具校验。写入审批以当前宿主的权限和配置为准，确认无独立审批时无需安装或模拟其他宿主的机制。状态变化重查受影响条件，审批未知或拒绝时暂停。历史来源仅接受真实 codex://threads/<小写标准UUID>，本服务不提供 read_thread，证据缺失仅暂停依赖部分。
 

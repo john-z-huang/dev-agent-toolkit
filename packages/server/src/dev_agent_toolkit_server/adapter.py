@@ -27,7 +27,6 @@ def register_tool(
     *,
     local_stdio: bool = False,
     name: str | None = None,
-    structured_output: bool | None = None,
 ) -> None:
     """合并领域参数说明，并保留 MCP 对协程函数的识别和等待能力。"""
     service_name = name or service.__name__
@@ -72,7 +71,7 @@ def register_tool(
     server.add_tool(
         adapter,
         name=service_name,
-        structured_output=structured_output,
+        structured_output=True,
         description=TOOL_DESCRIPTIONS[service_name],
         annotations=annotations,
         meta={BRIDGE_METADATA_KEY: True} if local_stdio else None,

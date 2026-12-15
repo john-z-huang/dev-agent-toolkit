@@ -7,6 +7,7 @@ import json
 import time
 from copy import deepcopy
 from dataclasses import dataclass, field
+from typing import Any
 from uuid import uuid4
 
 from pydantic import Field, StrictInt, model_validator
@@ -328,17 +329,17 @@ class DraftStore:
 store = DraftStore()
 
 
-async def start_issue_pr_draft(request: StartDraftRequest) -> dict:
+async def start_issue_pr_draft(request: StartDraftRequest) -> dict[str, Any]:
     return await store.start(request)
 
 
-async def revise_issue_pr_draft(request: ReviseDraftRequest) -> dict:
+async def revise_issue_pr_draft(request: ReviseDraftRequest) -> dict[str, Any]:
     return await store.revise(request)
 
 
-def get_issue_pr_draft(draft_session_id: str) -> dict:
+def get_issue_pr_draft(draft_session_id: str) -> dict[str, Any]:
     return store.get(draft_session_id)
 
 
-def close_issue_pr_draft(draft_session_id: str) -> dict:
+def close_issue_pr_draft(draft_session_id: str) -> dict[str, Any]:
     return store.close(draft_session_id)

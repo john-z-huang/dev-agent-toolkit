@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -35,8 +34,8 @@ class SerenaMemoryTests(IsolatedAsyncioTestCase):
                 async def call(name: str, **arguments):
                     result = await client.call_tool(name, arguments)
                     self.assertFalse(result.is_error, result.content)
-                    self.assertIsNone(result.structured_content)
-                    return json.loads(result.content[0].text)
+                    self.assertEqual(result.content, [])
+                    return result.structured_content
 
                 tail = await call(
                     "serena_memory_tail_read", memory_path="mem:plan.md", tail_lines=2

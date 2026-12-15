@@ -44,6 +44,8 @@ class MCPRegistrationTests(MCPTestCase):
         self.assertNotIn("decide_skill_workflow", by_name)
         for tool in tools:
             self.assertTrue(tool.description, tool.name)
+            self.assertIsNotNone(tool.output_schema, tool.name)
+            self.assertEqual(tool.output_schema["type"], "object", tool.name)
 
             self.assert_described_properties(tool.input_schema, tool.name)
         deterministic_names = {
@@ -335,7 +337,6 @@ class MCPRegistrationTests(MCPTestCase):
         guidance_result = await complete_server.call_tool(
             "get_codex_session_summary_guidance", {}
         )
-        self.assertIsNone(guidance_result.structured_content)
         guidance = tool_json(guidance_result)
         self.assertEqual(guidance["ok"], True)
         self.assertEqual(len(guidance["questions"]), 7)
