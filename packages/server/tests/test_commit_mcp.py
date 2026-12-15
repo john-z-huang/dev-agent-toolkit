@@ -1,4 +1,3 @@
-import json
 from unittest.mock import AsyncMock, patch
 
 from dev_agent_toolkit_tools.authoring.commit_content import generate_git_commit_message
@@ -33,7 +32,7 @@ class CommitMCPTests(CommitTestCase):
 
         self.assertFalse(reply.is_error)
         result = reply.structured_content
-        self.assertEqual(json.loads(reply.content[0].text), result)
+        self.assertEqual(reply.content, [])
         parse.assert_awaited_once()
         payload = parse.call_args.kwargs["input"]
         self.assertIn("staged-marker", payload)
@@ -62,7 +61,7 @@ class CommitMCPTests(CommitTestCase):
         (root / "staged.txt").write_text("changed-after-review\n", encoding="utf-8")
         self.git(root, "add", "--", "staged.txt")
         reply = await mcp.call_tool("commit_repository_changes", arguments)
-        result = reply.structured_content or json.loads(reply.content[0].text)
+        result = reply.structured_content
         self.assertEqual(result, {"ok": False, "error_code": "commit_snapshot_changed"})
         self.assertFalse(
             (root / ".git" / "refs" / "heads" / draft["snapshot"]["branch"]).exists()
@@ -77,7 +76,7 @@ class CommitMCPTests(CommitTestCase):
             str(root), current.sha256
         ).model_dump()
         reply = await mcp.call_tool("commit_repository_changes", arguments)
-        result = reply.structured_content or json.loads(reply.content[0].text)
+        result = reply.structured_content
         self.assertTrue(result["committed"], result)
         self.assertEqual(result["message"], draft["message"])
         self.assertEqual(result["paths"], ["staged.txt"])

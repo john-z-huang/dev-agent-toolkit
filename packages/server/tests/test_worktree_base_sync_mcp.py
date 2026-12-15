@@ -1,5 +1,4 @@
 import asyncio
-import json
 import subprocess
 import tempfile
 import unittest
@@ -76,7 +75,7 @@ class WorktreeBaseSyncMcpTests(unittest.IsolatedAsyncioTestCase):
                 {"repo_path": str(repo), "base_ref": "main", "remote": None},
             )
             self.assertFalse(raw.is_error)
-            payload = json.loads(raw.content[0].text)
+            payload = raw.structured_content
             self.assertTrue(payload["ok"], payload)
             self.assertEqual(payload["status"], "up_to_date")
             self.assertEqual(payload["head_oid"], base_oid)
