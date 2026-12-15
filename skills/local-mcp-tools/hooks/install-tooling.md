@@ -16,7 +16,7 @@
 /bin/bash -c 'exec dev-agent-toolkit-tools --version'
 ```
 
-仓库根目录的 Bash 脚本调用 `scripts/build.sh` 构建 `packages/cli`，在 `dist/` 生成 sdist 和 wheel。`mcp install` 默认选取当前版本的 wheel。重装同版本用 `mcp install --force`。需要指定 wheel 时，在 `mcp install` 后依次传入 uv 安装选项和 wheel 路径。
+仓库根目录的 Bash 脚本调用 `scripts/build.sh` 构建 `packages/mcp-server-cli`，在 `dist/` 生成 sdist 和 wheel。uv 工具清单中的发行包名为 `mcp-server-cli`。`mcp install` 默认选取当前版本的 `mcp_server_cli-<版本>-py3-none-any.whl`。重装同版本或确认原命令属于本项目的旧版发行包后，用 `mcp install --force`。需要指定 wheel 时，在 `mcp install` 后依次传入 uv 安装选项和 wheel 路径。
 
 安装后只有 `dev-agent-toolkit-tools` 一个服务端命令，登记服务时无参数启动。`--version` 只核对命令版本。需要安装或更新 Skill 时见 [Skill 安装与更新](install-skill.md)。
 
