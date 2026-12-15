@@ -1,4 +1,3 @@
-import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -36,5 +35,6 @@ class AsyncAdapterTests(unittest.IsolatedAsyncioTestCase):
                     "check_commit_message", {"message": "fix: 修复空输入"}
                 )
         self.assertFalse(result.is_error)
-        self.assertTrue(json.loads(result.content[0].text)["passed"])
+        self.assertEqual(result.content, [])
+        self.assertTrue(result.structured_content["passed"])
         decide.assert_awaited_once()

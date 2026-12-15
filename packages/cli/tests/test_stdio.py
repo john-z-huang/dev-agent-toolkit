@@ -15,7 +15,7 @@ from dev_agent_toolkit_tools.openai.openai_client import (
     GPT_SOL_MODEL,
 )
 from mcp import Client, StdioServerParameters
-from packages.server.tests.mcp_assertions import MCPTestCase, tool_json
+from packages.server.tests.mcp_assertions import MCPTestCase
 
 WORKSPACE = Path(__file__).resolve().parents[2]
 
@@ -76,6 +76,7 @@ class StdioTests(MCPTestCase):
                     self.assertTrue(discovery.annotations.read_only_hint)
                     reply = await client.call_tool("get_mcp_environment")
                     self.assertFalse(reply.is_error)
+                    self.assertEqual(reply.content, [])
                     declaration = reply.structured_content
                     self.assertEqual(set(declaration), {"names"})
                     self.assertEqual(
@@ -120,6 +121,7 @@ class StdioTests(MCPTestCase):
                 "mcp-client-cli",
                 "registry list",
                 "tools/schema",
+                "structuredContent",
                 "写入审批以当前宿主的权限和配置为准",
                 "无需安装或模拟其他宿主的机制",
                 "不提供 read_thread",
@@ -161,7 +163,9 @@ class StdioTests(MCPTestCase):
             self.assertEqual(build_info.input_schema.get("properties", {}), {})
             self.assertTrue(build_info.annotations.read_only_hint)
             self.assertFalse(build_info.annotations.open_world_hint)
-            running_build = tool_json(await client.call_tool(build_info.name, {}))
+            running_build = (
+                await client.call_tool(build_info.name, {})
+            ).structured_content
             self.assertEqual(set(running_build), {"server_version", "git_commit"})
             self.assertEqual(
                 running_build["server_version"], client.server_info.version

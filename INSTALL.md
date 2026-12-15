@@ -104,6 +104,8 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 直接使用 `mcp-client-cli` 调用已登记的服务。源码安装、wheel 构建和 Python API 见 [客户端文档](https://github.com/john-z-huang/mcp-client-cli#安装)。
 
+调用工具后先检查 `ok` 和 `result.isError`，再读取 `result.structuredContent` 并核对业务状态。成功结果中，若唯一的文本块只是结构化数据的 JSON 副本，服务端会返回 `"content": []`。纯文本结果、错误说明和补充内容仍保留在 `result.content` 中。只读取 `content[0].text` 的客户端需要改为优先读取 `structuredContent`。
+
 ## 独立安装 Skill
 
 本地文件与服务端内置快照分别更新。默认目录为 `~/.agents/skills/dev-agent-toolkit/<name>/`。父级 `SKILL.md` 只介绍项目并链接已安装的子 Skill。宿主可直接加载每个子目录的 `SKILL.md`，从该目录读取 Hook、参考文档和其他资源。MCP 仍只发布七个独立入口。

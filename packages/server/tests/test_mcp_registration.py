@@ -20,6 +20,8 @@ from dev_agent_toolkit_tools.memory.codex_session_facts import (
 )
 from dev_agent_toolkit_tools.repository import validation, workflows
 from dev_agent_toolkit_tools.worktree import worktrees
+from mcp.server import MCPServer
+from mcp.types import CallToolResult, TextContent
 from pydantic import create_model
 
 from packages.server.tests.mcp_assertions import MCPTestCase, tool_json
@@ -293,10 +295,39 @@ class MCPRegistrationTests(MCPTestCase):
                 },
             )
             self.assertFalse(raw.is_error)
-            data = raw.structured_content or json.loads(raw.content[0].text)
+            data = raw.structured_content
             self.assertTrue(data["ok"], data)
             self.assertTrue(data["created"])
             self.assertEqual(data["start_head_oid"], head_oid)
+
+    async def test_preserves_errors_and_nonredundant_content(self) -> None:
+        payload = {"ok": True}
+        duplicate = TextContent(text=json.dumps(payload))
+        summary = TextContent(text="操作完成")
+        for reply in (
+            CallToolResult(
+                content=[duplicate], structured_content=payload, is_error=True
+            ),
+            CallToolResult(content=[summary], structured_content=payload),
+            CallToolResult(
+                content=[TextContent(text='{"ok": false}')], structured_content=payload
+            ),
+            CallToolResult(
+                content=[TextContent(text='{"ok": 1}')], structured_content=payload
+            ),
+            CallToolResult(content=[duplicate, summary], structured_content=payload),
+            CallToolResult(
+                content=[TextContent(text=duplicate.text, meta={"source": "test"})],
+                structured_content=payload,
+            ),
+        ):
+            with (
+                self.subTest(reply=reply),
+                patch.object(MCPServer, "call_tool", return_value=reply),
+            ):
+                expected = reply.model_dump()
+                result = await complete_server.call_tool("sample", {})
+                self.assertEqual(result.model_dump(), expected)
 
     async def test_real_tool_calls_return_expected_guidance_order_and_memory_payload(
         self,
@@ -304,6 +335,7 @@ class MCPRegistrationTests(MCPTestCase):
         guidance_result = await complete_server.call_tool(
             "get_codex_session_summary_guidance", {}
         )
+        self.assertIsNone(guidance_result.structured_content)
         guidance = tool_json(guidance_result)
         self.assertEqual(guidance["ok"], True)
         self.assertEqual(len(guidance["questions"]), 7)
