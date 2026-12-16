@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,61 @@ SKILL = Path(__file__).resolve().parents[1] / "github-issues-and-pull-requests"
 
 
 class GitHubDraftFilesTests(unittest.TestCase):
+    def test_import_only_reviewed_candidates_without_overwriting(self):
+        with tempfile.TemporaryDirectory() as temp:
+            body = Path(temp) / "issue.md"
+            title = body.with_suffix(".title.txt")
+            command = [
+                sys.executable,
+                str(SKILL / "scripts" / "github_draft.py"),
+                "from-mcp",
+                "issue",
+                str(body),
+            ]
+            candidate = {
+                "title": "修正导出",
+                "content": "## 背景与影响\n空报表失败\n## 目标与范围\n导出\n## 验收标准\n返回空列表",
+                "missing_facts": [],
+            }
+            result = {
+                "ok": True,
+                "adoptable": True,
+                "quality_status": "ready_for_agent_review",
+                "quality_review": {
+                    "language_compliant": True,
+                    "evidence_supported": True,
+                    "coverage_sufficient": True,
+                    "missing_facts": [],
+                },
+                "candidate": candidate,
+            }
+
+            def run(**changes):
+                payload = {
+                    "ok": True,
+                    "result": {
+                        "isError": False,
+                        "content": [],
+                        "structuredContent": {**result, **changes},
+                    },
+                }
+                return subprocess.run(
+                    command, input=json.dumps(payload), text=True, capture_output=True
+                )
+
+            self.assertNotEqual(run(adoptable=False).returncode, 0)
+            self.assertNotEqual(
+                run(candidate={**candidate, "content": "invalid"}).returncode, 0
+            )
+            self.assertFalse(body.exists())
+            self.assertFalse(title.exists())
+            self.assertEqual(run().returncode, 0)
+            self.assertNotEqual(
+                run(candidate={**candidate, "title": "替换"}).returncode, 0
+            )
+            self.assertEqual(title.read_text().strip(), candidate["title"])
+            self.assertEqual(body.read_text(), candidate["content"])
+
     def test_create_and_check_title_with_body_for_issue_and_pr(self):
         with tempfile.TemporaryDirectory(prefix="draft files ") as temp:
             for kind in ("issue", "pr"):

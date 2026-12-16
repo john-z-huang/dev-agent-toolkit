@@ -21,14 +21,16 @@
 ## 正文草稿
 
 1. 选择 [Issue 模板](../assets/issue.md)或 [PR 模板](../assets/pr.md)。用户指定模板或输出结构时优先遵循。每个草稿包含单行标题文件和 Markdown 正文文件，标签、指派和 base/head 按下文核实。
-2. 仅在已安装或已获准准备完整可信副本后，运行本 Skill 的[草稿脚本](../scripts/github_draft.py)。`create` 从模板创建正文，并在同目录创建待填写的 `.title.txt` 文件。示例假设已核实默认安装目录和 Python 解释器，自定义安装时改用实际路径。仅通过 MCP 阅读时，不能假定脚本已安装或自动执行资源。示例分别产生 `issue.md`、`issue.title.txt` 和 `pr.md`、`pr.title.txt`。脚本只需 Python 3 标准库，可在任意工作目录运行。使用用户指定的路径，未指定时选择任务独立的临时目录。父目录须已存在，已有文件保留。自定义标题路径或正文模板时，创建和检查均传入同一 `--title-file` 或 `--template`。
+2. 已有 MCP 候选时跳过 `create`。可将原始 MCP Client CLI 成功 JSON 从标准输入交给草稿脚本的 `from-mcp`，其余参数同 `create`。只接受可审阅的结构化结果，先检查标题、模板和关联引用，再独占创建两个文件，不覆盖已有内容。用受限临时文件保留调用结果供核实，避免重复输出或重打正文。仍需回读审阅，导入不授权发布。
+
+   仅在已安装或已获准准备完整可信副本后，运行本 Skill 的[草稿脚本](../scripts/github_draft.py)。`create` 从模板创建正文，并在同目录创建待填写的 `.title.txt` 文件。示例假设已核实默认安装目录和 Python 解释器，自定义安装时改用实际路径。仅通过 MCP 阅读时，不能假定脚本已安装或自动执行资源。示例分别产生 `issue.md`、`issue.title.txt` 和 `pr.md`、`pr.title.txt`。脚本只需 Python 3 标准库，可在任意工作目录运行。使用用户指定的路径，未指定时选择任务独立的临时目录。父目录须已存在，已有文件保留。自定义标题路径或正文模板时，创建和检查均传入同一 `--title-file` 或 `--template`。
 
    ```bash
    /bin/bash -c 'python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" create issue ./issue.md' _
    /bin/bash -c 'python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" create pr ./pr.md' _
    ```
 
-3. 在起草阶段写好两个文件。使用 `generate_skill_content` 或多轮草稿工具时，直接提供目标和证据，工具内置上述默认模板。用户或目标仓库有自定义模板时，把自定义正文结构传入 `output_format`，并在后续草稿检查中使用同一模板。核对 `quality_status`、`adoptable` 和缺失事实后，将审阅后的 `candidate.title` 和 `candidate.content` 分别写入标题文件和正文文件。候选缺少发布所需的章节或关联 Issue 时，补齐证据并修订后再检查。默认用中文，用户明确指定其他语言时沿用现有语言覆盖规则，并使用相应语言的模板检查定稿。
+3. 在起草阶段写好两个文件。使用 `generate_skill_content` 或多轮草稿工具时，直接提供目标和证据，工具内置上述默认模板。用户或目标仓库有自定义模板时，把自定义正文结构传入 `output_format`，并在后续草稿检查中使用同一模板。核对 `quality_status`、`adoptable` 和缺失事实后，已导入时直接审阅两个文件，否则将 `candidate.title` 和 `candidate.content` 分别写入标题文件和正文文件。候选缺少发布所需的章节或关联 Issue 时，补齐证据并修订后再检查。默认用中文，用户明确指定其他语言时沿用现有语言覆盖规则，并使用相应语言的模板检查定稿。
 4. 用草稿脚本的 `check` 校验标题和正文。标题文件只含一行非空标题，正文检查二级章节、顺序、空章节和残留的模板提示。使用默认 PR 模板时，在「关联 Issue」一节单独写一行关闭引用，如 `Closes #123`，也可写成列表项。成功时返回 0 并输出正文和标题的绝对路径，失败时指出原因。
 
    ```bash
@@ -49,7 +51,7 @@
 
 ## Issue/PR 文案的提交证据范围
 
-Issue/PR 若用于交付已有 Git 改动，必须参考所有待交付的 git commit patch，而不仅是最后一个 commit patch。调用方先核实目标 base/head、比较基点（通常为 merge-base）及完整提交列表，逐个读取该范围内的 patch（含已推送但尚未进入目标 base 的提交，不以未推送范围替代 PR 范围），再提供覆盖每个提交的有界事实摘要和可追溯 SHA/路径；结合整个范围的最终净 diff 归纳重要变更，后续修正或回退不得描述为仍生效。不得仅用 git show HEAD、最后一次提交或工作区 diff 代表全部改动；无需向模型发送所有原始 patch，可分批收集但不得静默截断或遗漏提交。范围未知、patch 未读全或摘要仅覆盖部分提交时，在 missing_facts 标明缺口，不得声称完整。纯需求/缺陷 Issue 尚无对应提交时此规则不适用，不得编造提交或强制索要 patch。
+Issue/PR 若用于交付已有 Git 改动，必须参考所有待交付的 git commit patch，而不仅是最后一个 commit patch。中文短稿可用 `kind`、`facts` 和 `changes`（仓库绝对根 `repo_path`、已核实的完整 `base`/`head` OID）委托服务在本地读取范围、摘录证据，先确认外发范围，避免重复抄写。手工准备时先核实目标 base/head、比较基点（通常为 merge-base）及完整提交列表，逐个读取该范围内的 patch（含已推送但尚未进入目标 base 的提交，不以未推送范围替代 PR 范围），再提供覆盖每个提交的有界事实摘要和可追溯 SHA/路径；结合整个范围的最终净 diff 归纳重要变更，后续修正或回退不得描述为仍生效。不得仅用 git show HEAD、最后一次提交或工作区 diff 代表全部改动；无需向模型发送所有原始 patch，可分批收集但不得静默截断或遗漏提交。范围未知、patch 未读全或摘要仅覆盖部分提交时，在 missing_facts 标明缺口，不得声称完整。纯需求/缺陷 Issue 尚无对应提交时此规则不适用，不得编造提交或强制索要 patch。
 
 ## 推送与 PR
 
