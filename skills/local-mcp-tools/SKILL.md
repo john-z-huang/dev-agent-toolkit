@@ -5,9 +5,9 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 # 发现与调用本地 MCP 工具
 
-用 `registry list` 查服务 ID，`registry get` 核对启动配置。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
+用 `registry list` 查服务 ID。仅在需要确认启动配置时用 `registry get` 读取登记详情，避免展示敏感参数。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
 
-在项目根目录查询服务构建信息。
+需要核实服务构建时，在项目根目录按需查询。
 
 ```bash
 /bin/bash -c 'exec mcp-client-cli registry list'
@@ -17,7 +17,9 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 字符串用 `--arg NAME VALUE`，其他结构用 `--json`、`--stdin` 或 `--file`。检查工具注解和权限，从 `result.structuredContent` 或 `result.content` 核实结果。GitHub 工具使用已授权的 `gh`。
 
-独立只读请求可用 `batch`。分页、多轮或项目切换用 `session open <服务>`，复用同一 `--session <ID>`，结束时 `session close <ID>`。查 Skill 用 `skills/list`，已知 URI 且无有效条目时用 `skills/get`，按需 `resources/read`。
+独立只读请求可用 `batch`。分页、多轮或项目切换用 `session open <服务>`，在同一注册表、同一服务复用 `--session <ID>`。将 `nextCursor` 原样传给下页的 `cursor`，包括空字符串，字段缺失时停止。完成或出错后用 `session close <ID>` 关闭。环境或服务更新后用新连接。
+
+未登记的可信 STDIO 服务可用命令名或可执行路径直接启动，仅此时可用 `--server-args` 传 JSON 字符串数组。临时传环境变量用 `--pass-env NAME`，只传名称，与 `--session` 互斥。查 Skill 用 `skills/list`，已知 URI 且无有效条目时用 `skills/get`，按需 `resources/read`。
 
 按动作查[安装或更新 Skill](hooks/install-skill.md)、[构建、安装或登记工具](hooks/install-tooling.md)、[核对更新](hooks/updated-local-mcp.md)。其他参考见[本地工具索引](hooks/index.md)。
 
@@ -25,15 +27,15 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 ## 适用条件
 
-按动作和资源状态组合所有适用 Hook，判断进入、执行、离开和重新进入条件。区分未查、不适用和通过，状态变化只重查受影响条件。读取不代表启用或授权。相对链接从当前文件解析，只读同一服务、本 Skill 清单内的 URI，去掉锚点并核对摘要。
+按动作与资源状态组合所有适用 Hook，核对进入、执行、离开和重新进入条件。区分未查、不适用和通过，变化后只重查受影响条件。读取不代表启用或授权。MCP 相对链接从当前文件解析、去锚点，限同服务本 Skill 清单内的 URI，核对摘要。
 
 ## 项目 MCP 调用
 
-用 `mcp-client-cli` 连接已登记服务。复用有效工具描述，缺参数按名查 `tools/schema`，未知工具查 `tools/list`。核实工作树，`repo_path` 传绝对根路径。`call` 后核对业务结果。仅能力未覆盖时按授权等效补足，保留检查和只读边界。
+用 `mcp-client-cli` 连接登记服务。复用有效描述，缺参数查 `tools/schema`，未知工具查 `tools/list`。涉及仓库才核实工作树，`repo_path` 按需传绝对根路径。核对调用与业务结果。仅能力缺口可按授权等效补足，保留检查和只读边界。
 
 ## 宿主审批兼容
 
 - 保护用户改动，禁止输出或记录凭据、添加 Agent 署名或生成声明。
-- 写入审批以当前宿主的权限和配置为准。确认无独立审批时无需安装或模拟其他宿主的机制。逐项核对授权、审批和校验。修改不授权提交、推送、合并、删除、重写历史、配置或 Memory 写入。授权不跨 Skill 继承，已有授权不重复询问。
+- 写入审批以当前宿主的权限和配置为准。确认无独立审批时无需安装或模拟其他宿主的机制。逐项核对授权、审批和校验。切换 Skill 不扩大授权，已有授权不重复询问。修改不授权提交、推送、合并、删除、重写历史、配置或 Memory 写入。
 - 遵守外发限制，仅向获准目的地发送必要事实。判断或生成须经出站审核并复核结果。用途、内容或目的地变化时重审。
 - 条件缺失、拒绝、审核失败或结果不明时暂停受影响操作，不得换工具绕过。按[恢复](hooks/recovery.md)核实现场，交接或报告前核对[交付](hooks/completion.md)。
