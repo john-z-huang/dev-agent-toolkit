@@ -518,11 +518,11 @@ TOOL_DESCRIPTIONS["generate_git_commit_message"] = (
     "snapshot 含分支、HEAD 和 staged_sha256；缺口见 missing_facts。"
     + RESPONSES_MODEL_DESCRIPTION
     + _OPENAI_TOOL_CONFIGURATION
-    + '示例：{"repo_path":"/workspace/repo","compact":true}。'
+    + '示例：{"repo_path":"/workspace/repo"}。'
 )
 PARAMETER_DESCRIPTIONS["generate_git_commit_message"] = {
     "repo_path": "要读取暂存区的 Git 仓库或 worktree 绝对根路径。",
-    "compact": "已审阅路径时传 true，以 staged_path_count 代替 staged_paths 和重复的顶层指纹。默认 false 保留原格式。",
+    "compact": "默认 false。已核实路径且需精简返回时可传 true，用 staged_path_count 代替 staged_paths 和重复的顶层指纹，不影响消息生成。",
 }
 _WEB_SEARCH_CONTRACT = (
     "web_search 为缺少原生联网能力的 coding agent 检索公开资料、当前版本和官方文档。"

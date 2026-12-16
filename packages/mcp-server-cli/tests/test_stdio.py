@@ -291,6 +291,11 @@ class StdioTests(MCPTestCase):
             commit_tool.input_schema["properties"]["compact"]["default"], False
         )
         self.assertEqual(commit_tool.input_schema["required"], ["repo_path"])
+        example, _ = json.JSONDecoder().raw_decode(
+            commit_tool.description.split("示例：", 1)[1]
+        )
+        self.assertEqual(set(example), set(commit_tool.input_schema["required"]))
+        self.assertTrue(Path(example["repo_path"]).is_absolute())
         self.assertFalse(commit_tool.input_schema["additionalProperties"])
         self.assertTrue(commit_tool.annotations.read_only_hint)
         self.assertTrue(commit_tool.annotations.open_world_hint)
