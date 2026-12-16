@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import re
 
-from mcp_server_tools.repository.staged_commit import StagedDiff
+from mcp_server_tools.repository.staged_commit import (
+    CommitRange,
+    StagedDiff,
+    StagedDiffError,
+    StagedFile,
+)
 
 from .ai_workflow import EvidenceItem
 
@@ -110,3 +115,30 @@ def staged_evidence(
             )
         )
     return evidence
+
+
+def range_evidence(base: str, head: str, changes: CommitRange) -> EvidenceItem:
+    """Keep every commit and path. Sample lines only from the final change."""
+
+    def describe(files: list[StagedFile], samples: int) -> str:
+        return (
+            "\n".join(
+                f"{file.status} {file.path!r} {_compact_excerpt(file.patch, samples)}"
+                for file in files
+            )
+            or "无差异"
+        )
+
+    header = f"base={base} head={head} merge-base={changes.merge_base}。以下为所有待交付提交的 patch 摘录（相对第一父提交），以最终净 diff 为准。"
+    history = [f"{oid}\n{describe(files, 0)}" for oid, files in changes.commits]
+    if not history:
+        history.append("仅 head 一个提交，其 patch 等于最终净 diff。")
+    for samples in (2, 1, 0):
+        content = "\n".join(
+            [header, *history, "最终净 diff 摘录", describe(changes.net, samples)]
+        )
+        if len(content.encode()) <= 12000:
+            return EvidenceItem(
+                reference_id="G1", origin="current_observation", content=content
+            )
+    raise StagedDiffError("git_range_too_large")

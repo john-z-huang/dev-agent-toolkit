@@ -3,6 +3,7 @@
 from typing import Annotated, Literal, NotRequired
 
 from pydantic import Field
+from typing_extensions import TypeIs
 
 from ..openai.results import ApiFailure, ReviewDetails
 from ..results import Record
@@ -97,6 +98,11 @@ class QualityReview(Record):
     assessment_source: Literal["model_advice"]
 
 
+class PriorUsage(Record):
+    generation: Usage
+    review: Usage
+
+
 class Generated(Record):
     ok: Literal[True]
     candidate: Candidate
@@ -105,6 +111,7 @@ class Generated(Record):
     reasoning_effort: Literal["low", "medium", "high"]
     reasoning_effort_source: Literal["fixed_by_content_kind"]
     usage: Usage
+    prior_usage: NotRequired[PriorUsage]
     requires_agent_review: Literal[True]
     executed_external_actions: Literal[False]
 
@@ -131,9 +138,15 @@ class ReviewedCandidate(GeneratedCandidate, QualityFields):
 class GenerationFailure(ApiFailure):
     requires_agent_review: NotRequired[Literal[True]]
     adoptable: NotRequired[Literal[False]]
+    missing_facts: NotRequired[list[str]]
+    prior_usage: NotRequired[PriorUsage]
 
 
 GenerationResult = GeneratedCandidate | ReviewedCandidate | GenerationFailure
+
+
+def reviewed(result: GenerationResult) -> TypeIs[ReviewedCandidate]:
+    return result["ok"] and "quality_review" in result
 
 
 class DraftRevision(Record):
@@ -182,6 +195,7 @@ class DraftState(DraftRevision):
     ok: Literal[True]
     status: Literal["idle", "in_progress"]
     result: ReviewedCandidate | NoCandidate
+    missing_facts: NotRequired[list[str]]
     expires_in_seconds: int
 
 
@@ -201,19 +215,26 @@ class Snapshot(Record):
     staged_sha256: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
-class CommitMessage(Record):
+class CommitDraft(Record):
     ok: Literal[True]
     adoptable: bool
     message: str
-    staged_paths: list[str]
-    staged_sha256: str
     snapshot: Snapshot
     missing_facts: list[str]
     review_notes: list[str]
     requires_agent_review: Literal[True]
 
 
-CommitMessageResult = CommitMessage | GenerationFailure
+class CommitMessage(CommitDraft):
+    staged_paths: list[str]
+    staged_sha256: str
+
+
+class CompactCommitMessage(CommitDraft):
+    staged_path_count: int
+
+
+CommitMessageResult = CommitMessage | CompactCommitMessage | GenerationFailure
 
 
 class Citation(Record):

@@ -300,7 +300,7 @@ def stage_repository_paths(repo_path: str, paths: list[str]) -> StageResult:
 def commit_repository_changes(
     repo_path: str,
     message: str,
-    expected_paths: list[str],
+    expected_paths: list[str] | None = None,
     expected_snapshot: CommitSnapshot | None = None,
 ) -> CommitResult:
     """在用户明确授权且满足适用的宿主写入审批要求后提交已暂存内容。要求 staged paths 与 expected_paths 完全相等、提交信息通过既有策略、`git diff --cached --check` 通过。运行固定 `git commit -m <message>`，不使用绕过 Hook 的参数；返回提交 OID、实际消息、提交路径及提交后的工作区状态。"""
@@ -308,12 +308,19 @@ def commit_repository_changes(
     if root is None:
         assert error is not None
         return {"ok": False, "error": error}
-    expected, error = _requested_repo_paths(expected_paths)
-    if expected is None:
-        assert error is not None
-        return {"ok": False, "error": error}
+    if expected_paths is None and expected_snapshot is None:
+        return {
+            "ok": False,
+            "error": "必须提供已审阅的 expected_paths 或 expected_snapshot",
+        }
     staged, error = _staged_path_names(root)
     if staged is None:
+        assert error is not None
+        return {"ok": False, "error": error}
+    expected, error = _requested_repo_paths(
+        staged if expected_paths is None else expected_paths
+    )
+    if expected is None:
         assert error is not None
         return {"ok": False, "error": error}
     wanted = {rel.as_posix() for rel in expected}
@@ -344,7 +351,8 @@ def commit_repository_changes(
             actual_snapshot = commit_snapshot(root, snapshot.sha256)
         except (StagedDiffError, OSError, UnicodeError):
             return {"ok": False, "error_code": "commit_snapshot_unavailable"}
-        if actual_snapshot != expected_snapshot:
+        # The fingerprint binds the raw path records as well as patch bytes.
+        if actual_snapshot != expected_snapshot or set(snapshot.paths) != wanted:
             return {"ok": False, "error_code": "commit_snapshot_changed"}
     committed = run_fixed(["git", "commit", "-m", message], cwd=root)
     if committed.returncode != 0:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+from pydantic import StrictBool
+
 from mcp_server_tools.repository.paths import validated_repo_path
 from mcp_server_tools.repository.staged_commit import (
     StagedDiff,
@@ -15,7 +17,7 @@ from mcp_server_tools.repository.staged_commit import (
 from . import ai_workflow
 from .ai_workflow import ContentGenerationRequest
 from .commit_evidence import staged_evidence
-from .results import CommitMessageResult, GenerationFailure, Snapshot
+from .results import CommitDraft, CommitMessageResult, GenerationFailure, Snapshot
 
 _REQUEST = (
     "为当前整个暂存区起草一个简洁的提交标题，必要时附正文。证据覆盖各暂存文件和 hunk。改动行按 hunk 或按文件摘录。"
@@ -42,7 +44,9 @@ def _staged_error(code: str) -> GenerationFailure:
     return {"ok": False, "adoptable": False, "error_code": code}
 
 
-async def generate_git_commit_message(repo_path: str) -> CommitMessageResult:
+async def generate_git_commit_message(
+    repo_path: str, compact: StrictBool = False
+) -> CommitMessageResult:
     try:
         root, _ = await asyncio.to_thread(validated_repo_path, repo_path)
     except (OSError, UnicodeError):
@@ -76,12 +80,10 @@ async def generate_git_commit_message(repo_path: str) -> CommitMessageResult:
     message = candidate["title"]
     if candidate["content"].strip():
         message += "\n\n" + candidate["content"]
-    return {
+    draft: CommitDraft = {
         "ok": True,
         "adoptable": not candidate["missing_facts"],
         "message": message,
-        "staged_paths": staged.paths,
-        "staged_sha256": staged.sha256,
         "snapshot": Snapshot(
             branch=snapshot.branch,
             head_oid=snapshot.head_oid,
@@ -91,3 +93,6 @@ async def generate_git_commit_message(repo_path: str) -> CommitMessageResult:
         "review_notes": candidate["review_notes"],
         "requires_agent_review": True,
     }
+    if compact:
+        return {**draft, "staged_path_count": len(staged.files)}
+    return {**draft, "staged_paths": staged.paths, "staged_sha256": staged.sha256}

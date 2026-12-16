@@ -34,7 +34,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         '会修改本地 index，需要明确用户授权和适用的宿主写入审批；不联网。示例：{"repo_path":"/workspace/repo","paths":["src/example.py"]}。'
     ),
     "commit_repository_changes": (
-        "提交已暂存的精确文件集合；仅适用于用户明确授权 commit 且 staged diff 已审查、检查通过之后。expected_paths 必须精确等于当前 staged paths；message 是完整提交信息，并须通过既有本地策略及 cached diff check。"
+        "仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。"
         "提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。"
         "成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。"
         '会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。'
@@ -174,15 +174,14 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     + DECISIONS_MODEL_DESCRIPTION
     + _OPENAI_TOOL_CONFIGURATION,
     "generate_skill_content": (
-        "为 issue、pr、commit_message、plan、handoff 或 session_summary 生成结构化候选文本，适合已有明确证据、需要起草而非执行时。request.evidence 必须非空；每项 origin 标明来源，ref 唯一。session_summary 必须提供 source.created_at 与 source.title；source.thread_id 可从 source_link 推导；只接受对应 thread 的 provided_session 证据。"
-        "调用前按类型准备事实，不必先写正文：通用为目标/受众、背景/组件、路径/符号指针、范围/非目标、约束和关联项；每项标明事实/推测、来源和缺失/冲突。Issue区分缺陷/功能请求，给实际/期望/影响或能力/动机，复现和环境仅限已知；PR给前后行为、已完成diff/文件摘要与原因、实际验证命令/结果和未运行项、已知兼容风险及关联Issue。不提交全仓库、完整会话或敏感配置。"
-        "Issue/PR 若用于交付已有 Git 改动，必须参考所有待交付的 git commit patch，而不仅是最后一个 commit patch。调用方先核实目标 base/head、比较基点（通常为 merge-base）及完整提交列表，逐个读取该范围内的 patch（含已推送但尚未进入目标 base 的提交，不以未推送范围替代 PR 范围），再提供覆盖每个提交的有界事实摘要和可追溯 SHA/路径；结合整个范围的最终净 diff 归纳重要变更，后续修正或回退不得描述为仍生效。不得仅用 git show HEAD、最后一次提交或工作区 diff 代表全部改动；无需向模型发送所有原始 patch，可分批收集但不得静默截断或遗漏提交。范围未知、patch 未读全或摘要仅覆盖部分提交时，在 missing_facts 标明缺口，不得声称完整。纯需求/缺陷 Issue 尚无对应提交时此规则不适用，不得编造提交或强制索要 patch。"
-        "Issue/PR/提交信息已内置默认布局，无需传通用模板；Issue/PR 直接生成 Markdown 正文，PR 仅对已确认由其关闭且编号已核实的同仓库 Issue 默认生成真实关闭引用。user_request定目标，focus_questions/output_format的用户重点/结构优先于默认，须遵守事实与固定规则。Issue/PR标题与自然语言正文默认中文，英文模板/错误/Agent请求不授权改语言，技术标识/路径/代码/错误原文保留。仅当用户明确要求其他语言时提供language_override={language,instruction_ref}，引用evidence内origin=user_provided的指令原文；省略/null用中文，其他kind禁止此字段。引用来源本地校验，指令语义由模型核对。"
-        "ok=true仅表示候选和审查返回有效，candidate.title/content是标题/正文（commit_message正文可空）；used_evidence_refs只列支撑内容的输入引用，missing_facts列必要缺失/冲突，review_notes列修订要点。Issue/PR另含quality_status=ready_for_agent_review或needs_revision、adoptable和quality_review（language_compliant/evidence_supported/coverage_sufficient为模型建议）。任何缺项或否定检查均不可直接采纳，修改/补证后再审阅；通过也不是发布授权。不以字数判质量。拒绝/截断/坏引用/本地commit失败/审查异常看error_code且不可采纳；仅底层请求超时按统一配置重试，不自动修复候选或换模型。"
-        "通过统一客户端Responses.parse联网调用OpenAI。Issue/PR生成后再做一次有界语义审查，其余kind仅生成。不会读写文件/仓库、Memory、会话、执行Git/GitHub或候选动作；仅处理传入事实，后续写入另需授权。"
-        "准备发布 GitHub Issue/PR 时，调用方在起草阶段将审阅后的 candidate.title 和 candidate.content 分别保存到标题文件和 Markdown 正文文件。"
-        'Issue示例：{"request":{"kind":"issue","user_request":"为维护者起草导出功能需求","evidence":[{"reference_id":"U1","content":"用户希望导出筛选结果，避免手动复制；仅涉及报表组件。验收条件尚未确认。","origin":"user_provided"}]}}。'
-        'PR示例：{"request":{"kind":"pr","user_request":"为评审者起草说明","evidence":[{"reference_id":"D1","content":"已核实base=main@1111111、head=2222222、merge-base=1111111；完整提交列表仅2222222，已读其patch，最终净diff一致。src/report.py的diff将空输入从抛错改为返回空列表，避免空报表失败；范围仅该函数。执行python -m unittest tests.test_report：通过。未运行集成测试；本 PR 将关闭已核实的同仓库 Issue #12；暂无已知兼容风险。","origin":"current_observation"}]}}。以上路径/编号/结果均为合成示例，实际调用必须替换为已核实事实。'
+        "一次起草 Issue、PR、提交信息、计划、交接或会话摘要，默认中文，无需传通用模板。暂存提交用 generate_git_commit_message。"
+        "Issue/PR 优先传 kind 和 facts，写事实即可（缺陷复现、前后行为、实际验证等）。只有确认关闭且编号已核实的同仓库 Issue 默认生成真实关闭引用。"
+        "交付已有改动可加 changes，仅读取指定本地 Git 范围，自动摘录所有待交付的 git commit patch 和 merge-base 到 head 的净差异。纯需求/缺陷 Issue 尚无对应提交时省略。"
+        "多来源或自定义格式用 user_request + evidence；其他语言须 language_override 引用 user_provided 原文。"
+        "联网 OpenAI Responses.parse；Issue/PR 独立 quality_review。只审阅 ok 且 adoptable 的 Issue/PR；missing_facts 只补证，勿循环重发。repair_once 仅首轮可选，prior_usage 记录改写前用量。失败看 error_code。"
+        "无 changes 不会读写仓库；不写文件、Memory 或发布。"
+        'Issue示例：{"request":{"kind":"issue","facts":"导出空报表报错，期望返回空列表。"}}。'
+        'PR示例：{"request":{"kind":"pr","facts":"修正文档链接，链接检查通过。已核实关闭同仓库 #12。","changes":{"repo_path":"/repo","base":"1111111111111111111111111111111111111111","head":"2222222222222222222222222222222222222222"}}}。'
     )
     + RESPONSES_MODEL_DESCRIPTION
     + "生成时 commit_message 为 low，plan 和 session_summary 为 high，其余为 medium；Issue/PR 审查为 medium。"
@@ -217,7 +216,7 @@ PARAMETER_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "commit_repository_changes": {
         "repo_path": "目标 Git 仓库的绝对根路径。",
         "message": "完整提交信息，主题须通过既有本地规则；commit 会正常触发仓库 hooks。",
-        "expected_paths": "用户审查并授权提交的精确仓库根相对路径集合；必须与当前 staged paths 完全相等。",
+        "expected_paths": "已审阅的仓库相对路径集，须与暂存完全相等。仅传入 expected_snapshot 时可省略或为 null。",
         "expected_snapshot": "可选。原样传入生成工具返回的 snapshot，提交前校验分支、HEAD OID 和暂存指纹。",
     },
     "list_repository_worktrees": {
@@ -367,7 +366,7 @@ PARAMETER_DESCRIPTIONS: dict[str, dict[str, str]] = {
         "request": "严格结构化历史查找/持久化状态。必填 flags 为布尔值；relevant_facts_found 的 null 表示未知，false 表示已知未发现；origin 区分 original_session/current_session/none。",
     },
     "generate_skill_content": {
-        "request": "严格结构化候选请求；kind限定六种类型，evidence需1–100项且引用唯一。Issue准备实际/期望/影响或能力/动机；已有Git改动的Issue/PR须核实base/head、比较基点和完整提交列表，提供覆盖所有待交付commit patch的SHA/路径摘要并结合最终净diff，不得仅最后一次提交，未读全标缺口；无对应提交的Issue不强制patch。PR准备前后行为、已完成diff、真实验证/未运行项与风险，附来源指针而非先写正文。Issue/PR默认中文，language_override仅用于引用user_provided的明确用户语言指令；null/省略不改语言。session_summary必须含source且证据同thread。Issue/PR/提交信息已内置默认布局，无需传通用模板；自定义重点/结构优先，须遵守事实与固定规则；文本有长度上限。",
+        "request": "Issue/PR 短请求或完整证据请求，二选一。不要重复提交模板、原始 patch 或整段会话。",
     },
     "check_api_input": {
         "request": "严格对象且extra=forbid；仅有purpose、content两个必填非空字符串字段，每个最多32768字符/32KiB UTF-8。含模型、固定审核问题与指令以及两字段的完整请求JSON最多48KiB UTF-8；超限返回unavailable/request_too_large且不发送审核请求。purpose说明具体外发用途；content须含最终完整外发指令、事实和上下文，保留嵌套JSON及换行，不得摘要、截断或附加target_tool。不检查文件或目录路径；独立的凭据、隐私和不透明载荷仍审核。默认允许将两字段发送至配置的Decisions审核服务，无需前置审核或逐次人工授权；审核通过后的业务外发范围见工具说明。",
@@ -479,25 +478,19 @@ for _name in (
     )
 
 _DRAFT_STORAGE = (
-    "草稿存于当前可信本地 stdio 进程（process_memory），不供多用户共享，ID 不是身份。"
-    "闲置1800秒或服务重启后不可用（draft_session_unavailable），需要恢复时用起草所需事实重新 start。"
-    "不读写文件、仓库、宿主会话和 Serena Memory，不执行 Git/GitHub 或发布。遵守当前用户授权和适用的宿主写入审批要求。"
+    "仅可信单用户 stdio 进程内存（process_memory），闲置1800秒或重启失效。"
+    "不写文件、Memory 或发布，遵守当前用户授权和适用的宿主写入审批。"
 )
 _DRAFT_GENERATION = (
-    "一次生成一个候选并独立质量审查；一次性需求用 generate_skill_content。"
-    "Issue/PR 已内置默认布局，直接生成 Markdown 正文，无需传通用模板；有效的自定义结构用 output_format。"
-    "准备发布 GitHub Issue/PR 时，调用方在起草阶段将审阅后的 candidate.title 和 candidate.content 分别保存到标题文件和 Markdown 正文文件。"
-    "调用方收集完整Git patch范围和真实来源，反馈/前稿/审查意见不是事实或语言授权；新稿必须重新审查。"
-    "最多16会话、每会话16次已记录尝试，单会话缓存512KiB、输入上下文32KiB、结果64KiB；超限拒绝，禁止静默截断。"
-    "首轮完成前 revision 为0；每轮 ok=true（含 needs_revision）才推进版本，审查失败或取消保留上版。"
-    "同 request_id 同内容重放原缓存（可能是旧版本，且不刷新有效期），不同内容返回 request_id_conflict；处理中返回 draft_in_progress。"
-    "失败后新尝试使用新 request_id。返回 draft_session_id/revision/evidence_revision/changes_summary 及 candidate/quality_review；"
-    "stored=true 表示进程内存储，adoptable=true 仍需 Agent 审阅。"
+    "一次性用 generate_skill_content。默认中文 Markdown，无需传通用模板。"
+    "短稿缺事实时用 facts 补证，勿重发。前稿和反馈不是证据。"
+    "最多16会话、每会话16次尝试，缓存512KiB、上下文32KiB、结果64KiB。"
+    "成功或短稿保存增量补证时推进 revision；同 request_id 同内容重放原版，冲突拒绝。仅 adoptable 时审阅 candidate，发布另需授权。"
 )
 for _name, _detail in {
-    "start_issue_pr_draft": '创建首版，request含唯一request_id和完整draft，kind仅issue/pr。最小例：{"request":{"request_id":"synthetic-start-0001","draft":{"kind":"issue","user_request":"起草需求","evidence":[{"reference_id":"U1","origin":"user_provided","content":"希望导出报表"}]}}}。',
-    "revise_issue_pr_draft": "修订已有草稿。request含draft_session_id、expected_revision、唯一request_id、非空feedback；版本不符返回 draft_revision_conflict，先用 get_issue_pr_draft 回读。evidence_changes 默认不变，add ID 必须为新，replace/remove 必须已存在且三组不重叠；output_format 省略/null 保留，字符串替换。撤回引用导致语言覆盖无效时本地拒绝。",
-    "get_issue_pr_draft": "离线回读草稿，不调用 OpenAI。ok=true 时 result 是最后完成的候选，status 为 idle/in_progress，另返回 revision/evidence_revision 与 expires_in_seconds；用于查看结果或处理中断。",
+    "start_issue_pr_draft": '创建 Issue/PR 草稿，只有 changes 读取本地 Git 范围。保留 draft_session_id 和 revision，复用同一连接。示例：{"request":{"request_id":"synthetic-start-0001","draft":{"kind":"issue","facts":"导出空报表报错。"}}}。',
+    "revise_issue_pr_draft": "修订已有草稿。request含draft_session_id、expected_revision、唯一request_id 和 feedback（短稿补证可只传 facts）；版本不符返回 draft_revision_conflict，先用 get_issue_pr_draft 回读。evidence_changes 默认不变，add ID 必须为新，replace/remove 必须已存在且三组不重叠；output_format 省略/null 保留，字符串替换。撤回引用导致语言覆盖无效时本地拒绝。",
+    "get_issue_pr_draft": "离线回读草稿，不调用 OpenAI。ok=true 时 短稿待补证看 missing_facts，否则 result 是最后完成的候选，status 为 idle/in_progress，另返回 revision/evidence_revision 与 expires_in_seconds；用于查看结果或处理中断。",
     "close_issue_pr_draft": "离线释放指定草稿及缓存，不调用 OpenAI。ok=true/status=closed 表示已释放且无法恢复；正在运行时返回 draft_in_progress，不取消请求。",
 }.items():
     TOOL_DESCRIPTIONS[_name] = _detail + _DRAFT_STORAGE
@@ -516,27 +509,20 @@ for _name, _detail in {
             "draft_session_id": "start返回的当前进程草稿ID；非空且最多120字符，未知或过期失败；不是用户身份。"
         }
 _COMMIT_GENERATION_CONTRACT = (
-    "先暂存本次选定提交，只传 repo_path。工具读取真实 cached diff，调用方无需提供差异、证据、验证摘要或格式参数。"
-    "工具复用 generate_skill_content(kind=commit_message) 的默认布局，生成单行中文标题与按需正文，无需传通用模板或先写 message。"
-    "分多个 commit 时分别暂存各自范围。用户已给完整 message 时保留原文并调用 check_commit_message。"
-    "返回 message、staged_paths、staged_sha256、snapshot、missing_facts 和 review_notes。"
-    "adoptable=true 的候选仍须按实际暂存 diff 审阅，再用 check_commit_message 检查最终完整文本。"
-    "提交还需分支、暂存检查和独立用户授权。"
+    "暂存本次选定提交后从 cached diff 起草单行中文标题与按需正文，无需传通用模板或差异。已有完整消息直接 check_commit_message。"
+    "仅 ok 且 adoptable 时审阅 message，检查分支、暂存和完整消息。获提交授权后原样传 snapshot 给 commit_repository_changes 的 expected_snapshot，无需重列路径。"
 )
 TOOL_DESCRIPTIONS["generate_git_commit_message"] = (
-    "起草单个Git commit的中文标题和可选正文，区别于check_commit_message只检查文本、commit_repository_changes执行提交，"
-    "以及Issue/PR多轮工具：本工具是一次性无会话生成，仅固定commit_message，不接受kind/source/language_override或模型配置。"
-    + _COMMIT_GENERATION_CONTRACT
-    + "通过统一客户端联网调用 OpenAI Responses.parse，推理强度 low，store=False，复用本地引用和提交规则校验。"
-    "只读本地暂存差异，按实际审核预算选择逐 hunk 摘录或更紧凑的文件级摘要，两种方式均保留各暂存路径和 hunk 范围。"
-    "整个暂存区作为一个范围生成，生成后核对暂存指纹。"
-    "暂存为空、最小证据超限或生成中变化时返回 error_code。工具不修改暂存区、不提交或调用 GitHub。"
+    _COMMIT_GENERATION_CONTRACT
+    + "只读，按预算摘录所有路径与 hunk，联网 OpenAI Responses.parse（low，store=False）。暂存为空、超限或快照变化看 error_code。不提交或调用 GitHub。"
+    "snapshot 含分支、HEAD 和 staged_sha256；缺口见 missing_facts。"
     + RESPONSES_MODEL_DESCRIPTION
     + _OPENAI_TOOL_CONFIGURATION
-    + '合成示例：{"repo_path":"/workspace/repo"}。'
+    + '示例：{"repo_path":"/workspace/repo"}。'
 )
 PARAMETER_DESCRIPTIONS["generate_git_commit_message"] = {
     "repo_path": "要读取暂存区的 Git 仓库或 worktree 绝对根路径。",
+    "compact": "默认 false。已核实路径且需精简返回时可传 true，用 staged_path_count 代替 staged_paths 和重复的顶层指纹，不影响消息生成。",
 }
 _WEB_SEARCH_CONTRACT = (
     "web_search 为缺少原生联网能力的 coding agent 检索公开资料、当前版本和官方文档。"

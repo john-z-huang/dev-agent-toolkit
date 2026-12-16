@@ -159,12 +159,12 @@ class ContentGenerationRequest(StrictInput):
         description="候选种类：缺陷/需求Issue、PR说明、提交信息、计划、交接或单一原会话摘要。"
     )
     user_request: str = Field(
-        description="目标、受众、范围/非目标、约束和关注点；非空且最多12000字符，不是事实证据。Issue/PR 默认中文，Agent 自拟的英文请求不构成用户语言授权；其他语言须用 language_override 引用用户原文。",
+        description="目标、受众和约束，不作事实。Issue/PR 默认中文。",
         min_length=1,
         max_length=12000,
     )
     evidence: list[EvidenceItem] = Field(
-        description="有界真实事实，1–100项且reference_id唯一。通用：背景、组件、路径/符号、范围、约束和关联项，区分事实/推测并给可追溯指针。Issue先区分缺陷/需求，提供实际/期望/影响或目标/动机，环境和复现仅填已知；PR提供前后行为、已完成diff/文件摘要与原因、实际验证命令/结果及未运行项、兼容风险和关联Issue；用于关闭时提供已核实仓库、编号和关闭用途。已有Git改动的Issue/PR须含已核实base/head、比较基点、完整提交列表及覆盖所有待交付commit patch的SHA/路径事实摘要，结合最终净diff，不能仅给最后一次提交；未读全须标缺口。无对应提交的纯需求/缺陷Issue不强制patch。不必先写正文；缺失/冲突需标明，不传全仓库/完整会话/密钥。session_summary须同一source thread。",
+        description="唯一引用。Issue 写实际/期望/影响；PR 写已完成diff、验证与风险。有 Git 改动须核实 base/head、比较基点、完整提交列表，用 SHA/路径摘要覆盖所有待交付commit patch 与净差异，不得只给最后一次提交。摘要证据限同一原会话。",
         min_length=1,
         max_length=100,
     )
@@ -177,11 +177,11 @@ class ContentGenerationRequest(StrictInput):
     output_format: str | None = Field(
         default=None,
         max_length=12000,
-        description="可选用户输出结构/模板，优先于默认布局；null/省略用默认格式，Issue/PR/提交信息已内置布局，无需传入通用模板。显式提供须非空且最多12000字符。Issue/PR 英文模板不授权改语言，其他语言须用language_override；其他kind保留语言偏好。不覆盖事实与硬规则。",
+        description="用户结构优先于默认布局；省略或 null 用已内置布局。不授权语言变更。",
     )
     language_override: LanguageOverride | None = Field(
         default=None,
-        description="仅Issue/PR可用的用户明确语言覆盖：language与instruction_ref。省略/null默认中文；不接受布尔值。引用必须存在且origin=user_provided，实际指令语义由模型审查；不能把Agent英文请求、英文证据或模板当作用户授权。",
+        description="仅 Issue/PR，须引用 user_provided 语言指令原文，否则省略。",
     )
     source: CodexSessionSource | None = Field(
         default=None,
@@ -954,7 +954,7 @@ def _parse_generated_content(
         return None, "invalid_structured_output"
     try:
         generated = (
-            parsed
+            parsed.model_copy(deep=True)
             if isinstance(parsed, GeneratedContent)
             else GeneratedContent.model_validate(parsed)
         )
@@ -1010,7 +1010,10 @@ def commit_request_fits(request: ContentGenerationRequest) -> bool:
 
 
 async def generate_skill_content(
-    request: ContentGenerationRequest, *, revision_context: dict[str, Any] | None = None
+    request: ContentGenerationRequest,
+    *,
+    revision_context: dict[str, Any] | None = None,
+    stop_on_missing: bool = False,
 ) -> GenerationResult:
     """生成供 Agent 审阅的候选，不执行代码、发布内容或写入 Memory。
 
@@ -1070,6 +1073,15 @@ async def generate_skill_content(
         return failure
     quality = None
     if request.kind in {"issue", "pr"}:
+        if stop_on_missing and generated.missing_facts:
+            # Missing evidence alone precludes adoption, even with a positive review.
+            return {
+                "ok": False,
+                "adoptable": False,
+                "error_code": "missing_facts",
+                "missing_facts": generated.missing_facts,
+                "requires_agent_review": True,
+            }
         quality = await _review_issue_pr(
             request,
             generated,
@@ -1079,6 +1091,14 @@ async def generate_skill_content(
         )
         if not quality["ok"]:
             return {**quality, "adoptable": False, "requires_agent_review": True}
+        if stop_on_missing and generated.missing_facts:
+            return {
+                "ok": False,
+                "adoptable": False,
+                "error_code": "missing_facts",
+                "missing_facts": generated.missing_facts,
+                "requires_agent_review": True,
+            }
     result: GeneratedCandidate = {
         "ok": True,
         "candidate": Candidate(

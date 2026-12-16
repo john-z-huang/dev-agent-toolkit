@@ -39,9 +39,12 @@ def _sections(markdown: str, *, include_code: bool = True) -> list[tuple[str, st
 
 
 def validate_draft(kind: str, path: Path, template: Path | None = None) -> None:
+    validate_body(kind, path.read_text(encoding="utf-8"), template)
+
+
+def validate_body(kind: str, draft: str, template: Path | None = None) -> None:
     default_template = Path(__file__).resolve().parents[1] / "assets" / f"{kind}.md"
     source = (template or default_template).read_text(encoding="utf-8")
-    draft = path.read_text(encoding="utf-8")
     if any(hint in draft for hint in _COMMENT.findall(source)):
         raise ValueError("草稿仍包含模板填写提示")
 

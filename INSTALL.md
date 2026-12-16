@@ -108,6 +108,13 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 直接使用 `mcp-client-cli` 调用已登记的服务。源码安装、wheel 构建和 Python API 见 [客户端文档](https://github.com/john-z-huang/mcp-client-cli#安装)。
 
+### 减少起草时的重复输入
+
+- 提交信息用 `generate_git_commit_message`，默认只传仓库根路径 `repo_path`。在仓库根目录使用[单参数调用示例](skills/git-repository-workflows/hooks/git-commit.md)，复用已登记的环境配置。服务读取暂存差异，返回消息、路径列表和快照。已核对路径且需要精简返回时可加 `compact: true`，用文件数替代路径列表，标题和正文的生成规则不变。审阅后提交时传原始快照作为 `expected_snapshot` 并提供完整消息，仍需授权和检查。
+- Issue 或 PR 用 `generate_skill_content`，例如 `{"request":{"kind":"issue","facts":"空报表导出失败，预期返回空列表。"}}`。已有提交时再加 `request.changes`，含 `repo_path` 和完整提交 ID `base`、`head`。仅在允许发送相关摘录时使用。服务只读取本地提交，不读取未提交内容；历史不完整、范围为空或超限时不调用模型。最多 20 个提交，每份差异最多 256 KiB、99 个路径，Git 摘录总计最多 12000 字节。完整证据请求仍可用。
+- 预计需要补证时直接用同一 CLI 会话的 `start_issue_pr_draft` 和 `revise_issue_pr_draft`。首轮 `draft` 可用短格式，补证只需会话和版本标识、新请求 ID 与增量 `facts`。短稿生成已报告缺口时跳过质量审查，不返回可采用稿。若补入新事实后仍缺证据，使用响应中的最新 `revision` 继续，只追加新事实。默认每轮至多一次生成和一次独立审查。仅显式设置 `repair_once: true` 时，首轮无事实缺口且质量审查未通过可再改写和审查一次。每个阶段仍独立进行出站审核，以上次数不含审核和底层传输重试。
+- 采用前核对 `adoptable` 和依据。可用 [草稿脚本](skills/github-issues-and-pull-requests/references/github.md#正文草稿) 的 `from-mcp` 从标准输入导入 CLI 结果，无需 Agent 重写标题和正文。文件须回读，发布仍需另行授权。
+
 调用工具后先检查 CLI 的 `ok` 和 `result.isError`。若 `result.isError` 为 `true`，从 `result.content` 读取错误说明。本服务的工具正常返回时，业务结果统一放在 `result.structuredContent` 中，`result.content` 为空数组。业务失败也按此格式返回，请核对结果中的 `ok`、`status` 等字段。原先从 `content[0].text` 解析 JSON 的客户端（包括调用 `generate_skill_content` 的客户端）需改为直接读取 `structuredContent`。
 
 ## 独立安装 Skill
