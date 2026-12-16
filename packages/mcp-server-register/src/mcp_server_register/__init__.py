@@ -25,7 +25,23 @@ def create_server() -> MCPServer:
         extensions=[skills],
         policy=ServerPolicy(
             listed_resource_uris=skills.entry_uris,
-            exact_arguments={"generate_git_commit_message": frozenset({"repo_path"})},
+            compact_schemas=frozenset(
+                {
+                    "generate_git_commit_message",
+                    "commit_repository_changes",
+                    "generate_skill_content",
+                    "start_issue_pr_draft",
+                    "revise_issue_pr_draft",
+                    "get_issue_pr_draft",
+                }
+            ),
+            closed_arguments=frozenset(
+                {
+                    "generate_git_commit_message",
+                    "generate_skill_content",
+                    "commit_repository_changes",
+                }
+            ),
         ),
     )
     register_tools(server)

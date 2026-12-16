@@ -1,5 +1,8 @@
 from unittest.mock import AsyncMock, patch
 
+from jsonschema import Draft202012Validator
+from mcp.client import Client
+
 from mcp_server_tools.authoring.commit_content import generate_git_commit_message
 from mcp_server_tools.openai import openai_client
 from mcp_server_tools.repository.staged_commit import (
@@ -12,6 +15,49 @@ from packages.tests.commit_fixtures import CommitTestCase
 
 
 class CommitMCPTests(CommitTestCase):
+    async def test_compact_snapshot_binds_paths_without_repeating_them(self):
+        root = self.staged_repository()
+        self.git(root, "config", "user.name", "Fixture")
+        self.git(root, "config", "user.email", "fixture@example.invalid")
+        self.git(root, "config", "commit.gpgsign", "false")
+        self.git(root, "config", "core.hooksPath", "/dev/null")
+        async with Client(mcp) as client:
+            tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+
+            async def call(name, **kwargs):
+                reply = await client.call_tool(name, {"repo_path": str(root), **kwargs})
+                self.assertFalse(reply.is_error, reply.content)
+                self.assertEqual(reply.content, [])
+                Draft202012Validator(tools[name].output_schema).validate(
+                    reply.structured_content
+                )
+                return reply.structured_content
+
+            with patch.object(
+                openai_client,
+                "parse_response",
+                return_value=self.staged_candidate("S1"),
+            ):
+                draft = await call("generate_git_commit_message", compact=True)
+            self.assertEqual(draft["staged_path_count"], 1)
+            self.assertNotIn("staged_paths", draft)
+            self.assertNotIn("staged_sha256", draft)
+            action = "commit_repository_changes"
+            args = {"message": draft["message"]}
+            self.assertFalse((await call(action, **args))["ok"])
+            args["expected_snapshot"] = draft["snapshot"]
+            self.assertFalse(
+                (await call(action, expected_paths=["other.txt"], **args))["ok"]
+            )
+            self.git(root, "mv", "staged.txt", "new.txt")
+            self.assertEqual(
+                (await call(action, **args))["error_code"], "commit_snapshot_changed"
+            )
+            self.git(root, "mv", "new.txt", "staged.txt")
+            result = await call(action, **args)
+            self.assertTrue(result["committed"])
+            self.assertEqual(result["paths"], ["staged.txt"])
+
     async def test_staged_generation_sends_only_index(self):
         root = self.repository()
         tracked = root / "staged file.txt"

@@ -63,7 +63,7 @@ class StagedDiff:
         return sorted(file.path for file in self.files)
 
 
-async def _read_patch(root: str) -> bytes:
+async def _read_git(root: str, *args: str) -> bytes:
     try:
         async with asyncio.timeout(15):
             process = await asyncio.create_subprocess_exec(
@@ -71,22 +71,7 @@ async def _read_patch(root: str) -> bytes:
                 "--no-pager",
                 "--no-optional-locks",
                 "--no-lazy-fetch",
-                "diff",
-                "--cached",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--no-color",
-                "--no-renames",
-                "--submodule=short",
-                "--ignore-submodules=dirty",
-                "--src-prefix=a/",
-                "--dst-prefix=b/",
-                "--no-abbrev",
-                "--full-index",
-                "--patch-with-raw",
-                "--unified=0",
-                "-z",
-                "--",
+                *args,
                 cwd=root,
                 env={**os.environ, "LC_ALL": "C"},
                 stdin=asyncio.subprocess.DEVNULL,
@@ -137,5 +122,81 @@ def _parse_patch(patch: bytes) -> StagedDiff:
     return StagedDiff(files, hashlib.sha256(patch).hexdigest())
 
 
+async def _diff(root: str, *revisions: str) -> bytes:
+    return await _read_git(
+        root,
+        "--no-replace-objects",
+        "diff",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--no-color",
+        "--no-renames",
+        "--submodule=short",
+        "--ignore-submodules=dirty",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--no-abbrev",
+        "--full-index",
+        "--patch-with-raw",
+        "--unified=0",
+        "-z",
+        *revisions,
+        "--",
+    )
+
+
 async def read_staged_diff(root: str) -> StagedDiff:
-    return _parse_patch(await _read_patch(root))
+    return _parse_patch(await _diff(root, "--cached"))
+
+
+@dataclass(frozen=True)
+class CommitRange:
+    merge_base: str
+    commits: list[tuple[str, list[StagedFile]]]
+    net: list[StagedFile]
+
+
+async def read_commit_range(root: str, base: str, head: str) -> CommitRange:
+    """Read a complete, bounded local range. Callers supply validated full OIDs."""
+
+    async def query(*args: str) -> list[str]:
+        return (
+            (await _read_git(root, "--no-replace-objects", *args))
+            .decode("ascii")
+            .splitlines()
+        )
+
+    async def files(before: str, after: str) -> list[StagedFile]:
+        patch = await _diff(root, before, after)
+        return _parse_patch(patch).files if patch else []
+
+    if await query("rev-parse", "--is-shallow-repository") != ["false"]:
+        raise StagedDiffError("git_history_incomplete")
+    if len(base) != len(head) or await query("rev-parse", "--show-object-format") != [
+        "sha1" if len(base) == 40 else "sha256"
+    ]:
+        raise StagedDiffError("git_range_unavailable")
+    for oid in (base, head):
+        if await query("cat-file", "-t", oid) != ["commit"]:
+            raise StagedDiffError("git_range_unavailable")
+    bases = await query("merge-base", "--all", base, head)
+    if len(bases) != 1:
+        raise StagedDiffError("git_range_ambiguous")
+    commits = await query(
+        "rev-list", "--parents", "--reverse", "--max-count=21", f"{base}..{head}"
+    )
+    if not commits:
+        raise StagedDiffError("git_range_empty")
+    if len(commits) > 20:
+        raise StagedDiffError("git_range_too_large")
+    result: list[tuple[str, list[StagedFile]]] = []
+    for record in commits:
+        oid, *parents = record.split()
+        if not parents:
+            raise StagedDiffError("git_history_incomplete")
+        if len(commits) == 1 and parents[0] == bases[0]:
+            # Represent this single change only once, as the net patch.
+            continue
+        result.append((oid, await files(parents[0], oid)))
+    net = await files(bases[0], head)
+    return CommitRange(bases[0], result, net)

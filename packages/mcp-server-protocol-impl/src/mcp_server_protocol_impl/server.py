@@ -35,6 +35,24 @@ class ServerPolicy:
 
     listed_resource_uris: frozenset[str] | None = None
     exact_arguments: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    closed_arguments: frozenset[str] = frozenset()
+    compact_schemas: frozenset[str] = frozenset()
+
+
+def _compact_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """Drop redundant SDK labels, never a business property named 'title'."""
+    result = schema.copy()
+    for group in ("properties", "$defs"):
+        if group not in schema:
+            continue
+        fields = {}
+        for key, value in schema[group].items():
+            child = _compact_schema(value)
+            if child.get("title") in (key, key.replace("_", " ").title()):
+                child.pop("title")
+            fields[key] = child
+        result[group] = fields
+    return result
 
 
 class _ProtocolServer(MCPServer):
@@ -52,7 +70,14 @@ class _ProtocolServer(MCPServer):
     async def list_tools(self) -> list[Tool]:
         tools = await super().list_tools()
         for tool in tools:
-            if tool.name in self._policy.exact_arguments:
+            if tool.name in self._policy.compact_schemas:
+                tool.input_schema = _compact_schema(tool.input_schema)
+                if tool.output_schema is not None:
+                    tool.output_schema = _compact_schema(tool.output_schema)
+            if (
+                tool.name in self._policy.exact_arguments
+                or tool.name in self._policy.closed_arguments
+            ):
                 tool.input_schema = tool.input_schema.copy()
                 tool.input_schema["additionalProperties"] = False
         return tools
@@ -85,6 +110,13 @@ class _ProtocolServer(MCPServer):
         required = self._policy.exact_arguments.get(name)
         if required is not None and arguments.keys() != required:
             raise ToolError(_INVALID_ARGUMENTS)
+        if name in self._policy.closed_arguments:
+            tool = self._tool_manager.get_tool(name)
+            if (
+                tool is not None
+                and arguments.keys() - tool.parameters["properties"].keys()
+            ):
+                raise ToolError(_INVALID_ARGUMENTS)
         try:
             result = await super().call_tool(name, arguments, context)
         except ToolError as error:

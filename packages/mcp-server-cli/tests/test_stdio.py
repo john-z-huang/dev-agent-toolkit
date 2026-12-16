@@ -109,9 +109,7 @@ class StdioTests(MCPTestCase):
             CLI_FALLBACK_DESCRIPTION,
             OPENAI_NETWORK_DESCRIPTION,
         )
-        from mcp_server_tools.authoring.ai_workflow import (
-            ContentGenerationRequest,
-        )
+        from mcp_server_tools.authoring.short_draft import ShortDraft
 
         params = StdioServerParameters(
             command=sys.executable,
@@ -286,7 +284,12 @@ class StdioTests(MCPTestCase):
         self.assertIn("cached diff", commit_tool.description)
         self.assertIn("单行中文标题与按需正文", commit_tool.description)
         self.assertIn("无需传通用模板", commit_tool.description)
-        self.assertEqual(set(commit_tool.input_schema["properties"]), {"repo_path"})
+        self.assertEqual(
+            set(commit_tool.input_schema["properties"]), {"repo_path", "compact"}
+        )
+        self.assertIs(
+            commit_tool.input_schema["properties"]["compact"]["default"], False
+        )
         self.assertEqual(commit_tool.input_schema["required"], ["repo_path"])
         self.assertFalse(commit_tool.input_schema["additionalProperties"])
         self.assertTrue(commit_tool.annotations.read_only_hint)
@@ -330,9 +333,7 @@ class StdioTests(MCPTestCase):
             example, _ = json.JSONDecoder().raw_decode(
                 tool.description.split(marker, 1)[1]
             )
-            self.assertEqual(
-                ContentGenerationRequest.model_validate(example["request"]).kind, kind
-            )
+            self.assertEqual(ShortDraft.model_validate(example["request"]).kind, kind)
         self.assertTrue(tool.annotations.read_only_hint)
         self.assertTrue(tool.annotations.open_world_hint)
         self.assertFalse(tool.annotations.idempotent_hint)

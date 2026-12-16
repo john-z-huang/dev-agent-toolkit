@@ -10,10 +10,11 @@ from dataclasses import dataclass, field
 from uuid import uuid4
 
 from pydantic import Field, StrictInt, model_validator
-from typing_extensions import TypeIs
 
 from . import ai_workflow
 from .ai_workflow import ContentGenerationRequest, EvidenceItem, StrictInput
+from .short_draft import ShortDraft, generate_short
+from ..repository.staged_commit import StagedDiffError
 from .results import (
     DraftClose,
     DraftError,
@@ -21,7 +22,7 @@ from .results import (
     DraftLookup,
     DraftResult,
     DraftStorage,
-    GenerationResult,
+    reviewed,
     NoCandidate,
     ReviewedCandidate,
 )
@@ -38,8 +39,8 @@ class StartDraftRequest(StrictInput):
         max_length=120,
         description="调用方生成的唯一请求标识；相同内容重放复用结果，不同内容冲突。进程内有效，不是用户身份。",
     )
-    draft: ContentGenerationRequest = Field(
-        description="首轮完整目标与证据；只允许issue/pr，继承完整patch、来源、语言及大小合同。"
+    draft: ContentGenerationRequest | ShortDraft = Field(
+        description="首轮 issue/pr，支持 kind + facts 短请求或完整来源与证据。"
     )
 
     @model_validator(mode="after")
@@ -81,10 +82,17 @@ class ReviseDraftRequest(StrictInput):
         max_length=120,
         description="本会话唯一尝试ID；相同内容重放缓存，不同内容拒绝。失败后新尝试使用新ID。",
     )
-    feedback: str = Field(
+    facts: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=4000,
+        description="短稿补充的已核实事实，自动分配引用。不能与 evidence_changes 混用。",
+    )
+    feedback: str | None = Field(
+        default=None,
         min_length=1,
         max_length=8000,
-        description="本轮表达、重点或审查修订要求；不是事实、语言授权或绕过固定规则的指令。此前反馈累积保留，矛盾时明确本轮修正。",
+        description="表达或重点要求，不作证据。传 facts 时可省略。",
     )
     evidence_changes: EvidenceChanges = Field(
         default_factory=EvidenceChanges,
@@ -97,10 +105,22 @@ class ReviseDraftRequest(StrictInput):
         description="省略/null保留当前模板；非空字符串替换模板，不授权改变语言。",
     )
 
+    @model_validator(mode="after")
+    def require_update(self):
+        if self.facts is None and not self.feedback:
+            raise ValueError("需要反馈或新增事实")
+        if self.facts is not None and (
+            not self.facts.strip() or self.evidence_changes != EvidenceChanges()
+        ):
+            raise ValueError("短事实须非空，且不能同时修改证据列表")
+        return self
+
 
 @dataclass
 class DraftSession:
     request: ContentGenerationRequest
+    short: bool = False
+    missing: list[str] = field(default_factory=list)
     touched: float = field(default_factory=time.monotonic)
     revision: int = 0
     evidence_revision: int = 1
@@ -112,10 +132,6 @@ class DraftSession:
 
 def _json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-
-
-def _reviewed(result: GenerationResult) -> TypeIs[ReviewedCandidate]:
-    return result["ok"] and "quality_review" in result
 
 
 def _error(code: str) -> DraftError:
@@ -151,6 +167,7 @@ class DraftStore:
                 "evidence_revision": session.evidence_revision,
                 "status": "in_progress" if session.busy else "idle",
                 "result": session.result,
+                **({"missing_facts": session.missing} if session.missing else {}),
                 "expires_in_seconds": max(
                     0, int(TTL_SECONDS - (time.monotonic() - session.touched))
                 ),
@@ -194,12 +211,32 @@ class DraftStore:
             return _error("draft_capacity_exceeded")
         if len(_json(request.model_dump(mode="json")).encode()) > 32768:
             return _error("request_too_large")
+        draft = request.draft
+        if isinstance(draft, ShortDraft):
+            try:
+                expanded = await draft.expand()
+            except StagedDiffError as exc:
+                return _error(str(exc))
+            # Another call can reserve the ID while Git is being read.
+            if request.request_id in self.starts:
+                return await self.start(request)
+            if len(self.sessions) >= MAX_SESSIONS:
+                return _error("draft_capacity_exceeded")
+        else:
+            expanded = draft
         sid = uuid4().hex
-        session = DraftSession(request.draft)
+        session = DraftSession(expanded, short=isinstance(draft, ShortDraft))
         self.sessions[sid] = session
         self.starts[request.request_id] = (digest, sid)
         result = await self._run(
-            sid, session, request.draft, [], request.request_id, digest, False
+            sid,
+            session,
+            expanded,
+            [],
+            request.request_id,
+            digest,
+            False,
+            repair_once=isinstance(draft, ShortDraft) and draft.repair_once,
         )
         if not result["ok"] and "draft_session_id" not in result:
             failed: DraftFailure = {
@@ -235,6 +272,24 @@ class DraftStore:
         if len(session.attempts) >= MAX_ATTEMPTS:
             return _error("draft_attempt_limit")
         changes = request.evidence_changes
+        if request.facts is not None:
+            if not session.short:
+                return _error("invalid_evidence_changes")
+            if not any(
+                item.content.strip() == request.facts.strip()
+                for item in session.request.evidence
+            ):
+                changes = EvidenceChanges(
+                    add=[
+                        EvidenceItem(
+                            reference_id=f"F{session.evidence_revision + 1}",
+                            origin="current_observation",
+                            content=request.facts.strip(),
+                        )
+                    ]
+                )
+            elif not session.missing:
+                return _error("invalid_evidence_changes")
         groups = [
             [x.reference_id for x in changes.add],
             [x.reference_id for x in changes.replace],
@@ -260,14 +315,22 @@ class DraftStore:
             updated = ContentGenerationRequest.model_validate(data)
         except ValueError:
             return _error("invalid_draft_request")
+        evidence_changed = updated.evidence != session.request.evidence
+        if session.missing and not evidence_changed:
+            return {
+                **_error("missing_facts"),
+                "draft_session_id": request.draft_session_id,
+                "revision": session.revision,
+                "missing_facts": list(session.missing),
+            }
         return await self._run(
             request.draft_session_id,
             session,
             updated,
-            session.feedback + [request.feedback],
+            session.feedback + ([request.feedback] if request.feedback else []),
             request.request_id,
             digest,
-            bool(flat),
+            evidence_changed if session.short else bool(flat),
         )
 
     async def _run(
@@ -279,6 +342,7 @@ class DraftStore:
         request_id: str,
         digest: str,
         evidence_changed: bool,
+        repair_once: bool = False,
     ) -> DraftResult:
         context = None
         if session.result or feedback:
@@ -304,23 +368,39 @@ class DraftStore:
             return _error("draft_capacity_exceeded")
         session.busy = True
         try:
-            result = deepcopy(
-                await ai_workflow.generate_skill_content(
-                    request, revision_context=context
+            if session.short and context is None:
+                result = await generate_short(request, repair_once)
+            else:
+                result = await ai_workflow.generate_skill_content(
+                    request, revision_context=context, stop_on_missing=session.short
                 )
+            result = deepcopy(result)
+            # A fact gap is actionable, unlike an API failure. Retain confirmed
+            # inputs without publishing a partial candidate or stale approval.
+            gaps = (
+                result.get("missing_facts", [])
+                if session.short
+                and not result["ok"]
+                and result["error_code"] == "missing_facts"
+                else []
             )
+            save_evidence = evidence_changed and (result["ok"] or bool(gaps))
+            summary = feedback[-1][:256] if feedback else "首轮候选"
+            if gaps:
+                summary = "待补证"
+            elif evidence_changed and not feedback:
+                summary = "更新证据"
             storage = DraftStorage(
                 draft_session_id=sid,
-                revision=session.revision + int(result["ok"]),
-                evidence_revision=session.evidence_revision
-                + int(result["ok"] and evidence_changed),
-                changes_summary=feedback[-1][:256] if feedback else "首轮候选",
+                revision=session.revision + int(result["ok"] or save_evidence),
+                evidence_revision=session.evidence_revision + int(save_evidence),
+                changes_summary=summary,
                 stored=True,
                 storage="process_memory",
                 executed_external_actions=False,
             )
             response: DraftResult
-            if _reviewed(result):
+            if reviewed(result):
                 response = {**result, **storage}
             elif not result["ok"]:
                 response = {**result, **storage}
@@ -333,13 +413,13 @@ class DraftStore:
                     "revision": session.revision,
                     "evidence_revision": session.evidence_revision,
                 }
-            # Commit only after every bound and both API stages have succeeded.
-            elif _reviewed(result):
+            elif reviewed(result) or gaps:
                 session.request = request
                 session.feedback = feedback
-                session.revision += 1
-                session.evidence_revision += int(evidence_changed)
-                session.result = deepcopy(result)
+                session.revision = storage["revision"]
+                session.evidence_revision = storage["evidence_revision"]
+                session.result = deepcopy(result) if reviewed(result) else NoCandidate()
+                session.missing = list(gaps)
             session.attempts[request_id] = (digest, deepcopy(response))
             return response
         finally:
