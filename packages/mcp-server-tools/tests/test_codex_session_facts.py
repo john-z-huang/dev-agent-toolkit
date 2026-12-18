@@ -25,7 +25,7 @@ class GuidanceTests(unittest.TestCase):
         )
         document = DOC.read_text(encoding="utf-8")
         section = document.split("## 默认阅读问题\n", 1)[1].split(
-            "\n## Serena Memory", 1
+            "\n## 摘要准备与保存", 1
         )[0]
         questions = []
         for line in section.splitlines():

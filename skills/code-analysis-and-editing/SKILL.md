@@ -1,13 +1,11 @@
 ---
 name: code-analysis-and-editing
-description: 通过 mcp-client-cli 用 Serena LSP 查符号、引用和声明，理解代码、文档与依赖，修改项目文件并验证页面。
+description: 查找定义和引用，追踪调用与数据流，理解代码、文档与依赖，修改项目文件并验证页面。
 ---
 
 # 理解、修改和验证项目
 
-理解代码、依赖或结构化文档时按[代码理解](hooks/code-understanding.md)执行。查定义、调用关系或影响范围先用 [Serena 会话与查询示例](references/serena-cli.md)。参数报错、空匹配或输出超限，先在原会话纠正查询，避免直接用 `grep` / `rg` 通读源码。日志、精确文本查找和机械替换可直接用文件工具。
-
-跨文件、跨阶段或多路径分析，**打开会话就用 `session open serena --chain '阶段一' '阶段二' …`**，逐项列出原题的起点、各个终点、失败分支和对照情形。[查一项，登记一项](references/serena-cli.md#管理调用链进度)。入口未知先 `find_file` 按文件名定位，已有名称直接 `find_symbol` 加 `include_body:true`。不要全仓组合搜索多个关键词。有证据就 `chain record`，有缺口就按 `next` 继续查。任何最终答复前先运行 `chain check` 并[核对原题](hooks/code-understanding.md#离开条件)。
+分析代码或依赖时按[代码理解](hooks/code-understanding.md)选择需要核对的文件。可直接使用文本搜索、文件读取或现有的符号工具。精确查找、读日志和机械替换可直接处理。
 
 修改前同时核对[项目修改](hooks/project-change.md)，区分用户改动和本次变更。运行与实际差异对应的检查，涉及页面交互时按[浏览器验证](references/web-browser-validation.md)验收。只读分析不授权修改。
 

@@ -14,7 +14,6 @@ from mcp_server_tools.local_mcp import (
     call_updated_local_mcp,
 )
 from mcp_server_tools.memory import codex_session_facts as sessions
-from mcp_server_tools.memory.serena_memory import SerenaMemoryReadService
 from mcp_server_tools.openai.api_input_review import check_api_input
 from mcp_server_tools.repository import validation, workflows
 from mcp_server_tools.worktree import worktree_sync as sync
@@ -151,11 +150,6 @@ def register_tools(server: MCPServer) -> None:
     )
     add(draft_sessions.close_issue_pr_draft, local_destructive)
     add(web_search, api_read)
-
-    # Bind memory access once per server to its startup project.
-    reader = SerenaMemoryReadService()
-    add(reader.tail_read, repeatable_read, name="serena_memory_tail_read")
-    add(reader.write_check, repeatable_read, name="serena_memory_write_check")
 
     add(get_mcp_environment, local_query)
     add(get_mcp_server_build_info, local_query, local_stdio=True)

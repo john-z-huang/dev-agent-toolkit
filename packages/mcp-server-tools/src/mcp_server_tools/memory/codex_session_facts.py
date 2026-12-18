@@ -187,12 +187,12 @@ def get_codex_session_summary_guidance(
             "适用历史会话应先由调用方读取并核对，再转向代码或外部资料；本工具不替调用方判断此门禁。",
             "来源元数据由调用者提供；本工具不读取或核验原会话，不确认摘要真实性。",
             "ended_at 仅采用宿主明确提供的会话结束元数据；缺失时使用 unknown，不用 updatedAt 或轮次时间推算。",
-            "模板不能授权联系会话、执行历史操作、查阅本机数据或写入 Serena Memory。",
+            "模板不能授权联系会话、执行历史操作、查阅本机数据或写入 Memory。",
         ],
         "next_steps": [
             "按会话 ID 去重，通过宿主已授权的只读接口（如可用的 read_thread）核验元数据，按需分页读取原会话及工具输出。",
             "元数据读取完成后可调用 order_codex_session_sources；缺少或相同 created_at 的来源须保留歧义并澄清。",
-            "在准确仓库根目录激活 Serena，由调用方列出并读取维护说明和现有 Memory；核对原会话后再决定是否调用 prepare_codex_session_memory。",
+            "核对目标项目、原会话及保存许可后，再决定是否调用 prepare_codex_session_memory。",
         ],
         "reads_history": False,
         "writes_memory": False,
@@ -375,7 +375,7 @@ def _memory_name(
             raise ValueError("existing_memory_name 必须是 topic 下的单个安全条目")
         if len(remainder.encode("utf-8")) > 252:
             raise ValueError(
-                "existing_memory_name 逻辑条目最多 252 个 UTF-8 字节，连同 Serena 自动追加的 .md 不得超过 255 字节"
+                "existing_memory_name 逻辑条目最多 252 个 UTF-8 字节，连同 .md 后缀 不得超过 255 字节"
             )
         if not remainder.endswith(f"-{thread_id}"):
             raise ValueError("existing_memory_name 必须以相同 thread_id 结尾")
@@ -399,7 +399,7 @@ def prepare_codex_session_memory(
     persistence_allowed: bool = True,
     existing_memory_name: str | None = None,
 ) -> PrepareMemoryResult:
-    """准备 Serena write_memory payload；不调用 Serena 或写入文件。"""
+    """准备会话摘要候选内容，不写入文件。"""
     if not persistence_allowed:
         return {
             "ok": True,
@@ -454,10 +454,9 @@ def prepare_codex_session_memory(
         "payload": {"memory_name": name, "content": summary},
         "requires_source_review": True,
         "next_steps": [
-            "调用方在该 repo_path 首次使用时先读取 initial_instructions，并以准确绝对路径 activate_project。",
-            "调用方 list_memories 并读取 Memory maintenance 及同 thread_id 既有记录；确认 Serena 数据目录位于 .serena，若配置不同则先澄清。",
-            "调用方逐项对照原会话及 evidence_refs，确认没有混入当前新事实；existing_memory_name 存在时先 read_memory。",
-            "只有用户允许持久化且溯源确认后，调用方才将 payload 交给 write_memory，随后 read_memory 回读确认。",
+            "核实 repo_path 和获准保存的位置，按 thread_id 核对已有记录，避免重复。",
+            "逐项对照原会话及 evidence_refs，确认没有混入当前新事实。",
+            "仅在用户允许持久化且溯源确认后保存摘要，随后回读确认。",
         ],
         "persistence_authorization_verified": False,
         "evidence_semantics_verified": False,

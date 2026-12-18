@@ -66,7 +66,7 @@ Git 查询在子命令前用 `--no-pager`；status 用全局 `--no-optional-lock
 - 基线与恢复：依据实际 base、发布状态和 expected OID，同步已发布分支用 merge，未发布用 rebase。受管理操作从 `audit_worktree_base_sync(remote=null)` 取得恢复 ID、HEAD 和最新指纹，再选择对应 continue/abort；仅 rebase continue 联网复核发布状态。
 - 暂存与提交：暂存要求精确路径及授权；提交要求实际 staged 内容已审阅、expected_snapshot 或 expected_paths 匹配、提交信息和适用检查通过。正常 Git hooks 保留。committed=true 且 ok=false 先核对已有提交，不重复执行。
 - GitHub：起草时分别保存并回读单行标题和 Markdown 正文。创建 Issue 或 PR 时，将已校验的两个定稿路径传入 title_file 和 body_file。创建工具只读取定稿并发布，不生成标题或正文。Issue 须有已核实标签，PR 须关联开放 Issue。推送、创建与合并各有独立条件，不因 remote 存在自动执行。created=true 且 ok=false 时先回读实际资源，不重复创建。合并和清理需要各自授权。
-- 会话建议和摘要仅作候选。Memory 工具只读启动项目的 .serena/memories/，先核实目录，写入另需授权。
+- 会话建议和摘要仅作候选。保存前须核对来源、目标项目和写入许可。
 - 判断与检查：`check_branch_names`、`check_commit_message`、`audit_issue_pr_policy` 通过本地硬检查后才调用 Decisions。
 - 候选内容：`generate_skill_content` 一次起草 issue、pr、commit_message、plan、handoff 或 session_summary。Issue/PR/提交信息已内置默认布局，无需传通用模板；自定义布局用 `output_format`。Issue/PR 优先传 kind + facts，提供最小充分证据。已有提交时用 changes 在本地覆盖所有待交付的 git commit patch 和最终净 diff，不复述补丁。默认中文，用户明确要求其他语言时提供 `language_override`。缺事实只补增量，不循环重发。完整流程的生成与语义审查分两次调用；`needs_revision` 不可发布。`generate_git_commit_message` 专用于单次提交起草，默认只传 repo_path。对照暂存差异审阅标题和正文，最终文本仍用 `check_commit_message`。
 - Issue/PR 多轮起草用 start_issue_pr_draft，在同一 --session 修订、查看、关闭。

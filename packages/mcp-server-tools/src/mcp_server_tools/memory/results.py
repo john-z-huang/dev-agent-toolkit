@@ -1,4 +1,4 @@
-"""Session provenance, memory preparation and read-only verification results."""
+"""Session provenance and memory preparation results."""
 
 from typing import Literal
 
@@ -94,49 +94,3 @@ class MemoryInvalid(Record):
 
 
 PrepareMemoryResult = MemoryPrepared | MemorySkipped | MemoryInvalid
-
-
-class TailAvailable(Record):
-    status: Literal["available"]
-    memory_name: str
-    requested_tail_lines: int
-    total_lines: int
-    returned_lines: int
-
-
-class TailContent(TailAvailable):
-    reason: Literal["memory_tail_read"]
-    reason_code: Literal["memory_tail_read"]
-    resolved_path: str
-    start_line: int | None
-    end_line: int | None
-    ends_with_newline: bool
-    content: str
-    line_semantics: str
-
-
-class TailUnavailable(Record):
-    status: Literal["unavailable"]
-    reason: str
-    reason_code: str
-
-
-class ReadFailed(TailUnavailable):
-    content: Literal[""]
-
-
-class WriteCheckFailed(TailUnavailable):
-    success: Literal[False]
-
-
-class WriteCheck(TailAvailable):
-    reason: str
-    reason_code: str
-    success: bool
-    match_start: int | None
-    match_end: int | None
-    match_scope: Literal["current_tail_content_only"]
-
-
-TailReadResult = TailContent | ReadFailed
-WriteCheckResult = WriteCheck | WriteCheckFailed
