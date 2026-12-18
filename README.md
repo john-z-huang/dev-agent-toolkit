@@ -15,7 +15,7 @@ Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以�
 | [`local-mcp-tools`](skills/local-mcp-tools/SKILL.md) | 发现和调用本地 MCP 工具，管理 Toolkit、Skill 和 MCP 的安装与更新。 | [install-skill](skills/local-mcp-tools/hooks/install-skill.md)、[install-tooling](skills/local-mcp-tools/hooks/install-tooling.md)、[updated-local-mcp](skills/local-mcp-tools/hooks/updated-local-mcp.md) |
 | [`git-repository-workflows`](skills/git-repository-workflows/SKILL.md) | 检查分支和暂存改动，创建 Git 提交，管理工作树并处理同步与冲突。 | [git-commit](skills/git-repository-workflows/hooks/git-commit.md)、[worktree](skills/git-repository-workflows/hooks/worktree.md) |
 | [`github-issues-and-pull-requests`](skills/github-issues-and-pull-requests/SKILL.md) | 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。 | [github-delivery](skills/github-issues-and-pull-requests/hooks/github-delivery.md) |
-| [`code-analysis-and-editing`](skills/code-analysis-and-editing/SKILL.md) | 用 Serena 理解代码、文档与依赖，修改项目文件并验证页面。 | [code-understanding](skills/code-analysis-and-editing/hooks/code-understanding.md)、[project-change](skills/code-analysis-and-editing/hooks/project-change.md) |
+| [`code-analysis-and-editing`](skills/code-analysis-and-editing/SKILL.md) | 追踪调用与数据流，理解代码、文档与依赖，修改项目文件并验证页面。 | [code-understanding](skills/code-analysis-and-editing/hooks/code-understanding.md)、[project-change](skills/code-analysis-and-editing/hooks/project-change.md) |
 | [`shell-commands-and-runtimes`](skills/shell-commands-and-runtimes/SKILL.md) | 准备 Shell、Python、Node.js 和 Modal 环境，执行命令、格式化和静态检查。 | [environment](skills/shell-commands-and-runtimes/hooks/environment.md) |
 | [`api-input-review-and-content-generation`](skills/api-input-review-and-content-generation/SKILL.md) | 在外发前审核输入，使用 OpenAI 判断和生成工具，并处理重试或拒绝。 | [external-api](skills/api-input-review-and-content-generation/hooks/external-api.md) |
 | [`session-history-and-memory`](skills/session-history-and-memory/SKILL.md) | 核实历史会话来源，提取事实、生成交接摘要并管理项目记忆。 | [session-facts](skills/session-history-and-memory/hooks/session-facts.md) |
@@ -28,7 +28,7 @@ Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以�
 |---|---|
 | Git 与 worktree | 创建分支、同步 worktree 基线、恢复中断的操作，在提交前检查暂存内容和提交信息。 |
 | GitHub 协作 | 创建 Issue 和 PR、推送分支、核对关联和合并条件，按授权合并 PR。 |
-| 会话与项目记忆 | 整理历史会话来源，按创建时间排序，准备摘要写入参数。以只读方式核对 Serena 项目记忆末尾的内容。 |
+| 会话与项目记忆 | 整理历史会话来源，按创建时间排序，准备待审阅的摘要和来源信息。 |
 | OpenAI 辅助判断 | 审核准备发送给 API 的内容，判断是否需要查询历史会话或更新摘要。 |
 | 文档起草与审查 | 根据项目事实起草提交信息、计划、交接文档和会话摘要，支持多轮修订和审查 Issue 与 PR 草稿。 |
 | 公开资料检索 | 为缺少联网搜索能力的 Agent 检索公开资料，返回附有来源的摘要。 |

@@ -164,8 +164,8 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
         'sources 是调用方从多个可读原会话收集的元数据列表，使用 source_link/thread_id/title/created_at/ended_at；同一 thread 元数据冲突会报错。ready=true 表示无时间歧义；priority_groups 是按 created_at 降序排列的来源组，missing_created_at 列出缺时间的来源；相同 created_at 或缺 created_at 会在 ambiguities 中明确保留，不用 UUID、updatedAt 或入参顺序猜先后。metadata_verified 始终 false。纯本地，无网络/写入。示例仅使用合成 UUID：{"sources":[{"source_link":"codex://threads/00000000-0000-4000-8000-000000000011","created_at":"2026-01-01T00:00:00Z","title":"合成会话"}]}。'
     ),
     "prepare_codex_session_memory": (
-        "依据已核对的原会话摘要和引用，生成供调用方审阅的 Serena write_memory payload；不是 Memory 写入工具。只有用户允许持久化、原会话已回读并完成溯源后，调用方才可另行授权调用 Serena。"
-        'repo_path 为目标项目绝对根目录，单独返回并写入 metadata.memory_project_root；source 需含 thread 来源及 created_at/title（source_link 足以推导 thread_id；ended_at 未知时省略/null）；summary 非空，evidence_refs 至少一个原消息/轮次引用。persistence_allowed=false 时返回 status=skipped 且 payload=null；true 时 ok=true/status=prepared 也不代表授权或来源已核验。payload 仅含 memory_name 和 content。先读回既有同 thread Memory，绝不自动写入。无网络、不调用 Serena、不写文件或 Memory。示例：{"repo_path":"/workspace/project","source":{"source_link":"codex://threads/00000000-0000-4000-8000-000000000011","created_at":"2026-01-01T00:00:00Z","title":"合成会话"},"summary":"经原会话核对的合成摘要","evidence_refs":["turn:2"]}；UUID、时间、标题和引用均为合成值，实际调用须使用已核验来源。'
+        "依据已核对的原会话摘要和引用，生成供调用方审阅的摘要候选。保存前须核对用户许可及原会话来源。"
+        'repo_path 为目标项目绝对根目录，单独返回并写入 metadata.memory_project_root；source 需含 thread 来源及 created_at/title（source_link 足以推导 thread_id；ended_at 未知时省略/null）；summary 非空，evidence_refs 至少一个原消息/轮次引用。persistence_allowed=false 时返回 status=skipped 且 payload=null；true 时 ok=true/status=prepared 也不代表授权或来源已核验。payload 仅含 memory_name 和 content。先读回既有同 thread Memory，绝不自动写入。无网络、不写文件或 Memory。示例：{"repo_path":"/workspace/project","source":{"source_link":"codex://threads/00000000-0000-4000-8000-000000000011","created_at":"2026-01-01T00:00:00Z","title":"合成会话"},"summary":"经原会话核对的合成摘要","evidence_refs":["turn:2"]}；UUID、时间、标题和引用均为合成值，实际调用须使用已核验来源。'
     ),
     "decide_codex_session_action": (
         "依据调用方已知的来源可用性/读取程度/相关性和持久化许可，分别建议 lookup_action 与 persistence_action；适合宿主决定先读历史、查项目、澄清、阻塞或等待证据。它不读取 history，也不写 Memory。"
@@ -354,7 +354,7 @@ PARAMETER_DESCRIPTIONS: dict[str, dict[str, str]] = {
         "sources": "调用方从同一可读会话来源收集的元数据列表；时间相同/缺失会标注歧义，不以其他字段猜排序。",
     },
     "prepare_codex_session_memory": {
-        "repo_path": "目标 Serena 项目的绝对仓库根路径；先本地校验，单独返回，并写入 metadata.memory_project_root，不属于 payload。",
+        "repo_path": "目标项目的绝对仓库根路径；先本地校验，单独返回，并写入 metadata.memory_project_root，不属于 payload。",
         "source": "调用方提供的原会话元数据；source_link须用 codex://threads/<小写标准UUID>，时间须带时区；本模型验证格式，不核验宿主真相。",
         "summary": "待审的完整摘要文本；工具在允许准备时原样放入 payload.content。",
         "evidence_refs": "至少一个能回查原会话消息/轮次的引用；仅记录供调用方核对，不验证引用内容。",
@@ -384,9 +384,9 @@ _OPENAI_BOUNDARIES = {
 }
 
 _SESSION_FACT_BOUNDARIES = {
-    "get_codex_session_summary_guidance": "接口边界：不调用 OpenAI、不读取宿主会话或 Serena Memory；只返回包内指导资源和调用方问题/模板，不写入 Memory。",
-    "order_codex_session_sources": "接口边界：不调用 OpenAI、不读取宿主会话或 Serena Memory；只处理调用方给出的多个来源元数据，不写入 Memory。",
-    "prepare_codex_session_memory": "接口边界：不调用 OpenAI、不读取宿主会话或 Serena Memory；只校验调用方来源和目标 repo_path、准备待审 payload，不写文件或 Memory。",
+    "get_codex_session_summary_guidance": "接口边界：不调用 OpenAI、不读取宿主会话或 Memory；只返回包内指导资源和调用方问题/模板，不写入 Memory。",
+    "order_codex_session_sources": "接口边界：不调用 OpenAI、不读取宿主会话或 Memory；只处理调用方给出的多个来源元数据，不写入 Memory。",
+    "prepare_codex_session_memory": "接口边界：不调用 OpenAI、不读取宿主会话或 Memory；只校验调用方来源和目标 repo_path、准备待审 payload，不写文件或 Memory。",
 }
 
 for _tool_name in TOOL_DESCRIPTIONS:
@@ -396,7 +396,7 @@ for _tool_name in TOOL_DESCRIPTIONS:
         TOOL_DESCRIPTIONS[_tool_name] += _SESSION_FACT_BOUNDARIES[_tool_name]
     else:
         TOOL_DESCRIPTIONS[_tool_name] += (
-            "接口边界：本工具不调用 OpenAI、不读取宿主会话或 Serena Memory，也不写入 Serena Memory。"
+            "接口边界：本工具不调用 OpenAI、不读取宿主会话或 Memory，也不写入 Memory。"
         )
 
 
@@ -581,23 +581,6 @@ TOOL_DESCRIPTIONS["get_mcp_server_build_info"] = (
 )
 PARAMETER_DESCRIPTIONS["get_mcp_server_build_info"] = {}
 
-TOOL_DESCRIPTIONS["serena_memory_tail_read"] = (
-    '只读查看项目 Memory 的最后若干逻辑行。先确认 MCP 启动目录是目标项目根。仅打开该项目 .serena/memories 内的普通 UTF-8 文件。绝对路径、越界引用、全局 Memory 和符号链接均拒绝。返回规范名称、文件路径、总行数、所读范围及原始行尾；所选文本超过 64000 字符或文件不可读时返回 unavailable 和 reason_code。不写文件、不调用 Serena、宿主会话或网络。示例：{"memory_path":"mem:plans/PLAN-example","tail_lines":20}。'
-)
-
-TOOL_DESCRIPTIONS["serena_memory_write_check"] = (
-    '只读核对预期文本是否出现在项目 Memory 文件尾部。使用与 serena_memory_tail_read 相同的启动项目、路径限制和行数窗口。仅对该窗口做区分大小写的字面匹配，返回 success、reason_code、行数和匹配偏移，不回显正文。匹配表示文本出现在所读范围，无法判断何时写入。文件不可读或窗口超限时返回 unavailable。不写文件、不调用 Serena、宿主会话或网络。示例：{"memory_path":"plans/PLAN-example","changed_content":"验证通过","tail_lines":20}。'
-)
-
-_MEMORY_PARAMETERS = {
-    "memory_path": "启动项目 .serena/memories 下的相对名称，可带 mem: 前缀和 .md 后缀。",
-    "tail_lines": "从末尾读取的逻辑行数。0 返回空文本及总行数。",
-}
-PARAMETER_DESCRIPTIONS["serena_memory_tail_read"] = _MEMORY_PARAMETERS
-PARAMETER_DESCRIPTIONS["serena_memory_write_check"] = {
-    **_MEMORY_PARAMETERS,
-    "changed_content": "在所选尾部查找的非空文本，按原字符和大小写匹配。",
-}
 TOOL_DESCRIPTIONS["get_mcp_environment"] = (
     "返回本服务为联网调用所需的变量名称。可在仅有基础 STDIO 环境时调用。"
 )

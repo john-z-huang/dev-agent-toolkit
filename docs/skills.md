@@ -11,7 +11,7 @@
 | [`local-mcp-tools`](../skills/local-mcp-tools/SKILL.md) | `hooks/index.md`、`hooks/install-skill.md`、`hooks/install-tooling.md`、`hooks/updated-local-mcp.md`、`references/automation-index.md`、`references/cli-fallback.md`、`references/read-only-queries.md`、`references/installation.md` |
 | [`git-repository-workflows`](../skills/git-repository-workflows/SKILL.md) | `hooks/git-commit.md`、`hooks/worktree.md`、`references/git-hooks.md`、`references/rewrite-weather-commit-subjects.md`、`references/worktree-base-sync.md`、`references/worktree-recovery.md`、`references/worktree.md` |
 | [`github-issues-and-pull-requests`](../skills/github-issues-and-pull-requests/SKILL.md) | `assets/issue.md`、`assets/pr.md`、`hooks/github-delivery.md`、`references/fork-maintenance.md`、`references/github.md`、`references/merge-cleanup.md`、`references/stacked-pr.md`、`scripts/github_draft.py`、`scripts/validate_github_draft.py` |
-| [`code-analysis-and-editing`](../skills/code-analysis-and-editing/SKILL.md) | `hooks/code-understanding.md`、`hooks/project-change.md`、`references/code-understanding.md`、`references/serena-mcp-tool-upgrade.md`、`references/serena.md`、`references/web-browser-validation.md` |
+| [`code-analysis-and-editing`](../skills/code-analysis-and-editing/SKILL.md) | `hooks/code-understanding.md`、`hooks/project-change.md`、`references/code-understanding.md`、`references/web-browser-validation.md` |
 | [`shell-commands-and-runtimes`](../skills/shell-commands-and-runtimes/SKILL.md) | `hooks/environment.md`、`references/environment.md`、`references/node-environment.md`、`references/python-environment.md`、`references/shell-environment.md` |
 | [`api-input-review-and-content-generation`](../skills/api-input-review-and-content-generation/SKILL.md) | `hooks/external-api.md`、`references/openai-workflow-tools.md` |
 | [`session-history-and-memory`](../skills/session-history-and-memory/SKILL.md) | `hooks/session-facts.md`、`references/session-facts.md` |
@@ -29,7 +29,7 @@
 | `squash-merge.md`、`pr-merge-cleanup.md` | [合并与本地清理](../skills/github-issues-and-pull-requests/references/merge-cleanup.md) |
 | `api-input-review.md`、`web-search.md` | [外发审核](../skills/api-input-review-and-content-generation/hooks/external-api.md)、[生成和公开搜索](../skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 
-会话来源核对、排序与 Memory 读写顺序见[会话事实与摘要](../skills/session-history-and-memory/references/session-facts.md)。
+会话来源核对、排序与 摘要保存条件见[会话事实与摘要](../skills/session-history-and-memory/references/session-facts.md)。
 
 ## 本地入口
 

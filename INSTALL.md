@@ -48,7 +48,7 @@
 | 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/hooks/git-commit.md) |
 | 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/github-issues-and-pull-requests/references/github.md) |
 | 用命令行补充查询 | [CLI 适用条件](skills/local-mcp-tools/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/local-mcp-tools/references/read-only-queries.md) |
-| 整理历史会话并核对项目记忆 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[核对与写入 Memory](skills/session-history-and-memory/references/session-facts.md#serena-memory-位置与创建) |
+| 整理历史会话并准备摘要 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[摘要准备与保存](skills/session-history-and-memory/references/session-facts.md#摘要准备与保存) |
 | 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 | 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
 

@@ -24,7 +24,7 @@
 
 成员目录与发行包同名，Python 导入名使用下划线。CLI 的启动命令和默认 MCP 服务 ID 均为 `dev-agent-toolkit-tools`。
 
-调用方向为 `mcp-server-cli → mcp-server-register → mcp-server-tools`。注册模块和工具模块都直接依赖 `mcp-server-protocol-impl`。CLI 解析完参数后调用 `run_server()`。注册模块用 `create_server()` 组装工具、说明、启动目录下的项目记忆和 Skill 快照，再交给 `run_stdio()` 启动。
+调用方向为 `mcp-server-cli → mcp-server-register → mcp-server-tools`。注册模块和工具模块都直接依赖 `mcp-server-protocol-impl`。CLI 解析完参数后调用 `run_server()`。注册模块用 `create_server()` 组装工具、说明和 Skill 快照，再交给 `run_stdio()` 启动。
 
 [协议模块](../packages/mcp-server-protocol-impl/src/mcp_server_protocol_impl/) 不得导入其他工作区成员。它通过 `create_mcp_server()`、`ToolSpec` 和 `register_tool()` 适配 MCP SDK。项目传入 `ServerPolicy` 和工具元数据，选择可列出的资源及有严格参数要求的工具。`SkillsExtension` 接收内存快照，发布文件由 [`skill_files.py`](../packages/mcp-server-register/src/mcp_server_register/skill_files.py) 选择。工具模块使用共享的协议类型和序列化接口，自行管理桥接进程及白名单。独立使用方式见[最小服务](../packages/mcp-server-protocol-impl/tests/sample_server.py)。
 
@@ -50,6 +50,6 @@ OpenAI 工具通过 `AsyncOpenAI` 和 `httpx2.AsyncClient` 原生异步等待；
 
 请求数据与 JSON Schema 在首次等待前固定，同一请求超时重试复用已审核内容；每次实际请求和重试仍重新读取当前两项环境配置。每次尝试独立创建/关闭客户端，不共享全局连接池；配置轮换后，任务内日志仍脱敏进行中请求的旧配置。审核自身只豁免递归语义审核，不豁免本地检测。
 
-本次移除公开 `decide_skill_workflow` 及固定路由输入/返回字段；调用方直接按当前动作条件选择工具，没有替代路由 API。Python 直接调用联网服务的方法现在需要 `await`，独立脚本可在顶层使用 `asyncio.run`，不能在 MCP 请求内嵌套事件循环。已检查本仓库及可访问的 token-io-decoupling、Serena 源码，未发现这两个外部项目的直接调用；这不证明其他用户没有集成。发布/更新前，下游应迁移同步 Python 调用和已移除的路由接口，旧工作流路径需更新为 Hook 路径。
+本次移除公开 `decide_skill_workflow` 及固定路由输入/返回字段；调用方直接按当前动作条件选择工具，没有替代路由 API。Python 直接调用联网服务的方法现在需要 `await`，独立脚本可在顶层使用 `asyncio.run`，不能在 MCP 请求内嵌套事件循环。已检查本仓库及可访问的 token-io-decoupling 源码，未发现该外部项目的直接调用；这不证明其他用户没有集成。发布/更新前，下游应迁移同步 Python 调用和已移除的路由接口，旧工作流路径需更新为 Hook 路径。
 
 源码改动不自动安装发布包、更新已安装 Skill 或重新加载 MCP；这些是独立动作。现有 `.githooks` 继续承担本地提交校验，与指令 Hooks 分开。

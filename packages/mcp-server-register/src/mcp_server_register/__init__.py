@@ -15,7 +15,7 @@ from .skills import load_skills
 
 
 def create_server() -> MCPServer:
-    """Bind project-local tools to the startup directory of this server."""
+    """Create the server with its tools and bundled skills."""
     skills = load_skills()
     server = create_mcp_server(
         SERVER_NAME,

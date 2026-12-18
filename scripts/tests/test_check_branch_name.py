@@ -60,7 +60,7 @@ class CheckBranchNameTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
 
     def test_allows_personal_fork_branches(self) -> None:
-        for branch_name in ("personal-serena", "personal/my-project"):
+        for branch_name in ("personal-example", "personal/my-project"):
             with self.subTest(branch_name=branch_name):
                 result = run_checker(branch_name)
                 self.assertEqual(result.returncode, 0)

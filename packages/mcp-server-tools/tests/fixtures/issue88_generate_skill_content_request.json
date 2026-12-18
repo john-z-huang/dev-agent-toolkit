@@ -4,13 +4,13 @@
   "evidence": [
     {
       "reference_id": "USER",
-      "content": "用户报告PR203合并后安装遇到文档问题，要求新建Issue。示例应默认从仓库根运行安装脚本，非根目录才说明绝对路径调用。用户希望通过uv工具目录查询自动找到Serena Python，不手查本机目录。",
+      "content": "用户报告PR203合并后安装遇到文档问题，要求新建Issue。示例应默认从仓库根运行安装脚本，非根目录才说明绝对路径调用。用户希望自动定位 Python，不手查本机目录。",
       "origin": "user_provided",
       "source_thread_id": null
     },
     {
       "reference_id": "FACT",
-      "content": "README、MCP开发指南及Memory工具指南的英中版本默认安装示例使用绝对脚本路径占位符，不能原样复制执行。代码已经通过uv tool dir查询工具目录并拼接Serena环境中的Python位置，通常无需手动提供解释器。参数--serena-project-root应指向已有Serena配置和Memory目录的目标项目，--serena-python仅是可选解释器覆盖；用户曾将解释器误传给项目参数。建议统一默认仓库根目录操作，明确绑定当前仓库或其他目标项目的区别；可选覆盖示例自动拼接工具目录并完整引用以支持空格。同步三对双语文档，保留既有显式绑定和路径检查。尚未修改本轮文档或运行校验。",
+      "content": "README 和安装指南的双语示例使用绝对脚本路径占位符，不能原样复制执行。建议统一默认仓库根目录操作，非根目录示例应完整引用包含空格的路径。保留已有的解释器发现和路径检查。尚未修改本轮文档或运行校验。",
       "origin": "current_observation",
       "source_thread_id": null
     }

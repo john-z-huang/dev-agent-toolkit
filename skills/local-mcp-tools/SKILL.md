@@ -19,8 +19,6 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 独立只读请求可用 `batch`。分页、多轮或项目切换用 `session open <服务>`，同一注册表和服务的 `request`、`call` 复用 `--session <result.session_id>`。已有 ID 才能查 `session status <ID>`。将 `nextCursor` 原样传给下页的 `cursor`，包括空字符串，字段缺失时停止。单次参数错误可在有效会话中修正。完成后用 `session close <ID>` 关闭。环境或服务更新后用新连接。
 
-多阶段代码分析用 `session open serena --chain '起点' '阶段' '终点'`，已有会话用 `chain add`。先调 `initial_instructions` 核对项目。Serena ID 仅填工具要求的 `session`，`--session` 用 CLI ID。用 `find_symbol` 取 `result.structuredContent.result`，按 `code-analysis-and-editing/references/serena-cli.md` 用 `chain record` 登记语句，`chain check` 核对每条路径。有待查项就补查后再关闭。
-
 未登记的可信 STDIO 服务可用命令名或可执行路径直接启动，仅此时可用 `--server-args` 传 JSON 字符串数组。临时传环境变量用 `--pass-env NAME`，只传名称，与 `--session` 互斥。查 Skill 用 `skills/list`，已知 URI 且无有效条目时用 `skills/get`，按需 `resources/read`。
 
 按动作查[安装或更新 Skill](hooks/install-skill.md)、[构建、安装或登记工具](hooks/install-tooling.md)、[核对更新](hooks/updated-local-mcp.md)。其他参考见[本地工具索引](hooks/index.md)。
