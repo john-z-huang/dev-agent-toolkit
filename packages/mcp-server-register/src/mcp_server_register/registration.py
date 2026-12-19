@@ -1,5 +1,9 @@
 """The complete public tool catalog, in discovery order."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, NotRequired, TypedDict
+
 from mcp_server_tools.authoring import (
     ai_workflow,
     draft_sessions,
@@ -19,74 +23,86 @@ from mcp_server_tools.repository import validation, workflows
 from mcp_server_tools.worktree import worktree_sync as sync
 from mcp_server_tools.worktree import worktrees
 from mcp_server_tools.worktree.create_branch import create_repository_branch
-from mcp_server_protocol_impl import (
-    MCPServer,
-    ToolAnnotations,
-    ToolHandler,
-    ToolSpec,
-    register_tool,
-)
 
 from .descriptions import PARAMETER_DESCRIPTIONS, TOOL_DESCRIPTIONS
 
+if TYPE_CHECKING:
+    from mcp_server_protocol_impl import MCPServer, ToolHandler
 
-def register_tools(server: MCPServer) -> None:
+
+class Hints(TypedDict):
+    read_only_hint: bool
+    open_world_hint: bool
+    destructive_hint: NotRequired[bool]
+    idempotent_hint: NotRequired[bool]
+
+
+@dataclass(frozen=True)
+class Tool:
+    service: "ToolHandler"
+    description: str
+    parameter_descriptions: Mapping[str, str]
+    hints: Hints
+    local_stdio: bool
+
+
+def tool_catalog() -> dict[str, Tool]:
+    """Both entry points dispatch only to these public functions."""
+    tools: dict[str, Tool] = {}
+
     def add(
-        service: ToolHandler,
-        annotations: ToolAnnotations,
+        service: "ToolHandler",
+        hints: Hints,
         *,
         local_stdio: bool = False,
-        name: str | None = None,
     ) -> None:
-        key = name or service.__name__
-        register_tool(
-            server,
+        key = service.__name__
+        if key in tools:
+            raise ValueError(f"Duplicate tool: {key}")
+        tools[key] = Tool(
             service,
-            ToolSpec(
-                name=key,
-                description=TOOL_DESCRIPTIONS[key],
-                parameter_descriptions=PARAMETER_DESCRIPTIONS[key],
-                annotations=annotations,
-                meta={BRIDGE_METADATA_KEY: True} if local_stdio else None,
-            ),
+            TOOL_DESCRIPTIONS[key],
+            PARAMETER_DESCRIPTIONS[key],
+            hints,
+            local_stdio,
         )
 
-    local_read = ToolAnnotations(read_only_hint=True, open_world_hint=False)
-    remote_read = ToolAnnotations(read_only_hint=True, open_world_hint=True)
-    api_read = ToolAnnotations(
+    local_read = Hints(read_only_hint=True, open_world_hint=False)
+    remote_read = Hints(read_only_hint=True, open_world_hint=True)
+    api_read = Hints(
         read_only_hint=True,
         destructive_hint=False,
         idempotent_hint=False,
         open_world_hint=True,
     )
-    local_write = ToolAnnotations(
+    local_write = Hints(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=False,
         open_world_hint=False,
     )
-    remote_write = ToolAnnotations(
+    remote_write = Hints(
         read_only_hint=False,
         destructive_hint=False,
         idempotent_hint=False,
         open_world_hint=True,
     )
-    local_destructive = ToolAnnotations(
+    local_destructive = Hints(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=False,
         open_world_hint=False,
     )
-    remote_destructive = ToolAnnotations(
+    remote_destructive = Hints(
         read_only_hint=False,
         destructive_hint=True,
         idempotent_hint=False,
         open_world_hint=True,
     )
-    local_query = ToolAnnotations(
+    local_query = Hints(
         read_only_hint=True, destructive_hint=False, open_world_hint=False
     )
-    repeatable_read = local_query.model_copy(update={"idempotent_hint": True})
+    repeatable_read: Hints = {**local_query, "idempotent_hint": True}
 
     # Git and worktrees
     add(ai_workflow.check_branch_names, api_read)
@@ -97,7 +113,7 @@ def register_tools(server: MCPServer) -> None:
     add(worktrees.list_repository_worktrees, local_read, local_stdio=True)
     add(
         sync.audit_worktree_base_sync,
-        remote_read.model_copy(update={"idempotent_hint": True}),
+        {**remote_read, "idempotent_hint": True},
     )
     add(workflows.switch_repository_branch, local_write)
     add(create_repository_branch, local_write)
@@ -117,7 +133,7 @@ def register_tools(server: MCPServer) -> None:
     add(worktrees.copy_untracked_files_to_worktree, local_write)
     add(
         workflows.configure_project_hooks_path,
-        local_write.model_copy(update={"idempotent_hint": True}),
+        {**local_write, "idempotent_hint": True},
     )
 
     # GitHub
@@ -131,7 +147,7 @@ def register_tools(server: MCPServer) -> None:
     add(workflows.merge_github_pull_request, remote_destructive)
     add(
         workflows.push_fork_main_fast_forward,
-        remote_destructive.model_copy(update={"idempotent_hint": True}),
+        {**remote_destructive, "idempotent_hint": True},
     )
 
     # Sessions and authoring
@@ -146,7 +162,7 @@ def register_tools(server: MCPServer) -> None:
     add(draft_sessions.revise_issue_pr_draft, remote_write)
     add(
         draft_sessions.get_issue_pr_draft,
-        local_query.model_copy(update={"idempotent_hint": False}),
+        {**local_query, "idempotent_hint": False},
     )
     add(draft_sessions.close_issue_pr_draft, local_destructive)
     add(web_search, api_read)
@@ -154,3 +170,21 @@ def register_tools(server: MCPServer) -> None:
     add(get_mcp_environment, local_query)
     add(get_mcp_server_build_info, local_query, local_stdio=True)
     add(call_updated_local_mcp, local_query)
+    return tools
+
+
+def register_tools(server: "MCPServer") -> None:
+    from mcp_server_protocol_impl import ToolAnnotations, ToolSpec, register_tool
+
+    for name, tool in tool_catalog().items():
+        register_tool(
+            server,
+            tool.service,
+            ToolSpec(
+                name=name,
+                description=tool.description,
+                parameter_descriptions=tool.parameter_descriptions,
+                annotations=ToolAnnotations(**tool.hints),
+                meta={BRIDGE_METADATA_KEY: True} if tool.local_stdio else None,
+            ),
+        )

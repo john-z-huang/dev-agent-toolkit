@@ -8,8 +8,8 @@ show_help() {
     if [[ -z ${1:-} || $1 == mcp ]]; then
         cat <<'HELP'
 
-dev-agent-toolkit-tools（MCP Server）
-  mcp build [uv 选项]               构建服务端发行包，输出到仓库的 dist/
+dev-toolkits-cli（本地 CLI）和 dev-toolkits-mcp-server-cli（MCP Server）
+  mcp build [uv 选项]               同时构建两个入口，输出到仓库的 dist/
   mcp install [--force]             安装 dist/ 中与当前版本匹配的 wheel
   mcp install [uv 选项] <wheel 路径>  安装指定的 wheel
 HELP
@@ -32,8 +32,8 @@ HELP
 install_server_wheel() {
     local version wheel
     if [[ $# -eq 0 || ( $# -eq 1 && $1 == --force ) ]]; then
-        version="$(uv version --short --project "$script_dir/packages/mcp-server-cli")" || exit $?
-        wheel="$script_dir/dist/mcp_server_cli-$version-py3-none-any.whl"
+        version="$(uv version --short --project "$script_dir/packages/dev-toolkits-cli")" || exit $?
+        wheel="$script_dir/dist/dev_toolkits_cli-$version-py3-none-any.whl"
         if [[ ! -f "$wheel" ]]; then
             printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-agent-toolkit-helper mcp build。\n  %s\n' \
                 "$wheel" >&2

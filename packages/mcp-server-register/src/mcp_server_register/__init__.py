@@ -1,21 +1,20 @@
 """Assemble the Toolkit server with the project catalog and bundled Skills."""
 
-from mcp_server_tools import SERVER_NAME
-from mcp_server_tools.build_info import SERVER_VERSION
-from mcp_server_protocol_impl import (
-    MCPServer,
-    ServerPolicy,
-    create_mcp_server,
-    run_stdio,
-)
+from typing import TYPE_CHECKING
 
-from .instructions import SERVER_DESCRIPTION, SERVER_INSTRUCTIONS
-from .registration import register_tools
-from .skills import load_skills
+if TYPE_CHECKING:
+    from mcp_server_protocol_impl import MCPServer
 
 
-def create_server() -> MCPServer:
+def create_server() -> "MCPServer":
     """Create the server with its tools and bundled skills."""
+    from mcp_server_tools import SERVER_NAME
+    from mcp_server_tools.build_info import SERVER_VERSION
+    from mcp_server_protocol_impl import ServerPolicy, create_mcp_server
+    from .instructions import SERVER_DESCRIPTION, SERVER_INSTRUCTIONS
+    from .registration import register_tools
+    from .skills import load_skills
+
     skills = load_skills()
     server = create_mcp_server(
         SERVER_NAME,
@@ -49,4 +48,6 @@ def create_server() -> MCPServer:
 
 
 def run_server() -> None:
+    from mcp_server_protocol_impl import run_stdio
+
     run_stdio(create_server())

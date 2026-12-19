@@ -5,10 +5,8 @@ import os
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from mcp import Client, StdioServerParameters
-from mcp.client.stdio import stdio_client
-from mcp_server_protocol_impl import Tool, serialize_call_result, serialize_tool
 from pydantic import TypeAdapter
 
 from . import SERVER_COMMAND, SERVER_NAME, UV_TOOL_NAME
@@ -20,6 +18,9 @@ from .bridge_results import (
     LocalCall,
     LocalTool,
 )
+
+if TYPE_CHECKING:
+    from mcp_server_protocol_impl import Tool
 
 BRIDGE_NAME = "call_updated_local_mcp"
 BRIDGE_METADATA_KEY = "dev-agent-toolkit/local-stdio"
@@ -46,7 +47,7 @@ def _installed_executable() -> Path | None:
     return None
 
 
-def _eligible(tool: Tool) -> bool:
+def _eligible(tool: "Tool") -> bool:
     annotations = tool.annotations
     return (
         tool.name != BRIDGE_NAME
@@ -67,6 +68,10 @@ async def call_updated_local_mcp(
     arguments: BridgeArguments | None = None,
 ) -> BridgeResult:
     """Discover or call one explicitly supported tool in the fresh stdio server."""
+    from mcp import Client, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from mcp_server_protocol_impl import serialize_call_result, serialize_tool
+
     if tool_name is None:
         if arguments is not None:
             return _failure("invalid_request")

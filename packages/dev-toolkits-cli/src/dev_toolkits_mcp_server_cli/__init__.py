@@ -3,18 +3,17 @@
 from argparse import ArgumentParser
 from importlib.metadata import version
 
-PROGRAM = "dev-agent-toolkit-tools"
-DISTRIBUTION = "mcp-server-cli"
+from mcp_server_tools import SERVER_COMMAND, UV_TOOL_NAME
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = ArgumentParser(
-        prog=PROGRAM,
+        prog=SERVER_COMMAND,
         description="通过标准输入输出启动 MCP Server。",
         allow_abbrev=False,
     )
     parser.add_argument(
-        "--version", action="version", version=f"%(prog)s {version(DISTRIBUTION)}"
+        "--version", action="version", version=f"%(prog)s {version(UV_TOOL_NAME)}"
     )
     parser.parse_args(argv)
 

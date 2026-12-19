@@ -22,8 +22,9 @@ from runpy import run_path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-# Preserve the owner recorded by previously installed snapshots.
-OWNER = "dev-agent-toolkit-tools"
+OWNER = "dev-toolkits-cli"
+# 已安装的旧版清单仍需通过完整性检查，下一次更新时写入新标识。
+LEGACY_OWNER = "dev-agent-toolkit-tools"
 TOOLKIT = "dev-agent-toolkit"
 SKILL = "local-mcp-tools"
 # Use the release allowlist without importing the server or its dependencies.
@@ -34,7 +35,7 @@ SKILL_NAMES = _catalog["SKILL_NAMES"]
 MARKER = ".dev-agent-toolkit-skill.json"
 MAX_FILES = 200
 MAX_BYTES = 2_000_000
-_SKILL_SCRIPTS = _catalog["GITHUB_SCRIPTS"]
+_SKILL_SCRIPTS = _catalog["SKILL_SCRIPTS"]
 
 
 class SkillError(Exception):
@@ -53,7 +54,7 @@ def _manifest(data: bytes) -> dict:
             or set(value) != {"schema", "owner", "skill", "version", "files"}
             or type(value["schema"]) is not int
             or value["schema"] != 1
-            or value["owner"] != OWNER
+            or value["owner"] not in (OWNER, LEGACY_OWNER)
             or value["skill"] not in (*SKILL_NAMES, TOOLKIT)
             or not isinstance(value["version"], str)
             or not 0 < len(value["version"]) <= 120
@@ -73,7 +74,10 @@ def _manifest(data: bytes) -> dict:
                     part in {"", ".", ".."} or part.startswith(".")
                     for part in path.parts
                 )
-                or (path.suffix != ".md" and name not in _SKILL_SCRIPTS)
+                or (
+                    path.suffix != ".md"
+                    and name not in _SKILL_SCRIPTS.get(value["skill"], ())
+                )
                 or len(name) > 240
                 or not isinstance(digest, str)
                 or len(digest) != 64
@@ -112,13 +116,9 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
             continue
         name = relative.as_posix()
         if (
-            path.suffix != ".md"
-            and not (
-                source.name == "github-issues-and-pull-requests"
-                and name in _SKILL_SCRIPTS
-            )
+            path.suffix != ".md" and name not in _SKILL_SCRIPTS.get(source.name, ())
         ) or any(part.startswith(".") for part in relative.parts):
-            raise SkillError("Skill 源只允许 Markdown 资料及指定的 GitHub 草稿脚本")
+            raise SkillError("Skill 源只允许 Markdown 资料及该 Skill 明确列出的脚本")
         with path.open("rb") as stream:
             data = stream.read(MAX_BYTES - total + 1)
         total += len(data)
@@ -153,7 +153,7 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
 
 def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
     try:
-        with (root / "packages" / "mcp-server-cli" / "pyproject.toml").open(
+        with (root / "packages" / "dev-toolkits-cli" / "pyproject.toml").open(
             "rb"
         ) as config:
             version = tomllib.load(config)["project"]["version"]
@@ -161,7 +161,7 @@ def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
             raise ValueError
     except (KeyError, OSError, TypeError, ValueError):
         raise SkillError(
-            "无法从 checkout 的 packages/mcp-server-cli/pyproject.toml 读取版本"
+            "无法从 checkout 的 packages/dev-toolkits-cli/pyproject.toml 读取版本"
         ) from None
     return load_skill_source(root / "skills" / name, version)
 
