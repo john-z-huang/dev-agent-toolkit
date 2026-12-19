@@ -19,6 +19,23 @@ CATALOG = run_path(str(ROOT / SELECTOR))["skill_files"](ROOT / "skills")
 
 
 class SkillDistributionTests(unittest.TestCase):
+    def test_only_reviewed_scripts_are_distributed_to_their_own_skill(self):
+        select = run_path(str(ROOT / SELECTOR))["skill_files"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in CATALOG:
+                directory = root / name
+                (directory / "scripts").mkdir(parents=True)
+                (directory / "SKILL.md").touch()
+                (directory / "scripts/commit-review.sh").touch()
+                (directory / "scripts/unknown.sh").touch()
+            for name, files in select(root).items():
+                self.assertNotIn("scripts/unknown.sh", files)
+                self.assertEqual(
+                    "scripts/commit-review.sh" in files,
+                    name == "git-repository-workflows",
+                )
+
     def assert_skill_links(self, source: Path, shipped: dict[str, bytes]) -> None:
         """核对安装快照中的相对链接。"""
         for name, data in shipped.items():
@@ -80,6 +97,7 @@ class SkillDistributionTests(unittest.TestCase):
         for path, expected in generate():
             self.assertEqual(path.read_bytes(), expected, path)
         domains = {
+            "local-cli-tools": ["hooks/local-cli.md"],
             "local-mcp-tools": [
                 "hooks/install-skill.md",
                 "hooks/install-tooling.md",
@@ -111,6 +129,28 @@ class SkillDistributionTests(unittest.TestCase):
             CATALOG["local-mcp-tools"]["SKILL.md"].stat().st_size, 4096
         )
 
+    def test_local_cli_references_cover_every_method_verbatim(self):
+        from mcp_server_register.registration import tool_catalog
+        from scripts.sync_cli_skill import generated_files
+
+        files = CATALOG["local-cli-tools"]
+        entry = files["SKILL.md"].read_text()
+        sections = {}
+        for path, expected in generated_files():
+            relative = f"references/{path.name}"
+            self.assertIn(f"({relative})", entry)
+            self.assertEqual(files[relative].read_bytes(), expected, path)
+            for section in expected.decode().split("\n## ")[1:]:
+                name, body = section.split("\n", 1)
+                self.assertNotIn(name, sections)
+                sections[name] = body
+        tools = tool_catalog()
+        self.assertEqual(sections.keys(), tools.keys())
+        for name, tool in tools.items():
+            self.assertIn(tool.description, sections[name])
+            for text in tool.parameter_descriptions.values():
+                self.assertIn(text, sections[name])
+
     def test_skill_script_installs_and_updates_from_checkout(self):
         for skill in CATALOG:
             with self.subTest(skill=skill):
@@ -128,10 +168,10 @@ class SkillDistributionTests(unittest.TestCase):
             )
             (project / SELECTOR).parent.mkdir(parents=True)
             shutil.copy2(ROOT / SELECTOR, project / SELECTOR)
-            (project / "packages" / "mcp-server-cli").mkdir(parents=True)
+            (project / "packages" / "dev-toolkits-cli").mkdir(parents=True)
             shutil.copy2(
-                ROOT / "packages" / "mcp-server-cli" / "pyproject.toml",
-                project / "packages" / "mcp-server-cli",
+                ROOT / "packages" / "dev-toolkits-cli" / "pyproject.toml",
+                project / "packages" / "dev-toolkits-cli",
             )
             scripts = project / "scripts"
             scripts.mkdir()
@@ -189,6 +229,11 @@ class SkillDistributionTests(unittest.TestCase):
                         "assets/issue.md",
                     }
                     <= shipped.keys()
+                )
+            elif skill == "git-repository-workflows":
+                self.assertEqual(
+                    {p for p in shipped if p.startswith(("scripts/", "assets/"))},
+                    {"scripts/commit-review.sh"},
                 )
             else:
                 self.assertFalse(
