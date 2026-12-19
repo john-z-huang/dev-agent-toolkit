@@ -7,43 +7,85 @@
 1. 获取源码。已有本地 checkout 时，可以跳过克隆。从本地源码仓库的根目录执行后续命令。
 
    ```bash
-   /bin/bash -c 'git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
+   /bin/bash -c '# 首次获取源码到当前目录下的项目文件夹
+   exec git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
    ```
 
-2. 仅在宿主需要本地文件时，从源码安装 Skill 并检查状态。准备[通过 MCP 读取 Skill](#通过-mcp-读取-skill) 时可跳过本步。脚本使用已安装的 Python 3.11 或更新版本，默认安装 `~/.agents/skills/dev-agent-toolkit/local-mcp-tools/`。**安装会直接覆盖默认位置的旧版单体 Skill，不留备份。** 其他任务按[名称选择](README.md#按任务选择-skill)，或按[独立安装说明](#独立安装-skill)用 `--all` 一次安装全部七项。
+2. 需要本地指令文件时，从源码[独立安装 Skill](#独立安装-skill)。使用本地 CLI 选 `--name local-cli-tools`，使用 MCP 选 `--name local-mcp-tools`（默认）。安装前用 `--dry-run` 核实目标。**安装会直接覆盖默认位置的旧版单体 Skill，不留备份。** 通过 MCP 读内置快照时可跳过本步。
+
+3. 构建、安装并核对两个入口。本地 CLI 到此即可使用，详见[组合参数与管道](#纯本地-cli)。
 
    ```bash
-   /bin/bash ./dev-agent-toolkit-helper skills install
-   /bin/bash ./dev-agent-toolkit-helper skills show
+   /bin/bash -c '# 同时构建本地 CLI 和服务端到仓库的 dist 目录
+   exec /bin/bash ./dev-agent-toolkit-helper mcp build'
+   /bin/bash -c '# 安装当前版本的双入口 wheel 到 uv 工具环境
+   exec /bin/bash ./dev-agent-toolkit-helper mcp install'
+   /bin/bash -c '# 核对实际安装路径
+   exec uv tool list --show-paths'
+   /bin/bash -c '# 核对本地 CLI 版本
+   exec dev-toolkits-cli --version'
+   /bin/bash -c '# 核对 MCP 入口版本，不启动服务
+   exec dev-toolkits-mcp-server-cli --version'
    ```
 
-3. 需要使用 MCP 工具时，构建并安装服务端。安装后仅提供 `dev-agent-toolkit-tools`，由客户端无参数启动并通过标准输入输出通信。
+4. 仅使用 MCP 时才需要配置客户端。安装 [MCP Client CLI](#独立-mcp-client)，核实服务端绝对路径后[登记服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)。默认 ID 为 `dev-toolkits-mcp-server-cli`，无启动参数。使用自定义注册 ID 时替换示例中的 ID，握手的 `serverInfo.name` 固定为 `dev-toolkits-mcp-server-cli`。
 
    ```bash
-   /bin/bash ./dev-agent-toolkit-helper mcp build
-   /bin/bash ./dev-agent-toolkit-helper mcp install
-   /bin/bash -c 'uv tool list --show-paths'
-   /bin/bash -c 'exec dev-agent-toolkit-tools --version'
+   /bin/bash -c '# 查询已有注册项，避免重复登记
+   exec mcp-client-cli registry list'
+   /bin/bash -c '# 通过实际连接读取版本和构建提交
+   exec mcp-client-cli call dev-toolkits-mcp-server-cli get_mcp_server_build_info'
    ```
 
-4. 安装 [MCP Client CLI](#独立-mcp-client)，用 `uv tool dir --bin` 核对 `dev-agent-toolkit-tools` 的可执行文件路径。在客户端注册表中用同名 ID [登记服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)，或复用已有服务 ID。
+使用 OpenAI 工具时，调用进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。工具参数不能覆盖环境配置。详见[配置与请求边界](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#配置与请求边界)。
 
-5. 通过客户端调用只读工具，核对实际处理请求的服务版本。将示例中的服务 ID 换成注册表中的实际值。
+## 纯本地 CLI
 
-   ```bash
-   /bin/bash -c 'exec mcp-client-cli registry list'
-   /bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
-   ```
+`dev-toolkits-cli` 从同一目录选择 48 个工具中的一个，直接调用 Python 实现。无需 MCP 握手、服务注册或 `mcp-client-cli`。各方法原有的联网、授权、写入和审核要求仍然适用。桥接方法 `call_updated_local_mcp` 本身仍按原约定访问新 MCP 进程。详见[按任务分组的工具与参数原文](skills/local-cli-tools/SKILL.md)。
 
-   使用 OpenAI 工具时，启动 CLI 的进程须提供非空的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`。运行时配置见 `server info`，排查步骤见[配置与请求边界](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#配置与请求边界)。
+```bash
+/bin/bash -c '# 列出可用的工具名
+exec dev-toolkits-cli list'
+/bin/bash -c '# 查看指定工具的说明和输入输出结构
+exec dev-toolkits-cli schema get_codex_session_summary_guidance'
+/bin/bash -c '# 查看本地安装包的版本和构建提交
+exec dev-toolkits-cli call get_mcp_server_build_info'
+```
+
+调用格式为 `call 工具名` 加以下选项。文本按 UTF-8 读取。未给的参数沿用方法默认值。布尔值、整数、数组、对象和显式 `null` 使用 JSON。
+
+| 选项 | 作用 |
+|---|---|
+| `--arg KEY=TEXT` | 可多次传文本字段，按第一个等号拆分。点号进入对象字段。 |
+| `--json OBJECT` | 给出一个顶层参数对象，可与其他不同字段组合。 |
+| `--json -` | 将标准输入解析成完整参数对象。 |
+| `--stdin KEY` | 将标准输入原文填入字段，保留空格和末尾换行。 |
+| `--stdin-json KEY` | 将标准输入解析为单个 JSON 值并填入字段。 |
+
+下面两次离线调用分别把模板原文、问题数组从管道传给同一方法。需要调用嵌套方法时同样可以组合 `--arg request.purpose=用途` 和 `--stdin request.content`。一次只能选一个标准输入来源。重复或冲突字段会在执行前报错。
+
+```bash
+/bin/bash -c '# 检查管道两端的退出状态
+set -o pipefail
+# 通过位置参数分别传递问题和两行模板，保留每行末尾的换行
+printf "%s\n" "$2" "$3" | dev-toolkits-cli call get_codex_session_summary_guidance --json "$1" --stdin custom_template' _ '{"custom_questions":["验证了什么？"]}' '结果' '待核实'
+/bin/bash -c '# 检查管道两端的退出状态
+set -o pipefail
+# 将数组解析为问题列表，另传文本模板
+printf "%s" "$1" | dev-toolkits-cli call get_codex_session_summary_guidance --stdin-json custom_questions --arg "$2"' _ '["验证了什么？"]' 'custom_template=验证结果'
+```
+
+标准输出为 JSON。退出码 0 表示正常返回，直接核对业务对象的 `ok`、`passed`、`status`、`adoptable` 等字段。参数错误退出 2，执行或输出错误退出 1，标准错误含 JSON 错误码。发生部分成功或结果未知时先回查现场。
+
+**多轮草稿**使用 `session`。保持同一个进程的标准输入输出打开，每行传 `{"tool":"工具名","arguments":{}}`，读取一行结果再决定下一步。先用 `start_issue_pr_draft`，保留 ID 和最新版本，再在同一进程修订、查询或关闭。关闭输入结束会话，进程内草稿随之失效。业务失败也会返回一行结果，参数或执行错误会结束会话。
 
 ## 按任务查找用法
 
-从[七个入口](README.md#按任务选择-skill)选择本次动作涉及的 Skill，按需读对应的 Hook 和参考。没有固定的核心入口。项目 MCP 服务 ID 仍为 `dev-agent-toolkit-tools`。工具参数、示例和返回字段以当前服务说明为准。优先复用已发现的描述，缺少详情时按工具名查询 `tools/schema`。
+从[八个入口](README.md#按任务选择-skill)选择本次动作涉及的 Skill，按需读对应的 Hook 和参考。优先复用有效描述。缺少参数详情时，本地用 `schema`，MCP 用 `tools/schema`。
 
 | 任务 | 参考文档 |
 |---|---|
-| 选择工具和查询参数 | [本地 MCP 调用](skills/local-mcp-tools/SKILL.md) |
+| 选择工具和查询参数 | [纯本地调用](skills/local-cli-tools/SKILL.md)、[本地 MCP 调用](skills/local-mcp-tools/SKILL.md) |
 | 管理分支和 worktree | [原地创建工作分支](skills/git-repository-workflows/references/worktree.md#已有-checkout-原地建分支)、[基线同步](skills/git-repository-workflows/references/worktree-base-sync.md)、[冲突恢复](skills/git-repository-workflows/references/worktree-recovery.md) |
 | 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/hooks/git-commit.md) |
 | 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/github-issues-and-pull-requests/references/github.md) |
@@ -52,49 +94,54 @@
 | 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 | 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
 
-## 构建与安装 MCP Server
+## 构建与升级
 
-仓库根目录的 [`dev-agent-toolkit-helper`](dev-agent-toolkit-helper) 是随源码提供的 Bash 脚本。先选命令组 `mcp` 或 `skills`，再写动作和选项。在命令组或动作后加 `--help` 可查看对应帮助。从其他目录运行时，使用脚本的绝对路径。
+[仓库助手](dev-agent-toolkit-helper)沿用 `mcp build` 和 `mcp install`。构建脚本使用 [dev-toolkits-cli](packages/dev-toolkits-cli/pyproject.toml) 在 `dist/` 生成一个 sdist 和一个 wheel。默认安装 `dev_toolkits_cli-<版本>-py3-none-any.whl`，其中包括两个程序、共享模块和八个 Skill 的只读快照。指定其他 wheel 时把路径放在安装选项之后。重装同版本先核对命令归属，再使用 `mcp install --force`。
 
-按[首次安装](#首次安装)第 3 步构建和安装。`mcp build` 调用 `scripts/build.sh` 构建 [uv 工作区](packages/pyproject.toml)中的 [mcp-server-cli](packages/mcp-server-cli/pyproject.toml)，将 sdist 和 wheel 写入 `dist/`。`mcp install` 默认选取当前版本的 `mcp_server_cli-<版本>-py3-none-any.whl`。重装同版本用 `mcp install --force`，指定其他 wheel 时把文件路径放在安装选项之后。
+从旧版迁移时，发行包 `mcp-server-cli` 改为 `dev-toolkits-cli`。将客户端启动路径从旧命令 `dev-agent-toolkit-tools` 改为 `dev-toolkits-mcp-server-cli`，同步更新引用该注册项的脚本、权限规则与服务名校验。已有客户端可保留自定义注册 ID。用新连接核对握手标识和构建信息，旧连接或旧安装不会自动切换。新包不提供旧命令别名。
 
-uv 工具清单中的发行包名是 `mcp-server-cli`。从旧版升级时，若原来的 `dev-agent-toolkit-tools` 已占用同名命令，确认该命令属于本项目后再用 `mcp install --force` 更新。客户端仍使用原来的命令路径和服务 ID。
-
-升级后，`uv tool list --show-paths` 可能同时列出新旧两个发行包，并显示同一个命令路径。核对该路径最终指向 `mcp-server-cli` 环境，再通过客户端新连接调用 `get_mcp_server_build_info` 确认实际运行的构建。新旧发行包的版本号可能相同。
-
-wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解析第三方依赖，仅安装 `dev-agent-toolkit-tools` 一个命令。用 `--help` 查看启动选项，`--version` 查看安装版本。注册 MCP 服务时将参数列表留空。升级服务端会更新内置快照，保留已独立安装的 Skill。详见[项目工具合同](skills/local-mcp-tools/hooks/install-tooling.md)。
+独立安装的 Skill 与 wheel 分别更新。详见[项目工具合同](skills/local-mcp-tools/hooks/install-tooling.md)。
 
 ## 通过 MCP 读取 Skill
 
 使用支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端，确认 `server info` 显示协议版本 `2026-07-28`、`resources` 和 `extensions["io.modelcontextprotocol/skills"].directoryRead: true`。首次使用时只列举一次。根据名称和描述选择入口，清单中已有有效条目时直接读正文。例如，以下两次请求即可查到本地工具用法。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/list'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/read --json "$1"' _ '{"uri":"skill://local-mcp-tools/SKILL.md"}'
+/bin/bash -c '# 读取服务发布的 Skill 清单
+exec mcp-client-cli request dev-toolkits-mcp-server-cli skills/list'
+/bin/bash -c '# 按 URI 获取独立入口
+exec mcp-client-cli request dev-toolkits-mcp-server-cli resources/read --json "$1"' _ '{"uri":"skill://local-mcp-tools/SKILL.md"}'
 ```
 
 已知入口但没有有效条目时用 `skills/get` 代替全量列举。需要浏览时才读目录，目录 URI 末尾不加斜杠。工具名已知时可直接用 `tools/schema`。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/get --json "$1"' _ '{"uri":"skill://git-repository-workflows/SKILL.md"}'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools resources/directory/read --json "$1"' _ '{"uri":"skill://git-repository-workflows/hooks"}'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools tools/schema --json "$1"' _ '{"name":"check_staged_changes"}'
+/bin/bash -c '# 查询指定入口的清单
+exec mcp-client-cli request dev-toolkits-mcp-server-cli skills/get --json "$1"' _ '{"uri":"skill://git-repository-workflows/SKILL.md"}'
+/bin/bash -c '# 列举指定目录内的参考资料
+exec mcp-client-cli request dev-toolkits-mcp-server-cli resources/directory/read --json "$1"' _ '{"uri":"skill://git-repository-workflows/hooks"}'
+/bin/bash -c '# 按方法名查询参数
+exec mcp-client-cli request dev-toolkits-mcp-server-cli tools/schema --json "$1"' _ '{"name":"check_staged_changes"}'
 ```
 
-服务端一页返回七个条目，每项含完整 YAML 元数据、按 URI 排序的清单、原始字节数和 SHA-256。`resources/list` 仅列出入口。每个 Skill 自带适用条件和资料。依照返回的 TTL 和缓存范围，按来源与 URI 去重，向同一服务请求并核对摘要。相对链接从当前资源所在目录解析，再选择清单中的 URI。正文均为文本，含 GitHub 草稿脚本。阅读不等于启用、安装、授权或执行。
+服务端一页返回八个条目，每项含完整 YAML 元数据、按 URI 排序的清单、原始字节数和 SHA-256。`resources/list` 仅列出入口。每个 Skill 自带适用条件和资料。依照返回的 TTL 和缓存范围，按来源与 URI 去重，向同一服务请求并核对摘要。相对链接从当前资源所在目录解析，再选择清单中的 URI。正文均为文本，含 GitHub 草稿脚本。阅读不等于启用、安装、授权或执行。
 
 已选定多个入口，且请求彼此独立时可用 `batch` 共用连接。以下示例只取 Git 与 GitHub 的入口。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli batch dev-agent-toolkit-tools --json "$1"' _ '[{"method":"resources/read","params":{"uri":"skill://git-repository-workflows/SKILL.md"}},{"method":"resources/read","params":{"uri":"skill://github-issues-and-pull-requests/SKILL.md"}}]'
+/bin/bash -c '# 批量读取 Git 与 GitHub 两个入口
+exec mcp-client-cli batch dev-toolkits-mcp-server-cli --json "$1"' _ '[{"method":"resources/read","params":{"uri":"skill://git-repository-workflows/SKILL.md"}},{"method":"resources/read","params":{"uri":"skill://github-issues-and-pull-requests/SKILL.md"}}]'
 ```
 
 分页或多轮操作用同一会话。将示例中的 `SESSION_ID` 换成打开时返回的 ID。在返回 `nextCursor` 时，将其原样放入下一次请求的 `cursor`，空字符串也要传递。结束或出错时关闭会话。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli session open dev-agent-toolkit-tools'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools skills/list --session "$1"' _ 'SESSION_ID'
-/bin/bash -c 'exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
+/bin/bash -c '# 打开新服务会话，保留实际会话标识
+exec mcp-client-cli session open dev-toolkits-mcp-server-cli'
+/bin/bash -c '# 读取服务发布的 Skill 清单
+exec mcp-client-cli request dev-toolkits-mcp-server-cli skills/list --session "$1"' _ 'SESSION_ID'
+/bin/bash -c '# 用打开时返回的标识关闭本次会话
+exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
 ```
 
 ## 独立 MCP Client
@@ -119,9 +166,9 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 
 ## 独立安装 Skill
 
-本地文件与服务端内置快照分别更新。默认目录为 `~/.agents/skills/dev-agent-toolkit/<name>/`。父级 `SKILL.md` 只介绍项目并链接已安装的子 Skill。宿主可直接加载每个子目录的 `SKILL.md`，从该目录读取 Hook、参考文档和其他资源。MCP 仍只发布七个独立入口。
+本地文件与服务端内置快照分别更新。默认目录为 `~/.agents/skills/dev-agent-toolkit/<name>/`。父级 `SKILL.md` 只介绍项目并链接已安装的子 Skill。宿主可直接加载每个子目录的 `SKILL.md`，从该目录读取 Hook、参考文档和其他资源。MCP 发布八个独立入口。
 
-无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择一项，其他子目录保持原样。显式指定 `--target` 时，传入仓库外单个 Skill 的完整目标目录，脚本不会追加目录名或写入父级导航。预览、安装、查看和更新时使用同一名称和路径。
+本地 CLI 指令可用 `--name local-cli-tools` 单独安装。无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择一项，其他子目录保持原样。显式指定 `--target` 时，传入仓库外单个 Skill 的完整目标目录，脚本不会追加目录名或写入父级导航。预览、安装、查看和更新时使用同一名称和路径。
 
 ```bash
 /bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows --dry-run
@@ -131,7 +178,7 @@ wheel 包含全部内部模块和构建时的 Skill 快照。安装时由 uv 解
 /bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows
 ```
 
-要一次安装全部七个子 Skill，在首次安装时使用 `--all`，不能与 `--name` 或 `--target` 合用。
+要一次安装全部八个子 Skill，在首次安装时使用 `--all`，不能与 `--name` 或 `--target` 合用。
 
 ```bash
 /bin/bash ./dev-agent-toolkit-helper skills install --all --dry-run

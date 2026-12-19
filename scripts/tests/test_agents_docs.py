@@ -60,7 +60,13 @@ class AgentsDocsTests(unittest.TestCase):
         ):
             for document in ROOT.glob(pattern):
                 with self.subTest(document=document.relative_to(ROOT)):
-                    self.assertNotRegex(document.read_text(), r"(?ai)\b(?:Codex|Pi)\b")
+                    text = document.read_text()
+                    if document.parent == ROOT / "skills/local-cli-tools/references":
+                        # 原文中的协议 URI 和默认主题名是固定输入值。
+                        text = text.replace("codex://threads/", "").replace(
+                            "codex-sessions", ""
+                        )
+                    self.assertNotRegex(text, r"(?ai)\b(?:Codex|Pi)\b")
 
     def test_agents_directory_links(self) -> None:
         documents = sorted((ROOT / ".agents").rglob("*.md"))

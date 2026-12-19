@@ -4,7 +4,14 @@
 
 Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以沿用现有工作流程，在不同项目中复用开发指南和工具。
 
-一个 MCP Server 发布七个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择，直接读取所需入口。查本地 MCP 用法时，读取 `skill://local-mcp-tools/SKILL.md` 即可。详见[客户端示例](INSTALL.md#通过-mcp-读取-skill)和[入口对照与实测](docs/skills.md)。
+[构建并安装一次](INSTALL.md#首次安装)即可使用两个命令。它们共享 48 个工具的方法、参数和业务结果。
+
+| 命令 | 用途 |
+|---|---|
+| [`dev-toolkits-cli`](INSTALL.md#纯本地-cli) | 直接按方法名调用，组合文本和 JSON 参数，接收 Shell 管道输入。无需 MCP 客户端或服务注册。 |
+| [`dev-toolkits-mcp-server-cli`](INSTALL.md#通过-mcp-读取-skill) | 无参数启动 MCP stdio 服务，握手标识与命令同名，供 MCP 客户端发现、调用工具和读取 Skill。 |
+
+MCP Server 发布八个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择。CLI 和 MCP 的使用说明分别见 `skill://local-cli-tools/SKILL.md` 和 `skill://local-mcp-tools/SKILL.md`。详见[入口对照与实测](docs/skills.md)。
 
 [本地安装](INSTALL.md#独立安装-skill)将所选 Skill 放在 `~/.agents/skills/dev-agent-toolkit/` 下。父级 `SKILL.md` 仅提供简介和导航，每个子目录都有完整的操作指令和配套资源，可直接加载。
 
@@ -12,8 +19,9 @@ Dev Agent Toolkit 是面向 Code Agent 的通用开发工具包。团队可以�
 
 | 独立 Skill | 何时选择 | 直接查阅 |
 |---|---|---|
+| [`local-cli-tools`](skills/local-cli-tools/SKILL.md) | 本地直接调用工具、向字段传递管道数据，按任务查阅 48 个方法的原文与参数。 | [命令与管道](skills/local-cli-tools/hooks/local-cli.md) |
 | [`local-mcp-tools`](skills/local-mcp-tools/SKILL.md) | 发现和调用本地 MCP 工具，管理 Toolkit、Skill 和 MCP 的安装与更新。 | [install-skill](skills/local-mcp-tools/hooks/install-skill.md)、[install-tooling](skills/local-mcp-tools/hooks/install-tooling.md)、[updated-local-mcp](skills/local-mcp-tools/hooks/updated-local-mcp.md) |
-| [`git-repository-workflows`](skills/git-repository-workflows/SKILL.md) | 检查分支和暂存改动，创建 Git 提交，管理工作树并处理同步与冲突。 | [git-commit](skills/git-repository-workflows/hooks/git-commit.md)、[worktree](skills/git-repository-workflows/hooks/worktree.md) |
+| [`git-repository-workflows`](skills/git-repository-workflows/SKILL.md) | 编写或审计提交命令，检查分支和暂存改动，分批提交，管理工作树并处理同步与冲突。 | [git-commit](skills/git-repository-workflows/hooks/git-commit.md)、[worktree](skills/git-repository-workflows/hooks/worktree.md) |
 | [`github-issues-and-pull-requests`](skills/github-issues-and-pull-requests/SKILL.md) | 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。 | [github-delivery](skills/github-issues-and-pull-requests/hooks/github-delivery.md) |
 | [`code-analysis-and-editing`](skills/code-analysis-and-editing/SKILL.md) | 追踪调用与数据流，理解代码、文档与依赖，修改项目文件并验证页面。 | [code-understanding](skills/code-analysis-and-editing/hooks/code-understanding.md)、[project-change](skills/code-analysis-and-editing/hooks/project-change.md) |
 | [`shell-commands-and-runtimes`](skills/shell-commands-and-runtimes/SKILL.md) | 准备 Shell、Python、Node.js 和 Modal 环境，执行命令、格式化和静态检查。 | [environment](skills/shell-commands-and-runtimes/hooks/environment.md) |
