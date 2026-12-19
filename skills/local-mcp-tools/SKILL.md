@@ -7,12 +7,15 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 
 用 `registry list` 查服务 ID。仅在需要确认启动配置时用 `registry get` 读取登记详情，避免展示敏感参数。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
 
-需要核实服务构建时，在项目根目录按需查询。
+Toolkit 的 MCP 启动命令和握手标识均为 `dev-toolkits-mcp-server-cli`。核实服务构建时，用实际登记的 ID 替换示例中的同名 ID。
 
 ```bash
-/bin/bash -c 'exec mcp-client-cli registry list'
-/bin/bash -c 'exec mcp-client-cli request dev-agent-toolkit-tools tools/schema --json "$1"' _ '{"name":"get_mcp_server_build_info"}'
-/bin/bash -c 'exec mcp-client-cli call dev-agent-toolkit-tools get_mcp_server_build_info'
+/bin/bash -c '# 查找实际登记的服务
+exec mcp-client-cli registry list'
+/bin/bash -c '# 核对构建信息方法的参数
+exec mcp-client-cli request dev-toolkits-mcp-server-cli tools/schema --json "$1"' _ '{"name":"get_mcp_server_build_info"}'
+/bin/bash -c '# 读取实际服务的版本和构建提交
+exec mcp-client-cli call dev-toolkits-mcp-server-cli get_mcp_server_build_info'
 ```
 
 字符串用 `--arg NAME VALUE`，其他结构用 `--json`、`--stdin` 或 `--file`。检查工具注解和权限，从 `result.structuredContent` 或 `result.content` 核实结果。GitHub 工具使用已授权的 `gh`。
@@ -28,6 +31,8 @@ description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill
 ## 适用条件
 
 按动作与资源状态组合所有适用 Hook，核对进入、执行、离开和重新进入条件。区分未查、不适用和通过，变化后只重查受影响条件。读取不代表启用或授权。MCP 相对链接从当前文件解析、去锚点，限同服务本 Skill 清单内的 URI，核对摘要。
+
+直接调用或传管道数据时用 `dev-toolkits-cli` 和 `local-cli-tools` 的指令，核对标准输出中的业务字段。使用 MCP 时按下节执行。遵守用户指定的入口和授权范围，禁止换入口绕过失败。
 
 ## 项目 MCP 调用
 

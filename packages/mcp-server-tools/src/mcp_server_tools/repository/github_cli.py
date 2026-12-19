@@ -189,7 +189,7 @@ def _read_markdown_body(body_file: str) -> str:
 
 def _temporary_body_file(body: str) -> tuple[tempfile.TemporaryDirectory[str], str]:
     """Pass the checked body to gh even if the source draft changes."""
-    directory = tempfile.TemporaryDirectory(prefix="dev-agent-toolkit-tools-")
+    directory = tempfile.TemporaryDirectory(prefix="dev-toolkits-cli-")
     path = Path(directory.name) / "body.md"
     path.write_bytes(body.encode("utf-8"))
     return directory, str(path)

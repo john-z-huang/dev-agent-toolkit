@@ -1,7 +1,7 @@
 [project]
-name = "mcp-server-cli"
-version = "0.5.1"
-description = "Dev Agent Toolkit MCP stdio server"
+name = "dev-toolkits-cli"
+version = "0.6.0"
+description = "Dev Agent Toolkit local CLI and MCP stdio server"
 requires-python = ">=3.11"
 dependencies = [
     "anyio>=4,<5",
@@ -17,7 +17,8 @@ dependencies = [
 Repository = "https://github.com/john-z-huang/dev-agent-toolkit"
 
 [project.scripts]
-dev-agent-toolkit-tools = "mcp_server_cli:main"
+dev-toolkits-cli = "dev_toolkits_cli:main"
+dev-toolkits-mcp-server-cli = "dev_toolkits_mcp_server_cli:main"
 
 # The CLI ships the internal libraries inside its wheel. Only workspace development
 # needs them as separate distributions.
@@ -36,7 +37,8 @@ dev-mode-dirs = [
     "../mcp-server-protocol-impl/src",
 ]
 packages = [
-    "src/mcp_server_cli",
+    "src/dev_toolkits_cli",
+    "src/dev_toolkits_mcp_server_cli",
     "src/mcp_server_register",
     "src/mcp_server_tools",
     "src/mcp_server_protocol_impl",

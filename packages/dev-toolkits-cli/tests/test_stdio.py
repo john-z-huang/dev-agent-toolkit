@@ -23,14 +23,14 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 class StdioTests(MCPTestCase):
     async def test_local_mcp_bridge_discovers_and_calls_fresh_stdio(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            prefix = Path(temporary) / "mcp-server-cli"
-            executable = prefix / "bin" / "dev-agent-toolkit-tools"
+            prefix = Path(temporary) / "dev-toolkits-cli"
+            executable = prefix / "bin" / "dev-toolkits-mcp-server-cli"
             executable.parent.mkdir(parents=True)
             (prefix / "uv-receipt.toml").touch()
             executable.write_text(
                 "#!/bin/bash\n"
                 f"cd -- {shlex.quote(str(WORKSPACE))} || exit 1\n"
-                f"exec {shlex.quote(sys.executable)} -m mcp_server_cli\n"
+                f"exec {shlex.quote(sys.executable)} -m dev_toolkits_mcp_server_cli\n"
             )
             executable.chmod(0o700)
             with patch.object(local_mcp, "sys", SimpleNamespace(prefix=str(prefix))):
@@ -71,7 +71,7 @@ class StdioTests(MCPTestCase):
     async def test_discovers_environment_names_in_both_stdio_protocols(self) -> None:
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "mcp_server_cli"],
+            args=["-m", "dev_toolkits_mcp_server_cli"],
             cwd=WORKSPACE,
         )
         for mode in ("auto", "legacy"):
@@ -113,13 +113,13 @@ class StdioTests(MCPTestCase):
 
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "mcp_server_cli"],
+            args=["-m", "dev_toolkits_mcp_server_cli"],
             cwd=WORKSPACE,
             env={},
         )
         async with asyncio.timeout(20), Client(params) as client:
             instructions = client.instructions
-            self.assertEqual(client.server_info.name, "dev_agent_toolkit")
+            self.assertEqual(client.server_info.name, "dev-toolkits-mcp-server-cli")
             self.assertIn(CLI_FALLBACK_DESCRIPTION, instructions)
             self.assertEqual(instructions.count(OPENAI_NETWORK_DESCRIPTION), 1)
             for phrase in (
@@ -346,7 +346,7 @@ class StdioTests(MCPTestCase):
     async def test_real_stdio_initialize_and_search_discovery(self):
         params = StdioServerParameters(
             command=sys.executable,
-            args=["-m", "mcp_server_cli"],
+            args=["-m", "dev_toolkits_mcp_server_cli"],
             cwd=WORKSPACE,
             env={},
         )

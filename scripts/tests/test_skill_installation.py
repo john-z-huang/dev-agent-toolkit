@@ -66,9 +66,22 @@ class SkillInstallationTests(unittest.TestCase):
         self.manage("install", dry_run=True)
         self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_legacy_owner_migrates_on_update_only(self):
+        self.manage("install")
+        marker = self.target / service.MARKER
+        manifest = json.loads(marker.read_bytes())
+        manifest["owner"] = "dev-agent-toolkit-tools"
+        marker.write_bytes(service._manifest_bytes(manifest))
+        self.assertEqual(self.manage("show")["status"], "installed")
+        self.manage("update", dry_run=True)
+        self.assertEqual(json.loads(marker.read_bytes()), manifest)
+        self.assertEqual(self.manage("update")["status"], "updated")
+        self.assertEqual(json.loads(marker.read_bytes())["owner"], "dev-toolkits-cli")
+        self.assertEqual(self.manage("update")["status"], "unchanged")
+
     def test_checkout_install_and_update_use_current_source(self):
         checkout = self.root / "checkout"
-        project = checkout / "packages" / "mcp-server-cli"
+        project = checkout / "packages" / "dev-toolkits-cli"
         source = checkout / "skills" / service.SKILL
         project.mkdir(parents=True)
         source.mkdir(parents=True)
@@ -121,7 +134,7 @@ class SkillInstallationTests(unittest.TestCase):
                 )["skills"]
 
             preview = all_skills("install", True)
-            self.assertEqual(len(preview), 7)
+            self.assertEqual(len(preview), 8)
             self.assertEqual(preview[0]["replace_directory"], str(root))
             self.assertEqual(service._snapshot(root), before)
             self.assertEqual(list(base.iterdir()), [root])

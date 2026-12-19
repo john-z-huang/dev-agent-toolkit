@@ -13,9 +13,16 @@ SKILL_NAMES = (
     "shell-commands-and-runtimes",
     "api-input-review-and-content-generation",
     "session-history-and-memory",
+    "local-cli-tools",
 )
 
-GITHUB_SCRIPTS = {"scripts/github_draft.py", "scripts/validate_github_draft.py"}
+SKILL_SCRIPTS = {
+    "github-issues-and-pull-requests": {
+        "scripts/github_draft.py",
+        "scripts/validate_github_draft.py",
+    },
+    "git-repository-workflows": {"scripts/commit-review.sh"},
+}
 
 
 def skill_files(root: Path) -> dict[str, dict[str, Path]]:
@@ -36,8 +43,6 @@ def _files(root: Path) -> dict[str, Path]:
         if not path.is_file() or any(part.startswith(".") for part in relative.parts):
             continue
         name = relative.as_posix()
-        if path.suffix == ".md" or (
-            root.name == "github-issues-and-pull-requests" and name in GITHUB_SCRIPTS
-        ):
+        if path.suffix == ".md" or name in SKILL_SCRIPTS.get(root.name, ()):
             files[name] = path
     return files

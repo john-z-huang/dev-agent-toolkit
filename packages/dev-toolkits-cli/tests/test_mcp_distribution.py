@@ -2,6 +2,7 @@
 
 import asyncio
 import configparser
+import json
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from .test_skills_stdio import SOURCE, check_snapshot
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = {
-    "mcp-server-cli": "mcp_server_cli",
+    "dev-toolkits-cli": "dev_toolkits_cli",
     "mcp-server-register": "mcp_server_register",
     "mcp-server-tools": "mcp_server_tools",
     "mcp-server-protocol-impl": "mcp_server_protocol_impl",
@@ -28,16 +29,16 @@ PACKAGES = {
 class MCPDistributionTests(unittest.TestCase):
     def test_cli_options_do_not_start_stdio(self):
         project = tomllib.loads(
-            (ROOT / "packages/mcp-server-cli/pyproject.toml").read_text()
+            (ROOT / "packages/dev-toolkits-cli/pyproject.toml").read_text()
         )["project"]
         for argument, code, expected in (
             ("--help", 0, "--version"),
-            ("--version", 0, f"dev-agent-toolkit-tools {project['version']}"),
+            ("--version", 0, f"dev-toolkits-mcp-server-cli {project['version']}"),
             ("skills", 2, "skills"),
         ):
             with self.subTest(argument=argument):
                 result = subprocess.run(
-                    [sys.executable, "-m", "mcp_server_cli", argument],
+                    [sys.executable, "-m", "dev_toolkits_mcp_server_cli", argument],
                     stdin=subprocess.DEVNULL,
                     capture_output=True,
                     text=True,
@@ -124,7 +125,7 @@ class MCPDistributionTests(unittest.TestCase):
             with tarfile.open(sdist) as archive:
                 names = {name.partition("/")[2] for name in archive.getnames()}
                 self.assertIn("git-commit.txt", names)
-                for module in PACKAGES.values():
+                for module in (*PACKAGES.values(), "dev_toolkits_mcp_server_cli"):
                     self.assertIn(f"src/{module}/__init__.py", names)
                 self.assertTrue({"src/" + name for name in snapshot} <= names)
                 self.assertFalse(
@@ -162,16 +163,22 @@ class MCPDistributionTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     dict(entry_points["console_scripts"]),
-                    {"dev-agent-toolkit-tools": "mcp_server_cli:main"},
+                    {
+                        "dev-toolkits-cli": "dev_toolkits_cli:main",
+                        "dev-toolkits-mcp-server-cli": "dev_toolkits_mcp_server_cli:main",
+                    },
                 )
                 metadata = archive.read(info + "METADATA").decode()
-                self.assertIn("Name: mcp-server-cli\n", metadata)
+                self.assertIn("Name: dev-toolkits-cli\n", metadata)
                 for member in PACKAGES:
                     self.assertNotIn(f"Requires-Dist: {member}", metadata)
                 expected = set(snapshot)
                 for name, path in snapshot.items():
                     self.assertEqual(archive.read(name), path.read_bytes())
-                for member, module in PACKAGES.items():
+                for member, module in (
+                    *PACKAGES.items(),
+                    ("dev-toolkits-cli", "dev_toolkits_mcp_server_cli"),
+                ):
                     src = package / member / "src"
                     for path in (src / module).rglob("*"):
                         if path.suffix in {".py", ".json"}:
@@ -206,9 +213,16 @@ class MCPDistributionTests(unittest.TestCase):
                 str(wheel),
             )
             server = StdioServerParameters(
-                command=str(bin_dir / "dev-agent-toolkit-tools"),
+                command=str(bin_dir / "dev-toolkits-mcp-server-cli"),
                 cwd=home,
                 env={"HOME": str(home), "PYTHONPATH": "", "PYTHONNOUSERSITE": "1"},
+            )
+            local = str(bin_dir / "dev-toolkits-cli")
+            self.assertEqual(len(json.loads(run(local, "list"))), 48)
+            info = json.loads(run(local, "call", "get_mcp_server_build_info"))
+            self.assertEqual(info["git_commit"], commit)
+            self.assertEqual(
+                run(local, "--version"), f"dev-toolkits-cli {info['server_version']}"
             )
             asyncio.run(check_snapshot(self, server, source, set(snapshot.values())))
 
@@ -222,7 +236,7 @@ class MCPDistributionTests(unittest.TestCase):
         }
         for member, config in projects.items():
             self.assertEqual(config["name"], member)
-        project = projects.pop("mcp-server-cli")
+        project = projects.pop("dev-toolkits-cli")
         internal = {member["name"] for member in projects.values()}
         for name, member in projects.items():
             self.assertNotIn("scripts", member)

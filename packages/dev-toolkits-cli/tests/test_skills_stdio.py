@@ -17,7 +17,7 @@ SOURCE = Path(__file__).resolve().parents[3] / "skills"
 ROOT = "skill://local-mcp-tools"
 ENTRY = f"{ROOT}/SKILL.md"
 SOURCE_SERVER = StdioServerParameters(
-    command=sys.executable, args=["-m", "mcp_server_cli"]
+    command=sys.executable, args=["-m", "dev_toolkits_mcp_server_cli"]
 )
 
 
@@ -34,10 +34,11 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             p
             for entry in source.glob("*/SKILL.md")
             for p in entry.parent.rglob("*")
-            if p.is_file() and p.suffix in {".md", ".py"}
+            if p.is_file() and p.suffix in {".md", ".py", ".sh"}
         }
     async with asyncio.timeout(30), Client(server, cache=None) as client:
         test.assertEqual(client.protocol_version, "2026-07-28")
+        test.assertEqual(client.server_info.name, "dev-toolkits-mcp-server-cli")
         capabilities = client.server_capabilities
         test.assertIsNotNone(capabilities.resources)
         test.assertIs(
@@ -61,7 +62,8 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             f"skill://{entry.parent.name}/SKILL.md"
             for entry in source.glob("*/SKILL.md")
         }
-        test.assertEqual(len(expected), 7)
+        test.assertEqual(len(expected), 8)
+        test.assertIn("skill://local-cli-tools/SKILL.md", expected)
         test.assertCountEqual([s["uri"] for s in skills], expected)
         test.assertEqual(set(entries), expected)
         for skill in skills:
@@ -159,6 +161,7 @@ class SkillsStdioTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_legacy_tools_only(self):
         async with Client(SOURCE_SERVER, mode="legacy") as client:
+            self.assertEqual(client.server_info.name, "dev-toolkits-mcp-server-cli")
             self.assertEqual(len((await client.list_tools()).tools), 48)
             self.assertFalse(
                 (await client.call_tool("get_mcp_server_build_info")).is_error
