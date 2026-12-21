@@ -1,5 +1,6 @@
 """Bind the public Python handlers directly, without an MCP server or transport."""
 
+import asyncio
 import inspect
 from dataclasses import dataclass
 from typing import get_type_hints
@@ -64,7 +65,12 @@ class LocalTool:
             raise InputError("invalid_arguments") from None
         # 只展开顶层字段，保留函数所需的嵌套模型与默认值。
         kwargs = {key: getattr(inputs, key) for key in self.inputs.model_fields}
-        result = self.tool.service(**kwargs)
+        # 同步工具可能用 asyncio.run 校验提交快照，不能在 CLI 事件循环中直接执行。
+        service = self.tool.service
+        if inspect.iscoroutinefunction(service):
+            result = service(**kwargs)
+        else:
+            result = await asyncio.to_thread(service, **kwargs)
         if inspect.isawaitable(result):
             result = await result
         validated = self.output.validate_python(result, by_alias=True, by_name=True)
