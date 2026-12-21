@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-在本机，终端工具的 `shell` 每次设为 `/bin/bash`。按[合成示例](#合成示例)将整段 Bash 正文用 `<<'BASH'` 传入，不要把带引号的 JSON、筛选表达式或正文再套进 `bash -c`。使用 `-s --` 时，首个参数是 `"$1"`，不放 `_`。Bash 从 here-document 读取代码，CLI 从正文中的管道或文件读取业务数据。
+在本机，终端工具的 `shell` 每次设为 `/bin/bash`。按[管道示例](#管道示例)将整段 Bash 正文用 `<<'BASH'` 传入，不要把带引号的 JSON、筛选表达式或正文再套进 `bash -c`。使用 `-s --` 时，首个参数是 `"$1"`，不放 `_`。Bash 从 here-document 读取代码，CLI 从正文中的管道或文件读取业务数据。
 
 在 `call 工具名` 后组合以下选项。输入是方法本身的参数。省略可选字段沿用默认值，显式空值用 JSON 的 `null`。参数名区分大小写。
 
@@ -40,15 +40,15 @@
 
 审阅库已保留完整文本和快照，不重新解码、拼装或重复打印。没有采用该库时也须保留原始 JSON 值。每次交互确认单独从 `/dev/tty` 读取，无法交互时停止。Bash 和内嵌 jq 分别写中文注释，分支和错误检查分行写。
 
-### 合成示例
+### 管道示例
 
-以下示例用合成数据定制摘要问题和多行模板。预期返回原模板和问题，且没有读取历史或写入 Memory。第一个参数是 JSON，随后两个参数分别是一行模板。用 `printf` 明确给每行加一个换行。已有完整原文时用 `printf '%s'` 或从文件重定向，避免多加换行。
+在仓库根目录执行以下只读查询。路径从位置参数传入，`printf '%s'` 不追加换行。`--stdin` 保留原文中的所有换行。成功时核对 `ok=true`、`repo_path` 和 `worktrees`。
 
 ```bash
-/bin/bash -s -- '{"custom_questions":["验证了什么？"]}' '结果' '待核实' <<'BASH'
-# 检查两端退出状态，问题用位置参数，模板从管道读取
+/bin/bash -s -- "$PWD" <<'BASH'
+# 在仓库根目录执行，原样传入绝对路径，不追加换行
 set -o pipefail
-printf '%s\n' "$2" "$3" | dev-toolkits-cli call get_codex_session_summary_guidance --json "$1" --stdin custom_template
+printf '%s' "$1" | dev-toolkits-cli call list_repository_worktrees --stdin repo_path
 BASH
 ```
 
