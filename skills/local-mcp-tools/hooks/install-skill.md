@@ -1,4 +1,4 @@
-# 安装与更新 dev-agent-toolkit Skill
+# 安装与更新 Dev Toolkits 的 Skill
 
 ## 进入条件
 

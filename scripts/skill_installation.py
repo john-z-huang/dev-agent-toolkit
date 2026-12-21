@@ -385,8 +385,8 @@ def _write_navigation(root: Path) -> bool:
         and (root / name / "SKILL.md").is_file()
     ]
     content = (
-        f"---\nname: {TOOLKIT}\ndescription: 查看本地已安装的 Dev Agent Toolkit 子 Skill 和入口。\n---\n\n"
-        "# Dev Agent Toolkit\n\n"
+        f"---\nname: {TOOLKIT}\ndescription: 查看本地已安装的 Dev Toolkits 子 Skill 和入口。\n---\n\n"
+        "# Dev Toolkits\n\n"
         "每个子 Skill 都可以独立使用。按任务直接打开对应入口，查看操作指令和参考资料。\n\n"
         + "".join(links)
     ).encode()

@@ -7,7 +7,6 @@
 - [八个独立入口](../README.md#按任务选择-skill)位于 `skills/<name>/SKILL.md`。按需选择同目录的 `hooks/` 和 `references/`。
 - 公共条件、恢复和交付只编辑 `skills/_shared/`。改动后从仓库根运行 `/bin/bash -c 'uv run --project packages --offline --locked -- python scripts/sync_skill_contracts.py'`，将生成的入口尾部及两个 Hook 与源文件一起交付。
 - [`packages/`](../packages/pyproject.toml) 是 uv 工作区，包含 CLI、服务注册、工具实现和 MCP 协议实现四个成员。
-- `archive/mcp-server-ts/`：已归档且不再支持的历史 TypeScript MCP 实现；其历史说明见该目录的 [`README.md`](../archive/mcp-server-ts/README.md)。
 - `scripts/`：构建、Skill 管理脚本和供标准 Git Hook 集成使用的可移植校验资产；`.githooks/`：Hook 入口。
 - `.agents/`：本目录，仅用于开发和维护本仓库，不随发行包交付。
 

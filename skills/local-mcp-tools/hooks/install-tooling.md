@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-先确认目标项目。服务端使用 Toolkit 仓库，客户端使用 [mcp-client-cli](https://github.com/john-z-huang/mcp-client-cli) 仓库。核对源码 checkout、目标项目的 `pyproject.toml` 版本及 `uv tool dir --bin` 对应的安装环境。构建写入仓库的 `dist/`，安装写入 uv tool 环境。构建或解析依赖可能联网。在源码根目录按目标项目选择命令。
+先确认目标项目。本地 CLI 和服务端使用 [dev-toolkits](https://github.com/john-z-huang/dev-toolkits) 仓库，客户端使用 [mcp-client-cli](https://github.com/john-z-huang/mcp-client-cli) 仓库。核对源码 checkout、目标项目的 `pyproject.toml` 版本及 `uv tool dir --bin` 对应的安装环境。构建写入仓库的 `dist/`，安装写入 uv tool 环境。构建或解析依赖可能联网。在源码根目录按目标项目选择命令。
 
 ### 本地 CLI 与 MCP Server
 

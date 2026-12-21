@@ -1,7 +1,7 @@
 [project]
 name = "dev-toolkits-cli"
 version = "0.6.0"
-description = "Dev Agent Toolkit local CLI and MCP stdio server"
+description = "Dev Toolkits local CLI and MCP stdio server"
 requires-python = ">=3.11"
 dependencies = [
     "anyio>=4,<5",
@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/john-z-huang/dev-agent-toolkit"
+Repository = "https://github.com/john-z-huang/dev-toolkits"
 
 [project.scripts]
 dev-toolkits-cli = "dev_toolkits_cli:main"

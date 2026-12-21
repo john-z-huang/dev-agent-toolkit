@@ -107,4 +107,4 @@ here-document 通过标准输入提供源码。脚本还需要从标准输入读
 
 ## 依据
 
-本规则迁自本机全局 `AGENTS.md` 的 Shell 章节，迁移范围与验收要求见 [Issue #64](https://github.com/john-z-huang/dev-workflow-standards/issues/64)。
+本规则迁自本机全局 `AGENTS.md` 的 Shell 章节，迁移范围与验收要求见 [Issue #64](https://github.com/john-z-huang/dev-toolkits/issues/64)。
