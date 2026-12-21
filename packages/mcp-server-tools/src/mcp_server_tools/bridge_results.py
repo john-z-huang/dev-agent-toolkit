@@ -4,25 +4,12 @@ from typing import Annotated, Literal, NotRequired
 
 from pydantic import Field, JsonValue
 
-from .memory.results import SummaryGuidance
 from .results import BuildInfoResult, Record
 from .worktree.results import ListWorktreesResult
 
 
-class WorktreeArguments(Record):
+class BridgeArguments(Record, total=False):
     repo_path: Annotated[str, Field(description="待查询 worktree 所属仓库的绝对路径。")]
-
-
-class GuidanceArguments(Record, total=False):
-    custom_questions: Annotated[
-        list[str] | None, Field(description="替代默认问题的自定义问题列表。")
-    ]
-    custom_template: Annotated[
-        str | None, Field(description="替代默认摘要模板的文本。")
-    ]
-
-
-BridgeArguments = WorktreeArguments | GuidanceArguments
 
 
 class LocalAnnotations(Record):
@@ -52,7 +39,7 @@ class LocalCall(Record):
     resultType: Literal["complete"]
     isError: Literal[False]
     content: Annotated[list[JsonValue], Field(max_length=0)]
-    structuredContent: BuildInfoResult | SummaryGuidance | ListWorktreesResult
+    structuredContent: BuildInfoResult | ListWorktreesResult
     _meta: NotRequired[dict[str, JsonValue]]
 
 

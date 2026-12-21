@@ -686,7 +686,7 @@ class ApiOutboundBoundaryTests(unittest.IsolatedAsyncioTestCase):
             api_input_review._input_hash(
                 first_audit["purpose"], first_audit["content"]
             ),
-            "66a4545302cc1d47d5546aa562eea3f5702134edd0ff6096488233e9c5ec3907",
+            "273dc6c017d0e98cb526028bce733114ebac8f6e0225552b6ff6cbcda9a45b3e",
         )
 
         second_audit = json.loads(policy_calls[1]["input"][0]["content"])

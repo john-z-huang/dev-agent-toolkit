@@ -8,32 +8,25 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import get_type_hints
-from unittest.mock import patch
 
 from mcp_server_register.descriptions import (
     PARAMETER_DESCRIPTIONS,
     TOOL_DESCRIPTIONS,
 )
-from mcp_server_tools.memory import codex_session_facts as service
-from mcp_server_tools.memory.codex_session_facts import (
-    CodexSessionSource,
-)
 from mcp_server_tools.repository import validation, workflows
 from mcp_server_tools.worktree import worktrees
 from jsonschema import Draft202012Validator
-from packages.tests.mcp_assertions import MCPTestCase, tool_json
+from packages.tests.mcp_assertions import MCPTestCase
 from .mcp_fixture import mcp as complete_server
 from packages.tests.worktree_fixtures import isolated_git_environment
 from pydantic import create_model
 
 
 class MCPRegistrationTests(MCPTestCase):
-    A = "00000000-0000-4000-8000-000000000005"
-
     async def test_all_tools_registered_with_described_schemas(self) -> None:
         self.assertIn("本地开发工作流 MCP 服务", complete_server.description)
         tools = await complete_server.list_tools()
-        self.assertEqual(len(tools), 48)
+        self.assertEqual(len(tools), 44)
         by_name = {tool.name: tool for tool in tools}
         self.assertEqual(len(by_name), len(tools))
         self.assertEqual(by_name.keys(), TOOL_DESCRIPTIONS.keys())
@@ -49,35 +42,18 @@ class MCPRegistrationTests(MCPTestCase):
                 self.assertFalse(validator.is_valid(incomplete), tool.name)
 
             self.assert_described_properties(tool.input_schema, tool.name)
-        deterministic_names = {
-            "get_codex_session_summary_guidance",
-            "order_codex_session_sources",
-            "prepare_codex_session_memory",
-        }
-        ai_names = {
-            "decide_codex_session_action",
-            "generate_skill_content",
-            "check_api_input",
-        }
-        names = deterministic_names | ai_names
-        self.assertTrue(names.issubset(by_name))
-        for name in deterministic_names:
-            tool = by_name[name]
-            self.assertTrue(tool.annotations.read_only_hint)
-            self.assertFalse(tool.annotations.destructive_hint)
-            self.assertTrue(tool.annotations.idempotent_hint)
-            self.assertFalse(tool.annotations.open_world_hint)
-            self.assertEqual(tool.input_schema["type"], "object")
-        self.assertIn(
-            "custom_questions",
-            by_name["get_codex_session_summary_guidance"].input_schema["properties"],
+        self.assertFalse(any("codex" in name.lower() for name in by_name))
+        bridge = by_name["call_updated_local_mcp"]
+        inputs = Draft202012Validator(bridge.input_schema)
+        inputs.validate({"tool_name": "get_mcp_server_build_info", "arguments": {}})
+        inputs.validate(
+            {
+                "tool_name": "list_repository_worktrees",
+                "arguments": {"repo_path": "/repo"},
+            }
         )
-        self.assertIn(
-            "sources", by_name["order_codex_session_sources"].input_schema["properties"]
-        )
-        self.assertIn(
-            "source", by_name["prepare_codex_session_memory"].input_schema["properties"]
-        )
+        self.assertFalse(inputs.is_valid({"arguments": {"unsupported": "value"}}))
+        ai_names = {"generate_skill_content", "check_api_input"}
         for name in ai_names:
             tool = by_name[name]
             self.assertTrue(tool.annotations.read_only_hint)
@@ -167,7 +143,6 @@ class MCPRegistrationTests(MCPTestCase):
             "copy_untracked_files_to_worktree": ("结构示例：",),
             "create_github_issue": ("示例：",),
             "cleanup_merged_pr_local_branch": ("示例：",),
-            "prepare_codex_session_memory": ("示例：",),
         }
         for name, markers in descriptions.items():
             description = tools[name].description
@@ -183,22 +158,11 @@ class MCPRegistrationTests(MCPTestCase):
         )
         self.assertEqual(len(copy_example["manifest"][0]["sha256"]), 64)
         self.assertEqual(set(copy_example["manifest"][0]), {"path", "sha256", "size"})
-        prepare_example, _ = json.JSONDecoder().raw_decode(
-            tools["prepare_codex_session_memory"]
-            .description.split("示例：", 1)[1]
-            .lstrip()
-        )
-        CodexSessionSource.model_validate(prepare_example["source"])
-        self.assertEqual(
-            set(prepare_example), {"repo_path", "source", "summary", "evidence_refs"}
-        )
-
         example_services = {
             "copy_untracked_files_to_worktree": worktrees.copy_untracked_files_to_worktree,
             "create_github_issue": workflows.create_github_issue,
             "create_github_pull_request": workflows.create_github_pull_request,
             "cleanup_merged_pr_local_branch": validation.cleanup_merged_pr_local_branch,
-            "prepare_codex_session_memory": service.prepare_codex_session_memory,
         }
         for name, target in example_services.items():
             marker = (
@@ -300,46 +264,6 @@ class MCPRegistrationTests(MCPTestCase):
             self.assertTrue(data["ok"], data)
             self.assertTrue(data["created"])
             self.assertEqual(data["start_head_oid"], head_oid)
-
-    async def test_real_tool_calls_return_expected_guidance_order_and_memory_payload(
-        self,
-    ) -> None:
-        guidance_result = await complete_server.call_tool(
-            "get_codex_session_summary_guidance", {}
-        )
-        guidance = tool_json(guidance_result)
-        self.assertEqual(guidance["ok"], True)
-        self.assertEqual(len(guidance["questions"]), 7)
-
-        source_input = {
-            "source_link": f"codex://threads/{self.A}",
-            "created_at": "2026-01-01T00:00:00Z",
-            "title": "测试会话",
-        }
-        order_result = await complete_server.call_tool(
-            "order_codex_session_sources", {"sources": [source_input]}
-        )
-        ordered = tool_json(order_result)
-        self.assertEqual(ordered["deduplicated_count"], 1)
-        self.assertTrue(ordered["ready"])
-
-        with patch.object(
-            service, "validated_repo_path", return_value=("/tmp/fixture", None)
-        ):
-            prepare_result = await complete_server.call_tool(
-                "prepare_codex_session_memory",
-                {
-                    "repo_path": "/tmp/fixture",
-                    "source": source_input,
-                    "summary": "## User format\nRaw summary.",
-                    "evidence_refs": ["turn:2"],
-                },
-            )
-        prepared = tool_json(prepare_result)
-        self.assertEqual(prepared["status"], "prepared")
-        self.assertTrue(
-            prepared["payload"]["content"].endswith("## User format\nRaw summary.")
-        )
 
 
 if __name__ == "__main__":

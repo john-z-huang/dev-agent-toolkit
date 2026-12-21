@@ -17,7 +17,6 @@ from mcp_server_tools.local_mcp import (
     BRIDGE_METADATA_KEY,
     call_updated_local_mcp,
 )
-from mcp_server_tools.memory import codex_session_facts as sessions
 from mcp_server_tools.openai.api_input_review import check_api_input
 from mcp_server_tools.repository import validation, workflows
 from mcp_server_tools.worktree import worktree_sync as sync
@@ -102,7 +101,6 @@ def tool_catalog() -> dict[str, Tool]:
     local_query = Hints(
         read_only_hint=True, destructive_hint=False, open_world_hint=False
     )
-    repeatable_read: Hints = {**local_query, "idempotent_hint": True}
 
     # Git and worktrees
     add(ai_workflow.check_branch_names, api_read)
@@ -150,11 +148,7 @@ def tool_catalog() -> dict[str, Tool]:
         {**remote_destructive, "idempotent_hint": True},
     )
 
-    # Sessions and authoring
-    add(sessions.get_codex_session_summary_guidance, repeatable_read, local_stdio=True)
-    add(sessions.order_codex_session_sources, repeatable_read)
-    add(sessions.prepare_codex_session_memory, repeatable_read)
-    add(ai_workflow.decide_codex_session_action, api_read)
+    # Authoring
     add(generate_skill_content, api_read)
     add(generate_git_commit_message, api_read)
     add(check_api_input, api_read)

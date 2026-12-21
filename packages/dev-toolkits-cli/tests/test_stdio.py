@@ -43,23 +43,18 @@ class StdioTests(MCPTestCase):
                     await local_mcp.call_updated_local_mcp(local_mcp.BRIDGE_NAME),
                     {"ok": False, "status": "tool_not_available"},
                 )
-                self.assertTrue(
-                    {
-                        "list_repository_worktrees",
-                        "get_codex_session_summary_guidance",
-                        "get_mcp_server_build_info",
-                    }
-                    <= {tool["name"] for tool in listing["tools"]}
+                self.assertEqual(
+                    {"list_repository_worktrees", "get_mcp_server_build_info"},
+                    {tool["name"] for tool in listing["tools"]},
                 )
                 response = await local_mcp.call_updated_local_mcp(
-                    "get_codex_session_summary_guidance",
-                    {"custom_questions": ["示例问题？"]},
+                    "get_mcp_server_build_info", {}
                 )
                 self.assertEqual(response["status"], "called")
                 self.assertEqual(response["result"]["content"], [])
                 self.assertEqual(
-                    response["result"]["structuredContent"]["questions"],
-                    ["示例问题？"],
+                    response["result"]["structuredContent"]["server_version"],
+                    listing["server_version"],
                 )
                 response = await local_mcp.call_updated_local_mcp(
                     "create_repository_branch"
@@ -68,7 +63,9 @@ class StdioTests(MCPTestCase):
                     response, {"ok": False, "status": "tool_not_available"}
                 )
 
-    async def test_discovers_environment_names_in_both_stdio_protocols(self) -> None:
+    async def test_environment_and_bridge_in_both_stdio_protocols(
+        self,
+    ) -> None:
         params = StdioServerParameters(
             command=sys.executable,
             args=["-m", "dev_toolkits_mcp_server_cli"],
@@ -80,6 +77,15 @@ class StdioTests(MCPTestCase):
                     catalog = {
                         tool.name: tool for tool in (await client.list_tools()).tools
                     }
+                    self.assertFalse(any("codex" in name.lower() for name in catalog))
+                    result = await client.call_tool(
+                        "call_updated_local_mcp",
+                        {"arguments": {"unsupported": "仅供校验"}},
+                    )
+                    self.assertTrue(result.is_error)
+                    self.assertTrue(result.content)
+                    self.assertIsNone(result.structured_content)
+                    self.assertNotIn("仅供校验", str(result.content))
                     discovery = catalog["get_mcp_environment"]
                     self.assertTrue(discovery.annotations.read_only_hint)
                     reply = await client.call_tool("get_mcp_environment")
@@ -130,7 +136,7 @@ class StdioTests(MCPTestCase):
                 "structuredContent",
                 "写入审批以当前宿主的权限和配置为准",
                 "无需安装或模拟其他宿主的机制",
-                "不提供 read_thread",
+                "本服务不读取宿主历史",
                 "timeout",
             ):
                 self.assertIn(phrase, instructions)
@@ -223,7 +229,6 @@ class StdioTests(MCPTestCase):
             "check_branch_names": (GPT_LUNA_MODEL,),
             "check_commit_message": (GPT_LUNA_MODEL,),
             "audit_issue_pr_policy": (GPT_LUNA_MODEL,),
-            "decide_codex_session_action": (GPT_LUNA_MODEL,),
             "generate_skill_content": (GPT_SOL_MODEL,),
             "check_api_input": (GPT_LUNA_MODEL,),
             "start_issue_pr_draft": (GPT_SOL_MODEL,),
@@ -256,16 +261,12 @@ class StdioTests(MCPTestCase):
             self.assertNotRegex(description, r"\b(?:Codex|Pi)\b", name)
             if not tool_metadata.annotations.read_only_hint:
                 self.assertIn("适用的宿主写入审批", description, name)
-        for name in (
-            "order_codex_session_sources",
-            "prepare_codex_session_memory",
-            "generate_skill_content",
-        ):
-            self.assertIn("不得伪造链接", tools[name].description)
-            self.assertIn(
-                "不接受本地路径或单独的会话 ID",
-                json.dumps(tools[name].input_schema, ensure_ascii=False),
-            )
+        generation = tools["generate_skill_content"]
+        self.assertIn("不得伪造链接", generation.description)
+        self.assertIn(
+            "不接受本地路径或单独的会话 ID",
+            json.dumps(generation.input_schema, ensure_ascii=False),
+        )
         for name in (
             "start_issue_pr_draft",
             "revise_issue_pr_draft",

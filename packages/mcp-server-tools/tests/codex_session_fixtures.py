@@ -1,14 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
 
 from mcp_server_tools.memory.codex_session_facts import (
     CodexSessionSource,
 )
-
-ROOT = Path(__file__).parents[3]
-
-DOC = ROOT / "skills" / "session-history-and-memory" / "references" / "session-facts.md"
 
 
 def source(
