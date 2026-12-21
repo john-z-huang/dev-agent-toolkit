@@ -1,14 +1,16 @@
-# Dev Agent Toolkit 安装、构建与使用指南
+# Dev Toolkits 安装、构建与使用指南
 
 ## 首次安装
 
-需要 Git 和 `uv`。发行包要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。从 `dev-workflow-standards` 迁移时，请先阅读[更名说明](docs/project-rename.md)。
+需要 Git 和 `uv`。发行包要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。已有旧版仓库时，请先阅读[更名说明](docs/project-rename.md)。
 
-1. 获取源码。已有本地 checkout 时，可以跳过克隆。从本地源码仓库的根目录执行后续命令。
+1. 获取源码。首次克隆后进入 `dev-toolkits/` 目录。已有本地副本时，直接在原仓库根目录执行后续命令。
 
    ```bash
-   /bin/bash -c '# 首次获取源码到当前目录下的项目文件夹
-   exec git clone https://github.com/john-z-huang/dev-agent-toolkit.git'
+   /bin/bash -s <<'BASH'
+   # 将源码克隆到当前目录下的 dev-toolkits 文件夹
+   git clone https://github.com/john-z-huang/dev-toolkits.git
+   BASH
    ```
 
 2. 需要本地指令文件时，从源码[独立安装 Skill](#独立安装-skill)。使用本地 CLI 选 `--name local-cli-tools`，使用 MCP 选 `--name local-mcp-tools`（默认）。安装前用 `--dry-run` 核实目标。**安装会直接覆盖默认位置的旧版单体 Skill，不留备份。** 通过 MCP 读内置快照时可跳过本步。
@@ -106,7 +108,7 @@ BASH
 | 用命令行补充查询 | [CLI 适用条件](skills/local-mcp-tools/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/local-mcp-tools/references/read-only-queries.md) |
 | 整理历史会话并准备摘要 | [会话来源与事实核对](skills/session-history/references/session-facts.md)、[摘要准备](skills/session-history/references/session-facts.md#摘要准备) |
 | 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
-| 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
+| 开发和验证 Dev Toolkits 本身 | [仓库开发入口](AGENTS.md) |
 
 ### 通过 MCP 读取模板
 
@@ -218,7 +220,7 @@ exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
 
 ## 迁移全局 AGENTS.md 管理
 
-全局指令模板和命令已迁至 [Global Instructions Manager](https://github.com/john-z-huang/global-instructions-manager)。请按独立项目的说明安装工具，先用 `global-instructions-manager show` 核对状态，再用 `global-instructions-manager update --dry-run` 预览。已受管的文件、指纹记录和备份可继续使用。更新 Toolkit 或 Skill 不会改写这些文件。
+全局指令模板和命令已迁至 [Global Instructions Manager](https://github.com/john-z-huang/global-instructions-manager)。请按独立项目的说明安装工具，先用 `global-instructions-manager show` 核对状态，再用 `global-instructions-manager update --dry-run` 预览。已受管的文件、指纹记录和备份可继续使用。更新 Dev Toolkits 或 Skill 不会改写这些文件。
 
 ## 安装排查
 

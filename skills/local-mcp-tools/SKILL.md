@@ -1,13 +1,13 @@
 ---
 name: local-mcp-tools
-description: 发现和调用本地 MCP 工具，管理 Dev Agent Toolkit、Skill 和 MCP 的安装与更新。
+description: 发现和调用本地 MCP 工具，管理 Dev Toolkits、Skill 和 MCP 的安装与更新。
 ---
 
 # 发现与调用本地 MCP 工具
 
 用 `registry list` 查服务 ID。仅在需要确认启动配置时用 `registry get` 读取登记详情，避免展示敏感参数。指定注册表时在子命令前传 `--registry`。用 `server info` 查服务说明。缺少客户端、安装或可信配置时报告缺口，继续独立工作。安装、注册或更新需另获授权。
 
-Toolkit 的 MCP 启动命令和握手标识均为 `dev-toolkits-mcp-server-cli`。核实服务构建时，用实际登记的 ID 替换示例中的同名 ID。
+Dev Toolkits 的 MCP 启动命令和握手标识均为 `dev-toolkits-mcp-server-cli`。核实服务构建时，用实际登记的 ID 替换示例中的同名 ID。
 
 ```bash
 /bin/bash -c '# 查找实际登记的服务

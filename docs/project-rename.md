@@ -1,4 +1,10 @@
-# 更名为 Dev Agent Toolkit
+# Dev Toolkits 仓库更名说明
+
+GitHub 仓库已从 `dev-agent-toolkit` 更名为 [`dev-toolkits`](https://github.com/john-z-huang/dev-toolkits)。已有本地副本可以保留原目录名。请将指向旧仓库的 Git 远端地址和文档链接更新到新地址。
+
+这次更名不影响 `dev-agent-toolkit-helper`、`dev-toolkits-cli` 和 `dev-toolkits-mcp-server-cli`。本地 Skill 仍安装在 `~/.agents/skills/dev-agent-toolkit/` 下，无需迁移。
+
+## 早期更名为 Dev Agent Toolkit 的背景
 
 `dev-workflow-standards` 这个名字容易让人期待一套团队必须遵循的开发流程规范。在开发 token-io-decoupling 的过程中，我们发现维护详细、固定的 Agent workflow 很困难。随着模型能力提高，Agent 已能根据上下文自行处理一些原本需要逐步指导的操作。继续强制执行这些步骤会增加维护负担，也可能让 Agent 错过更适合当前任务的做法。
 
@@ -8,4 +14,4 @@ Dev Agent Toolkit 收录具体开发操作的指南、Skills 和可执行工具�
 - **Agent** 表明这套能力供团队已有的研发 Agent 使用。
 - **Toolkit** 表明团队可以在现有流程中按需选用这些能力，并保留确实需要统一的研发约定。
 
-这次更名更新了发行包、命令、Skill、MCP 注册和安装标识。使用新名称时，请在干净的配置中按 [安装与构建指南](../INSTALL.md) 安装。
+从 `dev-workflow-standards` 更名为 `dev-agent-toolkit` 时，发行包、命令、Skill、MCP 注册和安装标识也随之变更。仍在使用该早期版本的用户请参阅[安装与构建指南](../INSTALL.md)。

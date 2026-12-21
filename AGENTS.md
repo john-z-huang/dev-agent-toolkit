@@ -1,4 +1,4 @@
-# Dev Agent Toolkit 仓库开发入口
+# Dev Toolkits 仓库开发入口
 
 本文件是仓库内开发的唯一入口：先按任务查表，只读需要的文档。`.agents/` 仅用于开发和维护本仓库，不随 wheel/sdist 交付；面向使用者的安装与使用说明见 [`README.md`](README.md) 和 [`INSTALL.md`](INSTALL.md)。
 

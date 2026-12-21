@@ -1,7 +1,7 @@
 [project]
 name = "mcp-server-tools"
 version = "0.6.0"
-description = "Tool implementations for Dev Agent Toolkit"
+description = "Tool implementations for Dev Toolkits"
 requires-python = ">=3.11"
 dependencies = [
     "anyio>=4,<5",
