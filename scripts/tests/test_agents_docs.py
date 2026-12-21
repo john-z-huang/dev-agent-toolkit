@@ -56,7 +56,6 @@ class AgentsDocsTests(unittest.TestCase):
             ".agents/*.md",
             "docs/**/*.md",
             "skills/**/*.md",
-            "archive/*/README.md",
         ):
             for document in ROOT.glob(pattern):
                 with self.subTest(document=document.relative_to(ROOT)):

@@ -8,7 +8,7 @@
 
 [CLI 配置](../packages/dev-toolkits-cli/pyproject.toml) 声明可执行入口和发布所需的第三方依赖。[构建钩子](../packages/dev-toolkits-cli/hatch_build.py) 按成员目录和 Python 包名的显式映射，将注册模块、工具库及 `mcp_server_protocol_impl` 打进同一份发行包。新增内部包时同步维护映射、wheel 的包清单、`dev-mode-dirs` 和发行测试。sdist 自带五个 Python 包的源码及运行资源，可在没有工作区的目录中重建 wheel。安装 wheel 时无需查找内部发行包。
 
-修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将八个 `skills/<name>/` 的只读快照放入服务包的 `_skills/<name>/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试、开发文档或归档目录。
+修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将八个 `skills/<name>/` 的只读快照放入服务包的 `_skills/<name>/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试或开发文档。
 
 ## Skill
 
