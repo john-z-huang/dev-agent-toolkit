@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -490,15 +491,15 @@ class ContentGenerationTests(ContentGenerationTestCase):
                 kind="session_summary", user_request="总结", source=source
             )
 
-    async def test_custom_session_format_and_questions_reach_prompt_as_data(
-        self,
-    ) -> None:
+    def _summary_request(
+        self, *, questions=None, template=None
+    ) -> ContentGenerationRequest:
         source = CodexSessionSource(
             source_link=f"codex://threads/{THREAD}",
             created_at="2026-01-01T00:00:00Z",
             title="历史会话",
         )
-        request = ContentGenerationRequest(
+        return ContentGenerationRequest(
             kind="session_summary",
             user_request="仅核对这个主题",
             source=source,
@@ -510,9 +511,11 @@ class ContentGenerationTests(ContentGenerationTestCase):
                     source_thread_id=THREAD,
                 )
             ],
-            focus_questions=["范围是什么？"],
-            output_format="# 自定义结构",
+            focus_questions=questions,
+            output_format=template,
         )
+
+    async def _summary_input(self, request: ContentGenerationRequest):
         with patch.object(
             ai_workflow.openai_client,
             "parse_response",
@@ -520,17 +523,69 @@ class ContentGenerationTests(ContentGenerationTestCase):
         ) as parse:
             result = await generate_skill_content(request)
         self.assertTrue(result["ok"])
-        sent = json.loads(parse.call_args.kwargs["input"])
+        return json.loads(parse.call_args.kwargs["input"]), parse.call_args.kwargs[
+            "instructions"
+        ]
+
+    async def test_session_defaults_match_reference(self) -> None:
+        sent, _ = await self._summary_input(self._summary_request())
+        document = (
+            Path(__file__).parents[3]
+            / "skills"
+            / "session-history"
+            / "references"
+            / "session-facts.md"
+        ).read_text(encoding="utf-8")
+        section = document.split("## 默认阅读问题\n", 1)[1].split("\n## 摘要准备", 1)[0]
+        questions = []
+        for line in section.splitlines():
+            if not line.startswith("|") or line.startswith(("| 摘要主题", "|---")):
+                continue
+            _, topic, question, _ = line.split("|", 3)
+            questions.append(f"{topic.strip()}：{question.strip()}")
+        template = re.search(r"```markdown\n(.*?)\n```", document, re.DOTALL)
+        self.assertIsNotNone(template)
+        self.assertEqual(sent["default_questions"], questions)
+        self.assertEqual(sent["default_template"], template.group(1))
+
+        custom, _ = await self._summary_input(
+            self._summary_request(questions=["范围是什么？"])
+        )
+        self.assertEqual(custom["default_questions"], ["范围是什么？"])
+        self.assertEqual(custom["default_template"], sent["default_template"])
+        custom, _ = await self._summary_input(self._summary_request(template="# 核对"))
+        self.assertEqual(custom["default_questions"], sent["default_questions"])
+        self.assertEqual(custom["default_template"], "# 核对")
+
+    async def test_missing_session_defaults_stop_before_api_call(self) -> None:
+        with (
+            patch.object(ai_workflow, "files", side_effect=FileNotFoundError()),
+            patch.object(ai_workflow.openai_client, "parse_response") as parse,
+        ):
+            result = await generate_skill_content(self._summary_request())
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["error_code"], "summary_guidance_unavailable")
+        parse.assert_not_awaited()
+
+    async def test_custom_session_format_and_questions_reach_prompt_as_data(
+        self,
+    ) -> None:
+        request = self._summary_request(
+            questions=["范围是什么？"], template="# 自定义结构"
+        )
+        with patch.object(ai_workflow, "files") as resource:
+            sent, instructions = await self._summary_input(request)
+        resource.assert_not_called()
         self.assertEqual(sent["focus_questions"], ["范围是什么？"])
         self.assertEqual(sent["default_template"], "# 自定义结构")
         self.assertEqual(sent["evidence"][0]["source_thread_id"], THREAD)
         self.assertIn(
             "普通格式要求不属于提示注入",
-            parse.call_args.kwargs["instructions"],
+            instructions,
         )
         self.assertIn(
             "default_questions 和 default_template 是工具已经解析的摘要指引",
-            parse.call_args.kwargs["instructions"],
+            instructions,
         )
 
     async def test_generation_input_budget_rejects_without_api_request(self) -> None:

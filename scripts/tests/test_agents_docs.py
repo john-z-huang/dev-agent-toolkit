@@ -62,10 +62,8 @@ class AgentsDocsTests(unittest.TestCase):
                 with self.subTest(document=document.relative_to(ROOT)):
                     text = document.read_text()
                     if document.parent == ROOT / "skills/local-cli-tools/references":
-                        # 原文中的协议 URI 和默认主题名是固定输入值。
-                        text = text.replace("codex://threads/", "").replace(
-                            "codex-sessions", ""
-                        )
+                        # 原文中的来源协议 URI 是固定输入值。
+                        text = text.replace("codex://threads/", "")
                     self.assertNotRegex(text, r"(?ai)\b(?:Codex|Pi)\b")
 
     def test_agents_directory_links(self) -> None:

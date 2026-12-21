@@ -45,7 +45,7 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             capabilities.extensions["io.modelcontextprotocol/skills"]["directoryRead"],
             True,
         )
-        test.assertEqual(len((await client.list_tools()).tools), 48)
+        test.assertEqual(len((await client.list_tools()).tools), 44)
 
         async def complete(method, **params):
             result = await request(client, method, **params)
@@ -64,6 +64,7 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
         }
         test.assertEqual(len(expected), 8)
         test.assertIn("skill://local-cli-tools/SKILL.md", expected)
+        test.assertIn("skill://session-history/SKILL.md", expected)
         test.assertCountEqual([s["uri"] for s in skills], expected)
         test.assertEqual(set(entries), expected)
         for skill in skills:
@@ -162,7 +163,7 @@ class SkillsStdioTests(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_tools_only(self):
         async with Client(SOURCE_SERVER, mode="legacy") as client:
             self.assertEqual(client.server_info.name, "dev-toolkits-mcp-server-cli")
-            self.assertEqual(len((await client.list_tools()).tools), 48)
+            self.assertEqual(len((await client.list_tools()).tools), 44)
             self.assertFalse(
                 (await client.call_tool("get_mcp_server_build_info")).is_error
             )
