@@ -61,10 +61,7 @@ class CatalogTests(unittest.IsolatedAsyncioTestCase):
         async with Client(create_server()) as client:
             for name, args in (
                 ("get_mcp_environment", {}),
-                (
-                    "get_codex_session_summary_guidance",
-                    {"custom_template": "事实\n结果"},
-                ),
+                ("get_mcp_server_build_info", {}),
                 ("get_issue_pr_draft", {"draft_session_id": "absent"}),
                 ("call_updated_local_mcp", {"tool_name": "call_updated_local_mcp"}),
                 ("check_commit_message", {"message": "bad"}),
@@ -97,7 +94,7 @@ class LocalCLITests(unittest.TestCase):
         self.assertEqual(error.getvalue(), "")
         return json.loads(output.getvalue())
 
-    def test_pipe_preserves_text_without_loading_mcp(self):
+    def test_pipe_calls_local_tool_without_loading_mcp(self):
         script = """
 # 禁止加载 MCP 包，核对普通 CLI 调用确实独立
 import sys
@@ -106,51 +103,49 @@ sys.modules["mcp_server_protocol_impl"] = None
 from dev_toolkits_cli import main
 raise SystemExit(main())
 """
-        template = '结果 = "完成"\r\n$HOME\n\n'
         process = subprocess.run(
             [
                 sys.executable,
                 "-c",
                 script,
                 "call",
-                "get_codex_session_summary_guidance",
+                "get_issue_pr_draft",
                 "--stdin",
-                "custom_template",
-                "--json",
-                '{"custom_questions":["完成了什么？"]}',
+                "draft_session_id",
             ],
-            input=template.encode(),
+            input=b"absent",
             capture_output=True,
             timeout=15,
         )
         self.assertEqual(process.returncode, 0, process.stderr)
         payload = json.loads(process.stdout)
-        self.assertEqual(payload["template"], template)
-        self.assertEqual(payload["questions"], ["完成了什么？"])
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["error_code"], "draft_session_unavailable")
 
     def test_json_pipe_and_literal_fields(self):
-        name = "get_codex_session_summary_guidance"
-        inputs = {"custom_questions": ["a", "b"], "custom_template": "x=y"}
-        from_object = self.invoke(
-            "call", name, "--json", "-", data=json.dumps(inputs).encode()
+        name = "generate_skill_content"
+        inputs = {"request": {"focus_questions": ["a", "b"], "output_format": "x=y"}}
+        # 只核对完整对象、嵌套数组和文本的解析，不调用生成服务。
+        full = cli._parse(["call", name, "--json", "-"])
+        fields = cli._parse(
+            [
+                "call",
+                name,
+                "--arg",
+                "request.output_format=x=y",
+                "--stdin-json",
+                "request.focus_questions",
+            ]
         )
-        from_array = self.invoke(
-            "call",
-            name,
-            "--arg",
-            "custom_template=x=y",
-            "--stdin-json",
-            "custom_questions",
-            data=b'["a","b"]',
+        self.assertEqual(
+            cli._arguments(full, io.BytesIO(json.dumps(inputs).encode())), inputs
         )
-        self.assertEqual(from_object, from_array)
-        self.assertEqual(from_array["template"], "x=y")
-        self.assertEqual(from_array["questions"], ["a", "b"])
+        self.assertEqual(cli._arguments(fields, io.BytesIO(b'["a","b"]')), inputs)
         self.assertIn(name, self.invoke("list"))
         self.assertEqual(self.invoke("schema", name)["name"], name)
 
     def test_nested_pipe_and_async_review(self):
-        content = "合成正文\n"
+        content = '结果 = "完成"\r\n$HOME\n\n'
         with patch.object(
             api_input_review,
             "review_api_input",

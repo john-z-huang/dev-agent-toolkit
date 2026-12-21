@@ -1,1 +1,1 @@
-"""Session facts, summary guidance and project memory inspection."""
+"""Session summary guidance and source validation."""

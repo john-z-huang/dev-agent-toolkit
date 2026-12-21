@@ -44,35 +44,7 @@ class PolicyValidation(ValidationDecision):
     errors: NotRequired[list[str]]
 
 
-LookupAction = Literal["read_history", "query_project", "clarify", "blocked"]
-PersistenceAction = Literal[
-    "create_summary", "update_summary", "skip_persistence", "await_source_evidence"
-]
 Effort = Literal["low", "medium", "high"]
-
-
-class SessionAdvice(Record):
-    ok: Literal[True]
-    lookup_action: LookupAction
-    persistence_action: PersistenceAction
-    model: str
-    input_hash: str
-    rules_hash: str
-    requires_agent_review: Literal[True]
-    side_effects: Literal[False]
-    metadata_verified: Literal[False]
-    review_note: str
-
-
-class DecisionFailure(Record):
-    ok: Literal[False]
-    error_code: str
-    requires_agent_review: Literal[True]
-    api_input_review: NotRequired[ReviewDetails]
-    api_status_code: NotRequired[int]
-
-
-SessionDecision = SessionAdvice | DecisionFailure
 
 
 class Usage(Record, total=False):

@@ -69,15 +69,6 @@ GROUPS = {
             "push_fork_main_fast_forward",
         ),
     ),
-    "sessions": (
-        "会话与摘要",
-        (
-            "get_codex_session_summary_guidance",
-            "order_codex_session_sources",
-            "prepare_codex_session_memory",
-            "decide_codex_session_action",
-        ),
-    ),
     "authoring": (
         "审核、生成与搜索",
         (

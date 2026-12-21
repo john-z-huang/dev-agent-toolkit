@@ -22,7 +22,7 @@ class ApiInputReviewMcpTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("无需重复确认", instructions)
         self.assertIn("默认允许", tool.description)
         self.assertIn("无需前置审核", tool.description)
-        self.assertIn("不授权Git、Memory或外部发布", tool.description)
+        self.assertIn("不授权 Git 操作、文件写入或外部发布", tool.description)
         self.assertNotIn("审核通过不授权外发", tool.description)
         schema_text = json.dumps(tool.input_schema, ensure_ascii=False)
         self.assertIn("默认允许", schema_text)

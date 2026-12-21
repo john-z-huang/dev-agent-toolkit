@@ -41,15 +41,23 @@
 
 ## 纯本地 CLI
 
-`dev-toolkits-cli` 从同一目录选择 48 个工具中的一个，直接调用 Python 实现。无需 MCP 握手、服务注册或 `mcp-client-cli`。各方法原有的联网、授权、写入和审核要求仍然适用。桥接方法 `call_updated_local_mcp` 本身仍按原约定访问新 MCP 进程。详见[按任务分组的工具与参数原文](skills/local-cli-tools/SKILL.md)。
+`dev-toolkits-cli` 从同一目录选择 44 个工具中的一个，直接调用 Python 实现。无需 MCP 握手、服务注册或 `mcp-client-cli`。各方法原有的联网、授权、写入和审核要求仍然适用。桥接方法 `call_updated_local_mcp` 本身仍按原约定访问新 MCP 进程。详见[按任务分组的工具与参数原文](skills/local-cli-tools/SKILL.md)。
 
 ```bash
-/bin/bash -c '# 列出可用的工具名
-exec dev-toolkits-cli list'
-/bin/bash -c '# 查看指定工具的说明和输入输出结构
-exec dev-toolkits-cli schema get_codex_session_summary_guidance'
-/bin/bash -c '# 查看本地安装包的版本和构建提交
-exec dev-toolkits-cli call get_mcp_server_build_info'
+/bin/bash -s -- <<'BASH'
+# 列出当前版本提供的方法
+dev-toolkits-cli list
+BASH
+
+/bin/bash -s -- <<'BASH'
+# 核对只读工作树查询的参数与返回结构
+dev-toolkits-cli schema list_repository_worktrees
+BASH
+
+/bin/bash -s -- <<'BASH'
+# 查询本地安装包的版本与构建提交
+dev-toolkits-cli call get_mcp_server_build_info
+BASH
 ```
 
 调用格式为 `call 工具名` 加以下选项。文本按 UTF-8 读取。未给的参数沿用方法默认值。布尔值、整数、数组、对象和显式 `null` 使用 JSON。
@@ -62,18 +70,23 @@ exec dev-toolkits-cli call get_mcp_server_build_info'
 | `--stdin KEY` | 将标准输入原文填入字段，保留空格和末尾换行。 |
 | `--stdin-json KEY` | 将标准输入解析为单个 JSON 值并填入字段。 |
 
-下面两次离线调用分别把模板原文、问题数组从管道传给同一方法。需要调用嵌套方法时同样可以组合 `--arg request.purpose=用途` 和 `--stdin request.content`。一次只能选一个标准输入来源。重复或冲突字段会在执行前报错。
+以下两次调用均离线执行。第一条从仓库根目录传入路径原文，核对 `ok=true` 和 `worktrees`。第二条传入 JSON 字符串，演示新进程中查询不存在的草稿。预期退出码为 0，业务结果为 `ok=false`、`error_code=draft_session_unavailable`。
 
 ```bash
-/bin/bash -c '# 检查管道两端的退出状态
+/bin/bash -s -- "$PWD" <<'BASH'
+# 在仓库根目录执行，原样传入绝对路径，不追加换行
 set -o pipefail
-# 通过位置参数分别传递问题和两行模板，保留每行末尾的换行
-printf "%s\n" "$2" "$3" | dev-toolkits-cli call get_codex_session_summary_guidance --json "$1" --stdin custom_template' _ '{"custom_questions":["验证了什么？"]}' '结果' '待核实'
-/bin/bash -c '# 检查管道两端的退出状态
+printf '%s' "$1" | dev-toolkits-cli call list_repository_worktrees --stdin repo_path
+BASH
+
+/bin/bash -s -- '"missing-draft"' <<'BASH'
+# 将带引号的 JSON 字符串解析为当前进程中不存在的合成草稿 ID
 set -o pipefail
-# 将数组解析为问题列表，另传文本模板
-printf "%s" "$1" | dev-toolkits-cli call get_codex_session_summary_guidance --stdin-json custom_questions --arg "$2"' _ '["验证了什么？"]' 'custom_template=验证结果'
+printf '%s' "$1" | dev-toolkits-cli call get_issue_pr_draft --stdin-json draft_session_id
+BASH
 ```
+
+嵌套字段可组合使用 `--arg request.purpose=用途` 和 `--stdin request.content`。标准输入只能使用一次，重复或冲突字段会在执行前报错。
 
 标准输出为 JSON。退出码 0 表示正常返回，直接核对业务对象的 `ok`、`passed`、`status`、`adoptable` 等字段。参数错误退出 2，执行或输出错误退出 1，标准错误含 JSON 错误码。发生部分成功或结果未知时先回查现场。
 
@@ -86,13 +99,26 @@ printf "%s" "$1" | dev-toolkits-cli call get_codex_session_summary_guidance --st
 | 任务 | 参考文档 |
 |---|---|
 | 选择工具和查询参数 | [纯本地调用](skills/local-cli-tools/SKILL.md)、[本地 MCP 调用](skills/local-mcp-tools/SKILL.md) |
+| 查看或复制模板 | [直接打开模板文件](README.md#查阅模板)、[通过 MCP 读取模板](#通过-mcp-读取模板) |
 | 管理分支和 worktree | [原地创建工作分支](skills/git-repository-workflows/references/worktree.md#已有-checkout-原地建分支)、[基线同步](skills/git-repository-workflows/references/worktree-base-sync.md)、[冲突恢复](skills/git-repository-workflows/references/worktree-recovery.md) |
 | 起草提交信息并提交 | [生成、审阅与应用提交草稿](skills/git-repository-workflows/hooks/git-commit.md) |
 | 起草、修订和发布 Issue 或 PR | [多轮修订草稿](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#issuepr-多轮修订草稿)、[GitHub 操作](skills/github-issues-and-pull-requests/references/github.md) |
 | 用命令行补充查询 | [CLI 适用条件](skills/local-mcp-tools/references/cli-fallback.md)、[Git 和 gh 只读查询](skills/local-mcp-tools/references/read-only-queries.md) |
-| 整理历史会话并准备摘要 | [会话来源与摘要保存](skills/session-history-and-memory/references/session-facts.md)、[摘要准备与保存](skills/session-history-and-memory/references/session-facts.md#摘要准备与保存) |
+| 整理历史会话并准备摘要 | [会话来源与事实核对](skills/session-history/references/session-facts.md)、[摘要准备](skills/session-history/references/session-facts.md#摘要准备) |
 | 使用 OpenAI 工具 | [API 输入审核](skills/api-input-review-and-content-generation/hooks/external-api.md)、[判断、生成和公开搜索](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 | 开发和验证 Toolkit 本身 | [仓库开发入口](AGENTS.md) |
+
+### 通过 MCP 读取模板
+
+模板随 Skill 资源发布。按[通过 MCP 读取 Skill](#通过-mcp-读取-skill)核对所属 Skill 的清单，再用 `resources/read` 读取对应 URI。`tools/list` 中没有单独的模板查询工具。
+
+| 所需内容 | 资源 URI |
+|---|---|
+| Issue 正文 | `skill://github-issues-and-pull-requests/assets/issue.md` |
+| PR 正文 | `skill://github-issues-and-pull-requests/assets/pr.md` |
+| 会话阅读问题与摘要模板 | `skill://session-history/references/session-facts.md` |
+
+会话参考中的「默认阅读问题」列出核对提纲，「摘要格式与时间边界」提供可复制的 Markdown 模板。
 
 ## 构建与升级
 

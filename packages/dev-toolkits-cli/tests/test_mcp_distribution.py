@@ -218,7 +218,7 @@ class MCPDistributionTests(unittest.TestCase):
                 env={"HOME": str(home), "PYTHONPATH": "", "PYTHONNOUSERSITE": "1"},
             )
             local = str(bin_dir / "dev-toolkits-cli")
-            self.assertEqual(len(json.loads(run(local, "list"))), 48)
+            self.assertEqual(len(json.loads(run(local, "list"))), 44)
             info = json.loads(run(local, "call", "get_mcp_server_build_info"))
             self.assertEqual(info["git_commit"], commit)
             self.assertEqual(

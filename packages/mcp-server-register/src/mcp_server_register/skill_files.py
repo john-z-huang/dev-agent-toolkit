@@ -12,7 +12,7 @@ SKILL_NAMES = (
     "code-analysis-and-editing",
     "shell-commands-and-runtimes",
     "api-input-review-and-content-generation",
-    "session-history-and-memory",
+    "session-history",
     "local-cli-tools",
 )
 

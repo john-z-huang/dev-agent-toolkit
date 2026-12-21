@@ -111,7 +111,7 @@ class SkillDistributionTests(unittest.TestCase):
             ],
             "shell-commands-and-runtimes": ["hooks/environment.md"],
             "api-input-review-and-content-generation": ["hooks/external-api.md"],
-            "session-history-and-memory": ["hooks/session-facts.md"],
+            "session-history": ["hooks/session-facts.md"],
         }
         self.assertEqual(CATALOG.keys(), domains.keys())
         for skill, hooks in domains.items():

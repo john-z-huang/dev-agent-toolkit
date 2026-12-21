@@ -2,7 +2,7 @@
 
 ## MCP 入口对照
 
-[八个按任务选择的入口](../README.md#按任务选择-skill)包括原来从 `skill://dev-agent-toolkit/SKILL.md` 拆分的七项，以及新增的 [`local-cli-tools`](../skills/local-cli-tools/SKILL.md)。后者可单独安装，按九组提供 48 个工具的说明和参数原文，运行时使用 `dev-toolkits-cli`。原 MCP 入口仍为 `local-mcp-tools`。MCP 启动命令与服务标识统一为 `dev-toolkits-mcp-server-cli`。升级后用新连接重新发现，核对来源、URI 和 SHA-256。旧 URI 不提供别名，旧授权不会自动转移。
+[八个按任务选择的入口](../README.md#按任务选择-skill)包括原来从 `skill://dev-agent-toolkit/SKILL.md` 拆分的七项，以及新增的 [`local-cli-tools`](../skills/local-cli-tools/SKILL.md)。后者可单独安装，按八组提供 44 个工具的说明和参数原文，运行时使用 `dev-toolkits-cli`。原 MCP 入口仍为 `local-mcp-tools`。MCP 启动命令与服务标识统一为 `dev-toolkits-mcp-server-cli`。升级后用新连接重新发现，核对来源、URI 和 SHA-256。旧 URI 不提供别名，旧授权不会自动转移。
 
 下表中的文件保留相对路径，将旧地址 `skill://dev-agent-toolkit/<path>` 改为 `skill://<name>/<path>`。例如旧 `hooks/git-commit.md` 迁至 `skill://git-repository-workflows/hooks/git-commit.md`。共享的 `hooks/recovery.md`、`hooks/completion.md` 和入口通用条件从[统一来源](../skills/_shared)生成，每个目录都有一份。
 
@@ -17,7 +17,7 @@
 | [`code-analysis-and-editing`](../skills/code-analysis-and-editing/SKILL.md) | `hooks/code-understanding.md`、`hooks/project-change.md`、`references/code-understanding.md`、`references/web-browser-validation.md` |
 | [`shell-commands-and-runtimes`](../skills/shell-commands-and-runtimes/SKILL.md) | `hooks/environment.md`、`references/environment.md`、`references/node-environment.md`、`references/python-environment.md`、`references/shell-environment.md` |
 | [`api-input-review-and-content-generation`](../skills/api-input-review-and-content-generation/SKILL.md) | `hooks/external-api.md`、`references/openai-workflow-tools.md` |
-| [`session-history-and-memory`](../skills/session-history-and-memory/SKILL.md) | `hooks/session-facts.md`、`references/session-facts.md` |
+| [`session-history`](../skills/session-history/SKILL.md) | `hooks/session-facts.md`、`references/session-facts.md` |
 
 ## 已合并的参考资料
 
@@ -32,7 +32,7 @@
 | `squash-merge.md`、`pr-merge-cleanup.md` | [合并与本地清理](../skills/github-issues-and-pull-requests/references/merge-cleanup.md) |
 | `api-input-review.md`、`web-search.md` | [外发审核](../skills/api-input-review-and-content-generation/hooks/external-api.md)、[生成和公开搜索](../skills/api-input-review-and-content-generation/references/openai-workflow-tools.md#选择工具与证据) |
 
-会话来源核对、排序与 摘要保存条件见[会话事实与摘要](../skills/session-history-and-memory/references/session-facts.md)。
+多会话来源的核对顺序和摘要格式见[会话事实与摘要](../skills/session-history/references/session-facts.md)。
 
 ## 本地入口
 
@@ -48,18 +48,38 @@
 ├── code-analysis-and-editing/SKILL.md
 ├── shell-commands-and-runtimes/SKILL.md
 ├── api-input-review-and-content-generation/SKILL.md
-└── session-history-and-memory/SKILL.md
+└── session-history/SKILL.md
 ```
 
 宿主可直接加载任一子 Skill。每个子目录包含该入口需要的 Hook 和参考资料。父级导航只在本地生成，MCP 使用上表的八个名称。
 
 ## 两个入口的独立验收
 
+### 会话参考与本地管道验收
+
+独立的 `gpt-6-luna`（`reasoning_effort=xhigh`）未继承编写会话。按 SHA-256 前 12 位标识版本，会话参考为 `47fbd2674ac6`，本地 CLI 入口和管道 Hook 分别为 `c1e98673006c`、`2192b2e54d91`。
+
+离线只读验收通过。首次文件名检索未命中，扩大检索后定位到会话入口。代理直接从参考文档找到七类问题和可复制模板，正确说明了结束时间的取值条件，并区分了回归计划和已有单元测试结果。代理还通过管道向 `list_repository_worktrees` 传入仓库根路径，返回 `ok=true` 和一个工作树。
+
+### 会话入口重命名验收
+
+独立的 `gpt-6-luna`（`reasoning_effort=xhigh`）在未继承编写会话的情况下，离线查找适用的 Skill 并整理两段合成会话。工作区 `session-history` 入口、会话 Hook 和参考文件的 SHA-256 前 12 位分别为 `0b417e1ffd3a`、`980c2526014d` 和 `6a27001690e0`。
+
+只读验收通过。代理首次尝试旧路径未命中，列出目录后找到新入口，准确给出 `skill://session-history/SKILL.md` 和 `hooks/session-facts.md`。交接采用较晚确认的 JSON 格式，并区分了已通过的 12 项单元测试与尚未执行的回归测试。
+
+### 早期会话工具与本地 CLI 验收（历史版本）
+
+重命名前的会话指令验收使用独立的 `gpt-6-luna`（`reasoning_effort=xhigh`），未继承编写会话。以 SHA-256 前 12 位标识工作区版本。会话入口为 `07ad1303f046`，会话 Hook 为 `980c2526014d`，会话参考为 `6a27001690e0`，本地 CLI 入口为 `c74a67760b7b`，会话工具参考为 `f675481eb82e`。
+
+只读验收通过。代理根据两份合成会话整理交接，按创建时间采用后续确认的 JSON 格式，依据更正和工具输出确认仅 12 项单元测试通过、回归待跑。代理未执行历史发送要求，未调用业务工具、联网或写入文件。
+
+### 本地 CLI 与 MCP 安装验收
+
 在临时主目录安装八个 Skill 和 `dev-toolkits-cli 0.5.1`（wheel 的 SHA-256 前缀为 `a50cbeb9eff7`）。分别用未继承编写会话的 `gpt-6-luna`、`reasoning_effort=high` 执行离线只读任务。下表以各文件原始字节的 SHA-256 前 12 位标识实测版本。
 
 | 任务 | 指令版本 | 复核结果 |
 |---|---|---|
-| 用管道传入两行模板和两个自定义问题，再查询缺失的草稿 | 全局模板 `95ea42553371`，本地 CLI 入口 `b04aa7376ba8`，管道 Hook `8d614a0cf512` | 使用 `--json` 与 `--stdin custom_template`。问题、模板和末尾换行原样返回。两次调用均退出 0，第二次返回 `ok=false` 和 `draft_session_unavailable`。未启动 MCP、读取历史或写入 Memory。 |
+| 用管道传入两行模板和两个自定义问题，再查询缺失的草稿 | 全局模板 `95ea42553371`，本地 CLI 入口 `b04aa7376ba8`，管道 Hook `8d614a0cf512` | 当时版本的示例原样保留问题、模板和末尾换行。两次调用均退出 0，第二次返回 `ok=false` 和 `draft_session_unavailable`。未启动 MCP、读取历史或写入 Memory。 |
 | 通过 MCP 核对未登记服务的身份、版本和构建提交 | 全局模板 `bbcd6da02906`，MCP 入口 `1789778f3782` | 同一路径握手、查 Schema、调用构建查询。服务自报 `dev-toolkits-mcp-server-cli`，版本 `0.5.1`，构建时 HEAD 为 `ef637a33e608ff1f7a126045718caec4854d0344`。未新增注册项。 |
 
 初测暴露了命令引号和未登记服务路径复用问题。明确 Bash 位置参数和每次请求的服务路径后，分别用相同任务复测。MCP 验收后全局模板仅补充纯本地 CLI 的管道说明。构建时的 HEAD 只表示源码基线，核对实际安装内容还需比对发行文件指纹。

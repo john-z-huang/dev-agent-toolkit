@@ -15,11 +15,9 @@ from packages.tests.ai_workflow_fixtures import (
 )
 from mcp_server_tools.authoring import ai_workflow
 from mcp_server_tools.authoring.ai_workflow import (
-    SessionDecisionRequest,
     audit_issue_pr_policy,
     check_branch_names,
     check_commit_message,
-    decide_codex_session_action,
 )
 from mcp_server_tools.openai import openai_client
 
@@ -332,125 +330,6 @@ class DecisionAndValidationTests(unittest.IsolatedAsyncioTestCase):
                 await ai_workflow._decisions([question], {}),
                 {"error_code": "invalid_decision_response"},
             )
-
-    async def test_session_actions_enforce_source_access_and_persistence_bounds(
-        self,
-    ) -> None:
-        request = SessionDecisionRequest(
-            user_request="检查历史背景",
-            has_relevant_sources=True,
-            history_accessible=True,
-            history_fully_read=True,
-            relevant_facts_found=True,
-            persistence_allowed=False,
-            existing_summary=False,
-            new_fact_origin="original_session",
-        )
-        response = decision_response(
-            choice_answer(
-                "lookup_action", "read_history", ai_workflow.SESSION_LOOKUP_CHOICES
-            ),
-            choice_answer(
-                "persistence_action",
-                "skip_persistence",
-                ai_workflow.SESSION_PERSISTENCE_CHOICES,
-            ),
-        )
-        with patch.object(
-            ai_workflow.openai_client, "create_decision", return_value=response
-        ) as create:
-            result = await decide_codex_session_action(request)
-        self.assertEqual(result["lookup_action"], "read_history")
-        self.assertEqual(result["persistence_action"], "skip_persistence")
-        self.assertFalse(result["metadata_verified"])
-        self.assertTrue(result["requires_agent_review"])
-        self.assertEqual(
-            result["rules_hash"], ai_workflow._fingerprint(create.call_args.args[1])
-        )
-        self.assertEqual(create.call_args.args[0][0]["role"], "user")
-        lookup_prompt, persistence_prompt = [
-            q["instructions"] for q in create.call_args.args[1]
-        ]
-        self.assertIn(
-            "若 has_relevant_sources=false，选择 query_project", lookup_prompt
-        )
-        self.assertIn("若 history_accessible=false，选择 blocked", lookup_prompt)
-        self.assertIn(
-            "使用和追溯已经读过的证据，避免不必要的重复 I/O",
-            lookup_prompt,
-        )
-        self.assertNotIn("existing_summary=true", lookup_prompt)
-        self.assertIn(
-            "若 persistence_allowed=false，或者 new_fact_origin 为 current_session 或 none",
-            persistence_prompt,
-        )
-        self.assertIn(
-            "若 has_relevant_sources=false，选择 skip_persistence", persistence_prompt
-        )
-        self.assertIn(
-            "existing_summary=true 选择 update_summary，existing_summary=false 选择 create_summary",
-            persistence_prompt,
-        )
-        self.assertNotIn("选择 query_project", persistence_prompt)
-
-    async def test_session_model_cannot_create_on_current_facts_or_skip_source_block(
-        self,
-    ) -> None:
-        current = SessionDecisionRequest(
-            user_request="归纳当前发现",
-            has_relevant_sources=True,
-            history_accessible=True,
-            history_fully_read=True,
-            relevant_facts_found=True,
-            persistence_allowed=True,
-            existing_summary=False,
-            new_fact_origin="current_session",
-        )
-        bad_response = decision_response(
-            choice_answer(
-                "lookup_action", "read_history", ai_workflow.SESSION_LOOKUP_CHOICES
-            ),
-            choice_answer(
-                "persistence_action",
-                "create_summary",
-                ai_workflow.SESSION_PERSISTENCE_CHOICES,
-            ),
-        )
-        with patch.object(
-            ai_workflow.openai_client, "create_decision", return_value=bad_response
-        ):
-            rejected = await decide_codex_session_action(current)
-        self.assertFalse(rejected["ok"])
-        self.assertEqual(
-            rejected["error_code"], "decision_inconsistent_with_session_rules"
-        )
-
-        unavailable = SessionDecisionRequest(
-            user_request="查历史",
-            has_relevant_sources=True,
-            history_accessible=False,
-            history_fully_read=False,
-            relevant_facts_found=None,
-            persistence_allowed=True,
-            existing_summary=True,
-            new_fact_origin="original_session",
-        )
-        good_blocked = decision_response(
-            choice_answer(
-                "lookup_action", "blocked", ai_workflow.SESSION_LOOKUP_CHOICES
-            ),
-            choice_answer(
-                "persistence_action",
-                "await_source_evidence",
-                ai_workflow.SESSION_PERSISTENCE_CHOICES,
-            ),
-        )
-        with patch.object(
-            ai_workflow.openai_client, "create_decision", return_value=good_blocked
-        ):
-            allowed = await decide_codex_session_action(unavailable)
-        self.assertEqual(allowed["lookup_action"], "blocked")
-        self.assertEqual(allowed["persistence_action"], "await_source_evidence")
 
 
 if __name__ == "__main__":
