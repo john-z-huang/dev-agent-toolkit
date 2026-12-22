@@ -7,6 +7,7 @@ description: 查找定义和引用，追踪调用与数据流，理解代码、�
 
 - 精确查找、读日志或机械替换可直接处理。跨文件分析先查[代码理解](hooks/code-understanding.md)。
 - 编辑前查[项目修改](hooks/project-change.md)。涉及页面运行效果时按[浏览器验证](references/web-browser-validation.md)验收。
+- 准备完成 MCP Server 的 Issue 或 PR 时，按[版本规则](hooks/project-change.md#自动更新-mcp-server-版本)自动更新版本，每次交付只处理一次。
 
 ## 适用条件
 
