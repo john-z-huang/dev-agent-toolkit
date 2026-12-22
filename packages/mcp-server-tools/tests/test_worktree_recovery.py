@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
 from mcp_server_tools.worktree import worktree_recovery as recovery
@@ -96,6 +97,50 @@ class WorktreeRecoveryTests(WorktreeTestCase):
                 {"affected_paths": ["x" * 3000 + str(i) for i in range(100)]}
             )
         self.assertEqual(error.exception.code, "recovery_scope_invalid")
+
+    def test_long_replay_plan_keeps_order_without_filling_record(self):
+        _, _, topic, base = self.init_remote()
+        root = str(topic.resolve())
+        oids = [f"{i:040x}" for i in range(1, 20002)]
+        output = CompletedProcess(["git", "rev-list"], 0, "\n".join(oids) + "\n")
+        with patch.object(sync, "_git", return_value=output):
+            planned = sync._planned_replay_oids(root, oids[-1], base, None)
+        self.assertEqual(planned, oids)
+        record = recovery.begin_managed_operation(
+            root,
+            git=sync._git,
+            kind="rebase",
+            branch_name="feat/topic",
+            original_head_oid=oids[-1],
+            base_oid=base,
+            base_ref="main",
+            remote="origin",
+            old_base_oid=None,
+            merge_message="",
+            affected_paths=["shared.txt"],
+            replay_oids=planned,
+        )
+        stored, raw = recovery._read_record(root, sync._git)
+        self.assertEqual(stored, record)
+        self.assertLess(len(raw), recovery._MAX_RECORD_BYTES)
+        todo = "".join(f"pick {oid} x\n" for oid in oids).encode()
+        parsed = recovery._parse_pick_commands(todo)
+        self.assertEqual(parsed, planned)
+        self.assertEqual(record["replay_sha256"], recovery._replay_digest(parsed))
+        parsed.reverse()
+        self.assertNotEqual(record["replay_sha256"], recovery._replay_digest(parsed))
+
+    def test_existing_rebase_record_still_resumes(self):
+        _, _, topic, original, _ = self.conflict("rebase")
+        root = str(topic.resolve())
+        _, path = recovery._record_path(root, sync._git)
+        record = recovery.read_managed_operation(root, git=sync._git)
+        del record["replay_sha256"]
+        record.update(schema_version=1, replay_oids=[original])
+        path.write_bytes(recovery._encode_recovery_record(record))
+        self.resolve(topic)
+        result = sync.continue_repository_rebase(**self.request(topic))
+        self.assertTrue(result["completed"], result)
 
     def test_recovery_continue_preserves_untracked_and_ignored(self):
         for kind in ("merge", "rebase"):

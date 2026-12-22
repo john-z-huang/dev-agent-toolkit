@@ -53,9 +53,9 @@ class _SyncFailure(Exception):
         self.message = message
 
 
-def _git(root: str, *args: str):
+def _git(root: str, *args: str, input_text: str | None = None):
     try:
-        return create_branch._git(root, *args)
+        return create_branch._git(root, *args, input_text=input_text)
     except create_branch._GitFailure as exc:
         raise _SyncFailure(exc.code, exc.message) from exc
     except (OSError, UnicodeError, TypeError, ValueError) as exc:
@@ -839,11 +839,34 @@ def _conflict_paths(root: str) -> list[str]:
     return [path for path in result.stdout.split("\0") if path]
 
 
-def _paths_from_git(root: str, *args: str) -> set[str]:
-    result = _git(root, *args)
+def _paths_from_git(root: str, *args: str, input_text: str | None = None) -> set[str]:
+    result = _git(root, *args, input_text=input_text)
     if result.returncode != 0:
         raise _SyncFailure("path_state_unavailable", "无法核实提交将影响的路径")
     return {path for path in result.stdout.split("\0") if path}
+
+
+def _replay_paths(root: str, commits: list[str]) -> set[str]:
+    """一次传入重放计划，保留只在中间提交出现的路径。"""
+    if not commits:
+        return set()
+    if any(not _HEX_OID.fullmatch(oid) for oid in commits):
+        raise _SyncFailure("path_state_unavailable", "待检查的提交 OID 无效")
+    return _paths_from_git(
+        root,
+        "diff-tree",
+        "--stdin",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--root",
+        "--no-commit-id",
+        "--name-only",
+        "--no-renames",
+        "-m",
+        "-r",
+        "-z",
+        input_text="\n".join(commits) + "\n",
+    )
 
 
 def _ignored_path_collisions(
@@ -884,24 +907,7 @@ def _ignored_path_collisions(
             raise _SyncFailure(
                 "path_state_unavailable", "无法核实 rebase 将重放的提交路径"
             )
-        for commit_oid in commits_result.stdout.splitlines():
-            if commit_oid:
-                changed.update(
-                    _paths_from_git(
-                        root,
-                        "diff-tree",
-                        "--no-ext-diff",
-                        "--no-textconv",
-                        "--root",
-                        "--no-commit-id",
-                        "--name-only",
-                        "--no-renames",
-                        "-m",
-                        "-r",
-                        "-z",
-                        commit_oid,
-                    )
-                )
+        changed.update(_replay_paths(root, commits_result.stdout.splitlines()))
 
     def overlaps(left: str, right: str) -> bool:
         return (
@@ -936,12 +942,8 @@ def _planned_replay_oids(
             "replay_plan_unavailable", "无法核实 rebase 的简单提交重放序列"
         )
     commits = result.stdout.splitlines()
-    if len(commits) > 20_000 or any(
-        not _HEX_OID.fullmatch(commit) for commit in commits
-    ):
-        raise _SyncFailure(
-            "replay_plan_unsupported", "rebase 提交重放序列无效或超过数量上限"
-        )
+    if any(not _HEX_OID.fullmatch(commit) for commit in commits):
+        raise _SyncFailure("replay_plan_unsupported", "rebase 提交重放序列无效")
     return [commit.lower() for commit in commits]
 
 
@@ -962,22 +964,8 @@ def _recovery_paths(
         head_oid,
         base_oid,
     )
-    for commit_oid in replay_oids or []:
-        changed.update(
-            _paths_from_git(
-                root,
-                "diff-tree",
-                "--no-ext-diff",
-                "--no-textconv",
-                "--root",
-                "--no-commit-id",
-                "--name-only",
-                "--no-renames",
-                "-r",
-                "-z",
-                commit_oid,
-            )
-        )
+    if replay_oids:
+        changed.update(_replay_paths(root, replay_oids))
     return sorted(changed)
 
 
