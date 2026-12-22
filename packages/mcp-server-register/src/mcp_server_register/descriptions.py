@@ -400,12 +400,23 @@ TOOL_DESCRIPTIONS["audit_worktree_base_sync"] += (
     "顶层 blocked 可因原生冲突操作存在而成立，与 recovery_context 是否可恢复独立；传恢复工具的是 recovery_context.current_head_oid。"
     "指纹为有界内容快照，任何解决、暂存或元数据变化后必须重新审计；记录或复杂状态拒绝不构成删除/采用记录的授权。"
 )
+_WORKTREE_LIMITS = (
+    "工作树同步与恢复不限制文件数量。恢复记录最多 256 KiB，单个 Git 原生文件最多 1 MiB，"
+    "索引最多 16 MiB，单个相关工作文件最多 8 MiB，工作文件合计最多 32 MiB，最多重放 20000 个提交。"
+)
+for _name in (
+    "audit_worktree_base_sync",
+    "merge_repository_branch",
+    "rebase_repository_branch",
+):
+    TOOL_DESCRIPTIONS[_name] += _WORKTREE_LIMITS
+
 for _kind in ("merge", "rebase"):
     for _action in ("continue", "abort"):
         _name = f"{_action}_repository_{_kind}"
         TOOL_DESCRIPTIONS[_name] += (
             "仅受管理简单 merge 或 merge-backend pick-only rebase；exec/edit/reset/merge todo、autostash/updateRefs、混合或无记录操作均拒绝。"
-            f"有界读取：记录256KiB、单原生文件1MiB、index16MiB、单相关工作文件8MiB、工作文件总量32MiB、{MAX_FILES_PER_CALL} 个路径、20000 replay commits；超限失败关闭，忽略无关ignored依赖目录。"
+            f"{_WORKTREE_LIMITS}超限时拒绝操作，忽略与恢复无关的已忽略依赖目录。"
             "成功清理当前worktree gitdir记录；失败保留现场，记录和指纹本身不授予写入权限。"
             + (
                 "成功仅 ok=true/completed=true；非零 continue 返回 still_in_progress 与刷新上下文，needs_review=true。"

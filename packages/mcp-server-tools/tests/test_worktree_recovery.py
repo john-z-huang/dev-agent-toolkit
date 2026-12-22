@@ -9,26 +9,18 @@ from packages.tests.worktree_fixtures import WorktreeTestCase
 
 
 class WorktreeRecoveryTests(WorktreeTestCase):
-    def test_sync_and_recovery_share_the_file_limit(self):
-        paths = {f"src/{i}.py" for i in range(500)}
-        with patch.object(sync, "_paths_from_git", return_value=paths):
-            affected = sync._recovery_paths("repo", "head", "base")
-            self.assertEqual(recovery._safe_relative_paths(affected), sorted(paths))
-            paths.add("extra")
-            with self.assertRaises(sync._SyncFailure):
-                sync._recovery_paths("repo", "head", "base")
-        with self.assertRaises(recovery._RecoveryFailure):
-            recovery._path_list("\0".join(paths))
-        with self.assertRaises(recovery._RecoveryFailure):
-            recovery._snapshot_file_hashes("repo", affected, ["extra"], [])
-
-    def conflict(self, kind="merge", *, twice=False):
+    def conflict(self, kind="merge", *, twice=False, extra_files=0):
         bare, seed, topic, _baseline = self.init_remote()
         original = self.commit_file(topic, "shared.txt", "topic one\n", "topic one")
         if twice:
             original = self.commit_file(topic, "shared.txt", "topic two\n", "topic two")
         if kind == "merge":
             self.git(topic, "push", "origin", "feat/topic")
+        if extra_files:
+            (seed / "bulk").mkdir()
+            for i in range(extra_files):
+                (seed / "bulk" / str(i)).touch()
+            self.git(seed, "add", "bulk")
         base = self.commit_file(seed, "shared.txt", "base side\n", "base edit")
         self.git(seed, "push", "origin", "main")
         self.assertTrue(
@@ -59,6 +51,51 @@ class WorktreeRecoveryTests(WorktreeTestCase):
     def resolve(self, topic, content="resolved\n"):
         (topic / "shared.txt").write_text(content)
         self.git(topic, "add", "shared.txt")
+
+    def test_large_sync_scope_is_preserved_through_recovery(self):
+        expected = sorted(f"bulk/{i}" for i in range(500)) + ["shared.txt"]
+        for kind in ("merge", "rebase"):
+            with self.subTest(kind=kind):
+                _, _, topic, original, _ = self.conflict(kind, extra_files=500)
+                audit = sync.audit_worktree_base_sync(
+                    str(topic), "refs/remotes/origin/main"
+                )
+                context = audit["recovery_context"]
+                self.assertEqual(context["status"], "managed_in_progress")
+                self.assertEqual(context["allowed_paths"], expected)
+                if kind == "merge":
+                    # 最后一个路径的状态仍为冲突，仅改变文件内容也必须使旧指纹失效。
+                    (topic / "shared.txt").write_text("first\n")
+                    stale = self.request(topic)
+                    (topic / "shared.txt").write_text("other\n")
+                    rejected = sync.continue_repository_merge(**stale)
+                    self.assertEqual(rejected["error_code"], "stale_state_fingerprint")
+                    self.assertFalse(rejected["action_started"])
+                    self.resolve(topic)
+                    result = sync.continue_repository_merge(**self.request(topic))
+                    self.assertTrue(result["completed"], result)
+                    self.assertEqual(len(list((topic / "bulk").iterdir())), 500)
+                else:
+                    result = sync.abort_repository_rebase(
+                        **self.request(topic), confirm_discard_resolution_work=True
+                    )
+                    self.assertTrue(result["aborted"], result)
+                    self.assertEqual(self.oid(topic, "HEAD"), original)
+                self.assertTrue(result["ok"], result)
+
+    def test_recovery_scope_still_validates_paths_and_record_bytes(self):
+        for invalid in ("file", ["../outside"], ["a", "a"], ["b", "a"]):
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaises(recovery._RecoveryFailure) as error,
+            ):
+                recovery._safe_relative_paths(invalid)
+            self.assertEqual(error.exception.code, "recovery_scope_invalid")
+        with self.assertRaises(recovery._RecoveryFailure) as error:
+            recovery._encode_recovery_record(
+                {"affected_paths": ["x" * 3000 + str(i) for i in range(100)]}
+            )
+        self.assertEqual(error.exception.code, "recovery_scope_invalid")
 
     def test_recovery_continue_preserves_untracked_and_ignored(self):
         for kind in ("merge", "rebase"):
