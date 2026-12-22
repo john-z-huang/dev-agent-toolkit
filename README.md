@@ -45,6 +45,7 @@ BASH
 | 操作 Git 仓库 | [git-repository-workflows](skills/git-repository-workflows/SKILL.md) | [暂存与提交](skills/git-repository-workflows/hooks/git-commit.md)、[同步和恢复工作树](skills/git-repository-workflows/hooks/worktree.md) |
 | 管理 GitHub 项目 | [github-issues-and-pull-requests](skills/github-issues-and-pull-requests/SKILL.md) | [创建 Issue、推送与发起 PR](skills/github-issues-and-pull-requests/hooks/github-delivery.md) |
 | 阅读或修改代码 | [code-analysis-and-editing](skills/code-analysis-and-editing/SKILL.md) | [追踪调用](skills/code-analysis-and-editing/hooks/code-understanding.md)、[修改并验证](skills/code-analysis-and-editing/hooks/project-change.md) |
+| 完成 Issue 或 PR | [project-versioning](skills/project-versioning/SKILL.md) | [按交付更新已有项目版本](skills/project-versioning/hooks/project-version.md)，无版本项目跳过 |
 | 准备运行环境 | [shell-commands-and-runtimes](skills/shell-commands-and-runtimes/SKILL.md) | [检查 Shell、Python 和 Node.js 环境](skills/shell-commands-and-runtimes/hooks/environment.md) |
 | 使用 OpenAI 工具 | [api-input-review-and-content-generation](skills/api-input-review-and-content-generation/SKILL.md) | [审核外发内容](skills/api-input-review-and-content-generation/hooks/external-api.md)、[起草文档与检索资料](skills/api-input-review-and-content-generation/references/openai-workflow-tools.md) |
 | 整理历史会话 | [session-history](skills/session-history/SKILL.md) | [核对来源与事实](skills/session-history/hooks/session-facts.md) |

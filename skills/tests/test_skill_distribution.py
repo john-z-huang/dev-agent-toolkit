@@ -133,6 +133,7 @@ class SkillDistributionTests(unittest.TestCase):
                 "hooks/code-understanding.md",
                 "hooks/project-change.md",
             ],
+            "project-versioning": ["hooks/project-version.md"],
             "shell-commands-and-runtimes": ["hooks/environment.md"],
             "api-input-review-and-content-generation": ["hooks/external-api.md"],
             "session-history": ["hooks/session-facts.md"],

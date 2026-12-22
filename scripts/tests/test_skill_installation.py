@@ -139,7 +139,9 @@ class SkillInstallationTests(unittest.TestCase):
                 )["skills"]
 
             preview = all_skills("install", True)
-            self.assertEqual(len(preview), 8)
+            self.assertCountEqual(
+                [item["skill"] for item in preview], service.SKILL_NAMES
+            )
             self.assertEqual(preview[0]["replace_directory"], str(root))
             self.assertEqual(service._snapshot(root), before)
             self.assertEqual(list(base.iterdir()), [root])

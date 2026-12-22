@@ -10,6 +10,7 @@ SKILL_NAMES = (
     "git-repository-workflows",
     "github-issues-and-pull-requests",
     "code-analysis-and-editing",
+    "project-versioning",
     "shell-commands-and-runtimes",
     "api-input-review-and-content-generation",
     "session-history",

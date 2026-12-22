@@ -27,6 +27,24 @@ PACKAGES = {
 
 
 class MCPDistributionTests(unittest.TestCase):
+    def test_workspace_versions_match_release_and_lock(self):
+        package = ROOT / "packages"
+        versions = {
+            name: tomllib.loads((package / name / "pyproject.toml").read_text())[
+                "project"
+            ]["version"]
+            for name in PACKAGES
+        }
+        release = versions["dev-toolkits"]
+        self.assertEqual(versions, dict.fromkeys(PACKAGES, release))
+        lock = tomllib.loads((package / "uv.lock").read_text())
+        locked = {
+            entry["name"]: entry["version"]
+            for entry in lock["package"]
+            if entry["name"] in PACKAGES
+        }
+        self.assertEqual(locked, versions)
+
     def test_cli_options_do_not_start_stdio(self):
         project = tomllib.loads(
             (ROOT / "packages/dev-toolkits/pyproject.toml").read_text()
