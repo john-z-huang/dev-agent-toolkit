@@ -1,23 +1,34 @@
-# 交付边界与发行包
+# 打包与交付检查
 
-## MCP Server
+## 维护发行包
 
-从仓库根目录运行 `/bin/bash ./dev-toolkits-helper mcp build`，在 `dist/` 中生成一个 sdist 和一个 wheel。uv 安装的发行包名为 `dev-toolkits`，默认同时安装 `dev-toolkits-cli` 和 `dev-toolkits-mcp-server-cli`。前者直接调用工具，后者无参数启动 stdio 服务，握手标识与命令同名。构建钩子记录构建时的 Git 提交，从 sdist 重建 wheel 时沿用该记录。
+变更内部库的第三方依赖时，同步[发行包运行依赖](../packages/dev-toolkits/pyproject.toml)。新增内部包还要更新[工作区成员](../packages/pyproject.toml)、[构建钩子](../packages/dev-toolkits/hatch_build.py)的 `_BUNDLED_PACKAGES`、wheel 的 `packages`、`dev-mode-dirs` 和发行测试。
 
-仓库助手的 `mcp install` 支持 `--cli-only`、`--mcp-only` 和 `--both`（默认）。单选时，[入口选择脚本](../scripts/select_wheel_entry.py) 在 `dist/.install/<命令名>/` 为 uv 保留安装副本，只调整 `entry_points.txt` 和 `RECORD`。原始双入口 wheel 仍是发布产物。切换模式由 uv 替换该包的命令集合，验证时核对实际安装路径和所选入口。
+更新锁文件并审阅 `packages/uv.lock` 的差异。
 
-[工作区根配置](../packages/pyproject.toml) 声明四个成员。开发时 CLI 通过开发依赖使用注册模块，注册模块依赖工具库，两者共用协议模块。可编辑安装直接加载四个成员的源码。
+```bash
+/bin/bash -s -- <<'BASH'
+# 按工作区依赖声明更新共享锁文件
+uv lock --project packages
+BASH
+```
 
-[发行包配置](../packages/dev-toolkits/pyproject.toml) 声明可执行入口和发布所需的第三方依赖。[构建钩子](../packages/dev-toolkits/hatch_build.py) 按成员目录和 Python 包名的显式映射，将注册模块、工具库及 `mcp_server_protocol_impl` 打进同一份发行包。新增内部包时同步维护映射、wheel 的包清单、`dev-mode-dirs` 和发行测试。sdist 自带五个 Python 包的源码及运行资源，可在没有工作区的目录中重建 wheel。安装 wheel 时无需查找内部发行包。
+按[构建步骤](../INSTALL.md#构建与升级)生成 `dev-toolkits` 的 sdist 和原始双入口 wheel。只发布这两份产物。单选安装副本位于 `dist/.install/`，[选择脚本](../scripts/select_wheel_entry.py)只能改 `entry_points.txt` 和 `RECORD`。
 
-修改内部库的第三方依赖时同步核对 CLI 运行依赖。构建钩子将八个 `skills/<name>/` 的只读快照放入服务包的 `_skills/<name>/` 目录。从 sdist 重建 wheel 时沿用该快照。发行包不包含仓库级脚本、测试或开发文档。
+## 维护 Skill 交付清单
 
-## Skill
-
-`scripts/skills.sh` 调用 `scripts/skill_installation.py`，按 `--name` 或 `--all` 从独立目录读取 Markdown 和按 Skill 列出的脚本。Git Skill 仅附带只读的 `scripts/commit-review.sh`，两个草稿脚本只随 GitHub Skill 交付。安装器从 `packages/dev-toolkits/pyproject.toml` 读取版本。默认只安装到 `~/.agents/skills/dev-agent-toolkit/local-mcp-tools/`。父级 `SKILL.md` 由安装器按已安装的子项生成，仅用于本地导航。更新 MCP Server 不会更新已安装的 Skill。
-
-开发文档可以链接交付内容。Skill 的相对链接须限于自身目录且目标存在，不得引用仓库的 `.agents/` 开发文档。
+- 在 [skill_files.py](../packages/mcp-server-register/src/mcp_server_register/skill_files.py) 维护 `SKILL_NAMES` 和 `SKILL_SCRIPTS`。只交付各入口的 Markdown 及获准脚本。Git Skill 仅带 `commit-review.sh`，GitHub Skill 仅带 `github_draft.py` 和 `validate_github_draft.py`。
+- 禁止符号链接。相对链接必须指向同一 Skill 内实际交付的文件。开发文档可链接交付内容，交付内容不得引用仓库的 `.agents/`。
+- 核对服务端包内的 `mcp_server_register/_skills/<名称>/` 快照。[独立安装器](../scripts/skill_installation.py)从源码读取资源和发行版本，父级导航只在本地生成。
 
 ## 交付验证
 
-运行[离线测试](verification.md#离线测试)。[`test_mcp_distribution.py`](../packages/dev-toolkits/tests/test_mcp_distribution.py) 在临时仓库构建服务端，检查构建提交、两个入口、依赖及快照内容，并隔离安装从 sdist 重建的 wheel。[`test_skills_stdio.py`](../packages/dev-toolkits/tests/test_skills_stdio.py) 核对能力、文件、目录和摘要。[`test_skill_distribution.py`](../skills/tests/test_skill_distribution.py) 使用临时目标验证独立脚本、快照清单和链接。[`test_skill_installation.py`](../scripts/tests/test_skill_installation.py) 覆盖用户修改、原子更新和中断恢复。
+运行[离线测试](verification.md#离线测试)，按改动核对相应结果。
+
+| 测试 | 通过条件 |
+|---|---|
+| [发行包](../packages/dev-toolkits/tests/test_mcp_distribution.py) | 在工作区外从 sdist 重建 wheel，保留构建提交与 Skill 快照。隔离安装无需解析内部发行包，两个入口可用。产物不含仓库级脚本、测试或开发文档。 |
+| [命令选择](../scripts/tests/test_dev_toolkits_helper.py) | 三种安装模式下实际命令与选择一致，原始 wheel 不变。 |
+| [Skill 资源](../packages/dev-toolkits/tests/test_skills_stdio.py) | 核对扩展能力、文件、目录和摘要。 |
+| [Skill 内容](../skills/tests/test_skill_distribution.py) | 核对脚本归属、生成内容、快照清单和链接。 |
+| [独立安装](../scripts/tests/test_skill_installation.py) | 在临时目录验证用户修改保护、原子更新及中断恢复。 |
