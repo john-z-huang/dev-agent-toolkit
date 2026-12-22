@@ -11,7 +11,7 @@
 | [`dev-toolkits-cli`](INSTALL.md#纯本地-cli) | 直接按方法名调用，组合文本和 JSON 参数，接收 Shell 管道输入。无需 MCP 客户端或服务注册。 |
 | [`dev-toolkits-mcp-server-cli`](INSTALL.md#通过-mcp-读取-skill) | 无参数启动 MCP stdio 服务，握手标识与命令同名，供 MCP 客户端发现、调用工具和读取 Skill。 |
 
-MCP Server 发布八个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择。CLI 和 MCP 的使用说明分别见 `skill://local-cli-tools/SKILL.md` 和 `skill://local-mcp-tools/SKILL.md`。详见[入口对照与实测](docs/skills.md)。
+MCP Server 发布八个可单独查阅或安装的 Skill。支持 [SEP-2640](https://modelcontextprotocol.io/extensions/skills/overview) 的客户端可从 `skills/list` 按名称和描述选择。CLI 和 MCP 的使用说明分别见 `skill://local-cli-tools/SKILL.md` 和 `skill://local-mcp-tools/SKILL.md`。详见[Skill 查阅指南](docs/skills.md)。
 
 [本地安装](INSTALL.md#独立安装-skill)将所选 Skill 放在 `~/.agents/skills/dev-agent-toolkit/` 下。父级 `SKILL.md` 仅提供简介和导航，每个子目录都有完整的操作指令和配套资源，可直接加载。
 
