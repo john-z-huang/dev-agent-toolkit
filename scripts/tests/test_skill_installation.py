@@ -70,18 +70,23 @@ class SkillInstallationTests(unittest.TestCase):
         self.manage("install")
         marker = self.target / service.MARKER
         manifest = json.loads(marker.read_bytes())
-        manifest["owner"] = "dev-agent-toolkit-tools"
-        marker.write_bytes(service._manifest_bytes(manifest))
-        self.assertEqual(self.manage("show")["status"], "installed")
-        self.manage("update", dry_run=True)
-        self.assertEqual(json.loads(marker.read_bytes()), manifest)
-        self.assertEqual(self.manage("update")["status"], "updated")
-        self.assertEqual(json.loads(marker.read_bytes())["owner"], "dev-toolkits-cli")
-        self.assertEqual(self.manage("update")["status"], "unchanged")
+        self.assertEqual(manifest["owner"], "dev-toolkits")
+        for owner in ("dev-agent-toolkit-tools", "dev-toolkits-cli"):
+            with self.subTest(owner=owner):
+                manifest["owner"] = owner
+                marker.write_bytes(service._manifest_bytes(manifest))
+                self.assertEqual(self.manage("show")["status"], "installed")
+                self.manage("update", dry_run=True)
+                self.assertEqual(json.loads(marker.read_bytes()), manifest)
+                self.assertEqual(self.manage("update")["status"], "updated")
+                self.assertEqual(
+                    json.loads(marker.read_bytes())["owner"], "dev-toolkits"
+                )
+                self.assertEqual(self.manage("update")["status"], "unchanged")
 
     def test_checkout_install_and_update_use_current_source(self):
         checkout = self.root / "checkout"
-        project = checkout / "packages" / "dev-toolkits-cli"
+        project = checkout / "packages" / "dev-toolkits"
         source = checkout / "skills" / service.SKILL
         project.mkdir(parents=True)
         source.mkdir(parents=True)

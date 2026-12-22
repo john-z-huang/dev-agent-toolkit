@@ -11,6 +11,8 @@ from uuid import uuid4
 
 from pydantic import Field, StrictInt, model_validator
 
+from mcp_server_tools.limits import MAX_FILES_PER_CALL, MAX_UPLOAD_BYTES
+
 from . import ai_workflow
 from .ai_workflow import ContentGenerationRequest, EvidenceItem, StrictInput
 from .short_draft import ShortDraft, generate_short
@@ -53,17 +55,17 @@ class StartDraftRequest(StrictInput):
 class EvidenceChanges(StrictInput):
     add: list[EvidenceItem] = Field(
         default_factory=list,
-        max_length=100,
+        max_length=MAX_FILES_PER_CALL,
         description="新增引用；ID不得已存在，默认空。",
     )
     replace: list[EvidenceItem] = Field(
         default_factory=list,
-        max_length=100,
+        max_length=MAX_FILES_PER_CALL,
         description="替换现有引用的完整事实；ID必须存在，默认空。",
     )
     remove: list[str] = Field(
         default_factory=list,
-        max_length=100,
+        max_length=MAX_FILES_PER_CALL,
         description="撤回现有引用ID；必须存在，与add/replace不交叉，默认空。",
     )
 
@@ -209,7 +211,7 @@ class DraftStore:
             return deepcopy(session.attempts[request.request_id][1])
         if len(self.sessions) >= MAX_SESSIONS:
             return _error("draft_capacity_exceeded")
-        if len(_json(request.model_dump(mode="json")).encode()) > 32768:
+        if len(_json(request.model_dump(mode="json")).encode()) > MAX_UPLOAD_BYTES:
             return _error("request_too_large")
         draft = request.draft
         if isinstance(draft, ShortDraft):
@@ -360,7 +362,7 @@ class DraftStore:
                     }
                 ).encode()
             )
-            > 32768
+            > MAX_UPLOAD_BYTES
         ):
             return _error("request_too_large")
         # Reserve room for a bounded response before spending API work.

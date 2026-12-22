@@ -9,7 +9,7 @@ resolution-markers = [
 
 [manifest]
 members = [
-    "dev-toolkits-cli",
+    "dev-toolkits",
     "mcp-server-protocol-impl",
     "mcp-server-register",
     "mcp-server-tools",
@@ -231,9 +231,9 @@ wheels = [
 ]
 
 [[package]]
-name = "dev-toolkits-cli"
+name = "dev-toolkits"
 version = "0.6.0"
-source = { editable = "dev-toolkits-cli" }
+source = { editable = "dev-toolkits" }
 dependencies = [
     { name = "anyio" },
     { name = "httpx2", extra = ["socks"] },

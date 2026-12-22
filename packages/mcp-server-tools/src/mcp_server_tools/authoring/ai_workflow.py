@@ -21,6 +21,7 @@ from pydantic import (
 )
 from typing_extensions import TypeIs
 
+from mcp_server_tools.limits import MAX_FILES_PER_CALL, MAX_UPLOAD_BYTES
 from mcp_server_tools.memory.codex_session_facts import CodexSessionSource
 from mcp_server_tools.openai import openai_client
 from mcp_server_tools.repository import validation
@@ -60,9 +61,9 @@ class EvidenceItem(StrictInput):
         max_length=120,
     )
     content: str = Field(
-        description="该引用支持的具体事实文本，非空且最多16000字符；不得混入未标注来源的当前事实。",
+        description=f"该引用支持的具体事实文本，非空；完整出站请求按 UTF-8 最多 {MAX_UPLOAD_BYTES} 字节。不得混入未标注来源的当前事实。",
         min_length=1,
-        max_length=16000,
+        max_length=MAX_UPLOAD_BYTES,
     )
     origin: Literal["provided_session", "current_observation", "user_provided"] = Field(
         description="证据来源类别；session_summary只允许provided_session。"
@@ -115,7 +116,7 @@ class ContentGenerationRequest(StrictInput):
     evidence: list[EvidenceItem] = Field(
         description="唯一引用。Issue 写实际/期望/影响；PR 写已完成diff、验证与风险。有 Git 改动须核实 base/head、比较基点、完整提交列表，用 SHA/路径摘要覆盖所有待交付commit patch 与净差异，不得只给最后一次提交。摘要证据限同一原会话。",
         min_length=1,
-        max_length=100,
+        max_length=MAX_FILES_PER_CALL,
     )
     focus_questions: list[str] | None = Field(
         default=None,
@@ -194,7 +195,7 @@ class ContentGenerationRequest(StrictInput):
 class GeneratedContent(StrictInput):
     title: str = Field(min_length=1, max_length=1000)
     content: str = Field(default="", max_length=30000)
-    used_evidence_refs: list[str] = Field(max_length=100)
+    used_evidence_refs: list[str] = Field(max_length=MAX_FILES_PER_CALL)
     missing_facts: list[str] = Field(max_length=100)
     review_notes: list[str] = Field(max_length=100)
 

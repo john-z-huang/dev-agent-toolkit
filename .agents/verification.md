@@ -25,7 +25,7 @@ Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edi
 
 | 测试目录 | 覆盖范围 |
 |---|---|
-| [packages/dev-toolkits-cli/tests](../packages/dev-toolkits-cli/tests/) | 本地命令行、管道、同进程草稿、发行包和实际 stdio 子进程 |
+| [packages/dev-toolkits/tests](../packages/dev-toolkits/tests/) | 本地命令行、管道、同进程草稿、发行包和实际 stdio 子进程 |
 | [packages/mcp-server-protocol-impl/tests](../packages/mcp-server-protocol-impl/tests/) | 独立协议包的隔离安装与 stdio、工具注册、结果和 Skills 扩展 |
 | [packages/mcp-server-register/tests](../packages/mcp-server-register/tests/) | 工具注册、Schema、参数校验及进程内 MCP 调用 |
 | [packages/mcp-server-tools/tests](../packages/mcp-server-tools/tests/) | 工具实现、离线 API 模拟和请求夹具 |
@@ -56,4 +56,4 @@ Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edi
 
 ## 宿主集成测试范围
 
-[stdio 测试](../packages/dev-toolkits-cli/tests/test_stdio.py)验证进程启动和 MCP 初始化。[注册测试](../packages/mcp-server-register/tests/test_mcp_registration.py)核对工具发现和参数说明。测试范围不含具体宿主的集成验证。恢复条件与限制见 [MCP Server 开发原则](mcp-server-guidelines.md#宿主集成测试)。
+[stdio 测试](../packages/dev-toolkits/tests/test_stdio.py)验证进程启动和 MCP 初始化。[注册测试](../packages/mcp-server-register/tests/test_mcp_registration.py)核对工具发现和参数说明。测试范围不含具体宿主的集成验证。恢复条件与限制见 [MCP Server 开发原则](mcp-server-guidelines.md#宿主集成测试)。

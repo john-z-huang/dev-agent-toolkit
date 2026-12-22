@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
 from mcp_server_tools.repository.staged_commit import (
     CommitRange,
     StagedDiff,
@@ -105,7 +106,7 @@ def staged_evidence(
     evidence = []
     for index, file in enumerate(staged.files, 1):
         content = f"{file.status} {file.path}\n{render(file.patch, samples)}"
-        if len(content) > 16000:
+        if len(content.encode("utf-8")) > MAX_UPLOAD_BYTES:
             return None
         evidence.append(
             EvidenceItem(
@@ -137,7 +138,7 @@ def range_evidence(base: str, head: str, changes: CommitRange) -> EvidenceItem:
         content = "\n".join(
             [header, *history, "最终净 diff 摘录", describe(changes.net, samples)]
         )
-        if len(content.encode()) <= 12000:
+        if len(content.encode("utf-8")) <= MAX_UPLOAD_BYTES:
             return EvidenceItem(
                 reference_id="G1", origin="current_observation", content=content
             )

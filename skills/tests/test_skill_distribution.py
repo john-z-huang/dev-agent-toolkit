@@ -168,10 +168,10 @@ class SkillDistributionTests(unittest.TestCase):
             )
             (project / SELECTOR).parent.mkdir(parents=True)
             shutil.copy2(ROOT / SELECTOR, project / SELECTOR)
-            (project / "packages" / "dev-toolkits-cli").mkdir(parents=True)
+            (project / "packages" / "dev-toolkits").mkdir(parents=True)
             shutil.copy2(
-                ROOT / "packages" / "dev-toolkits-cli" / "pyproject.toml",
-                project / "packages" / "dev-toolkits-cli",
+                ROOT / "packages" / "dev-toolkits" / "pyproject.toml",
+                project / "packages" / "dev-toolkits",
             )
             scripts = project / "scripts"
             scripts.mkdir()

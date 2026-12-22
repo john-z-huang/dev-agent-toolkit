@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from pathlib import Path
 from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
@@ -90,6 +91,40 @@ class ShortDraftTests(CommitTestCase):
                 self.assertIn(value, facts)
             for value in ("unstaged", "unrelated", changes["repo_path"]):
                 self.assertNotIn(value, str(payload))
+
+    async def test_range_counts_distinct_paths_across_commits_and_net_diff(self):
+        changes, _ = self.changes()
+        root = Path(changes["repo_path"])
+
+        def commit_changes():
+            self.git(root, "add", "--", ".")
+            self.git(root, "commit", "-m", "docs: 更新文件")
+            changes["head"] = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=root, text=True
+            ).strip()
+
+        # a.txt 已在多个提交中出现。合并历史和净差异后恰好 500 个不同路径。
+        for i in range(499):
+            (root / f"change-{i}.txt").write_text("updated\n")
+        commit_changes()
+        async with Client(mcp) as self.client:
+            self.parse.side_effect = [
+                self._completed(self.generated),
+                self._completed(self._review()),
+            ]
+            result = await self.call({**self.short, "changes": changes})
+            self.assertTrue(result["adoptable"], result)
+            evidence = json.loads(self.parse.await_args_list[0].kwargs["input"])[
+                "evidence"
+            ]
+            self.assertGreater(len(evidence[1]["content"].encode()), 12000)
+            # 净差异仍是 500 个路径，但历史中被替换的文件也必须计入总量。
+            (root / "change-0.txt").unlink()
+            (root / "extra").write_text("extra")
+            commit_changes()
+            result = await self.call({**self.short, "changes": changes})
+            self.assertEqual(result["error_code"], "git_range_too_large")
+            self.assertEqual(self.parse.await_count, 2)
 
     async def test_unknown_empty_and_invalid_ranges_never_send(self):
         async with Client(mcp) as self.client:

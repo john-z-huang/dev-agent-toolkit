@@ -24,6 +24,8 @@ from openai import (
 )
 from pydantic import BaseModel
 
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
+
 from . import api_input_policy
 from .results import ApiError, InputReview, ReviewDetails
 
@@ -43,7 +45,7 @@ DECISIONS_MODEL_NAME = GPT_LUNA_MODEL
 RESPONSES_MODEL_NAME = GPT_SOL_MODEL
 OPENAI_TIMEOUT_SECONDS = 180.0
 DEFAULT_OPENAI_TIMEOUT_MAX_RETRIES = 5
-MAX_REQUEST_BYTES = 48 * 1024
+MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES
 T = TypeVar("T")
 _LOG_REDACTION_MARKER = "[REDACTED]"
 CLIENT_CLEANUP_SECONDS = 5.0

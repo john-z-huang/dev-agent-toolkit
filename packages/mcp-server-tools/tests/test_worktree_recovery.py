@@ -9,6 +9,19 @@ from packages.tests.worktree_fixtures import WorktreeTestCase
 
 
 class WorktreeRecoveryTests(WorktreeTestCase):
+    def test_sync_and_recovery_share_the_file_limit(self):
+        paths = {f"src/{i}.py" for i in range(500)}
+        with patch.object(sync, "_paths_from_git", return_value=paths):
+            affected = sync._recovery_paths("repo", "head", "base")
+            self.assertEqual(recovery._safe_relative_paths(affected), sorted(paths))
+            paths.add("extra")
+            with self.assertRaises(sync._SyncFailure):
+                sync._recovery_paths("repo", "head", "base")
+        with self.assertRaises(recovery._RecoveryFailure):
+            recovery._path_list("\0".join(paths))
+        with self.assertRaises(recovery._RecoveryFailure):
+            recovery._snapshot_file_hashes("repo", affected, ["extra"], [])
+
     def conflict(self, kind="merge", *, twice=False):
         bare, seed, topic, _baseline = self.init_remote()
         original = self.commit_file(topic, "shared.txt", "topic one\n", "topic one")

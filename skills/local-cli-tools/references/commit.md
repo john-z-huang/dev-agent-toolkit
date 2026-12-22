@@ -4,14 +4,14 @@
 
 ## check_branch_names
 
-检查显式分支名，或在未给 branch_names 时读取 repo_path 当前分支；适合准备创建、重命名分支或提交时验证命名规则。不能据此推断分支已存在、已推送或适合合并。repo_path 必须为目标仓库绝对根目录；同时提供 branch_names 与 repo_path 时只检查所列名字。逐项看 checks[].passed/errors；本地结果字段 local_passed=true 才表示本地硬规则通过。通过后还会联网调用 Decisions，结果可能有 decision/ai_status/error_code，顶层 passed 是本地与 AI 合并结果。只读 Git；本地失败会跳过 API，不改分支。最小示例：{"branch_names":["feat/synthetic"]}。Decisions 固定使用 gpt-6-luna，不传推理强度。每次请求读取非空 OPENAI_API_KEY 和 OPENAI_BASE_URL，缺失即停止。工具参数不可覆盖配置；用 Client CLI 的 server info 查看初始化指令中的 OpenAI 请求配置。api_timeout 表示内部重试耗尽，禁止自动重试整工具。不读取宿主会话。
+检查显式分支名，或在未给 branch_names 时读取 repo_path 当前分支；适合准备创建、重命名分支或提交时验证命名规则。不能据此推断分支已存在、已推送或适合合并。repo_path 必须为目标仓库绝对根目录；同时提供 branch_names 与 repo_path 时只检查所列名字。逐项看 checks[].passed/errors；本地结果字段 local_passed=true 才表示本地硬规则通过。通过后还会联网调用 Decisions，结果可能有 decision/ai_status/error_code，顶层 passed 是本地与 AI 合并结果。只读 Git；本地失败会跳过 API，不改分支。最小示例：{"branch_names":["feat/synthetic"]}。Decisions 固定使用 gpt-6-luna，不传推理强度。每次外发的完整 JSON（含自动审核请求）按 UTF-8 最多 1048576 字节。每次请求读取非空 OPENAI_API_KEY 和 OPENAI_BASE_URL，缺失即停止。工具参数不可覆盖配置；用 Client CLI 的 server info 查看初始化指令中的 OpenAI 请求配置。api_timeout 表示内部重试耗尽，禁止自动重试整工具。不读取宿主会话。
 
 - `branch_names`（array / null，可选，默认 `null`）可选的分支名列表；每项按项目硬规则独立检查。null/省略时改为读取 repo_path 当前分支；空列表无效。
 - `repo_path`（string / null，可选，默认 `null`）目标仓库绝对根路径。仅 branch_names 为 null 时必须提供；提供名称列表时不会从该仓库读取分支。
 
 ## check_commit_message
 
-检查完整提交信息的主题格式、中文说明和禁止署名；适合提交前验证，不用于解释 Git 状态。message 是完整 message，可含正文；空行及左侧去空格后以 # 开头的注释行会在本地检查时忽略。先看 local_passed/errors；只有 local_passed=true 才表示本地硬检查通过，之后才联网请求 Decisions，且模型仍可返回 requires_fix/insufficient_evidence。顶层 passed 是本地与 AI 合并结果，只有 passed=true 可采用为检查通过。不读写仓库；本地失败不联网。示例：{"message":"docs: 更新合成说明"}。Decisions 固定使用 gpt-6-luna，不传推理强度。每次请求读取非空 OPENAI_API_KEY 和 OPENAI_BASE_URL，缺失即停止。工具参数不可覆盖配置；用 Client CLI 的 server info 查看初始化指令中的 OpenAI 请求配置。api_timeout 表示内部重试耗尽，禁止自动重试整工具。不调用 Git/GitHub，不读取宿主会话。
+检查完整提交信息的主题格式、中文说明和禁止署名；适合提交前验证，不用于解释 Git 状态。message 是完整 message，可含正文；空行及左侧去空格后以 # 开头的注释行会在本地检查时忽略。先看 local_passed/errors；只有 local_passed=true 才表示本地硬检查通过，之后才联网请求 Decisions，且模型仍可返回 requires_fix/insufficient_evidence。顶层 passed 是本地与 AI 合并结果，只有 passed=true 可采用为检查通过。不读写仓库；本地失败不联网。示例：{"message":"docs: 更新合成说明"}。Decisions 固定使用 gpt-6-luna，不传推理强度。每次外发的完整 JSON（含自动审核请求）按 UTF-8 最多 1048576 字节。每次请求读取非空 OPENAI_API_KEY 和 OPENAI_BASE_URL，缺失即停止。工具参数不可覆盖配置；用 Client CLI 的 server info 查看初始化指令中的 OpenAI 请求配置。api_timeout 表示内部重试耗尽，禁止自动重试整工具。不调用 Git/GitHub，不读取宿主会话。
 
 - `message`（string，必填）完整提交标题与可选正文；本地检查会跳过空行和左trim后以 # 开头的注释行。
 
@@ -30,7 +30,7 @@
 
 ## commit_repository_changes
 
-仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
+仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。快照复核读取的暂存差异最多 1048576 字节、500 个文件，超限返回 commit_snapshot_unavailable。成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
 
 - `repo_path`（string，必填）目标 Git 仓库的绝对根路径。
 - `message`（string，必填）完整提交信息，主题须通过既有本地规则；commit 会正常触发仓库 hooks。

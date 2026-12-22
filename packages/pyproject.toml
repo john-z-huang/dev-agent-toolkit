@@ -1,6 +1,6 @@
 [tool.uv.workspace]
 members = [
-    "dev-toolkits-cli",
+    "dev-toolkits",
     "mcp-server-register",
     "mcp-server-tools",
     "mcp-server-protocol-impl",

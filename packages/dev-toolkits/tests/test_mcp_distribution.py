@@ -19,7 +19,7 @@ from .test_skills_stdio import SOURCE, check_snapshot
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = {
-    "dev-toolkits-cli": "dev_toolkits_cli",
+    "dev-toolkits": "dev_toolkits_cli",
     "mcp-server-register": "mcp_server_register",
     "mcp-server-tools": "mcp_server_tools",
     "mcp-server-protocol-impl": "mcp_server_protocol_impl",
@@ -29,7 +29,7 @@ PACKAGES = {
 class MCPDistributionTests(unittest.TestCase):
     def test_cli_options_do_not_start_stdio(self):
         project = tomllib.loads(
-            (ROOT / "packages/dev-toolkits-cli/pyproject.toml").read_text()
+            (ROOT / "packages/dev-toolkits/pyproject.toml").read_text()
         )["project"]
         for argument, code, expected in (
             ("--help", 0, "--version"),
@@ -122,6 +122,11 @@ class MCPDistributionTests(unittest.TestCase):
             dist = project / "dist"
             (sdist,) = dist.glob("*.tar.gz")
             (wheel,) = dist.glob("*.whl")
+            version = tomllib.loads(
+                (package / "dev-toolkits/pyproject.toml").read_text()
+            )["project"]["version"]
+            self.assertEqual(sdist.name, f"dev_toolkits-{version}.tar.gz")
+            self.assertEqual(wheel.name, f"dev_toolkits-{version}-py3-none-any.whl")
             with tarfile.open(sdist) as archive:
                 names = {name.partition("/")[2] for name in archive.getnames()}
                 self.assertIn("git-commit.txt", names)
@@ -169,7 +174,7 @@ class MCPDistributionTests(unittest.TestCase):
                     },
                 )
                 metadata = archive.read(info + "METADATA").decode()
-                self.assertIn("Name: dev-toolkits-cli\n", metadata)
+                self.assertIn("Name: dev-toolkits\n", metadata)
                 for member in PACKAGES:
                     self.assertNotIn(f"Requires-Dist: {member}", metadata)
                 expected = set(snapshot)
@@ -177,7 +182,7 @@ class MCPDistributionTests(unittest.TestCase):
                     self.assertEqual(archive.read(name), path.read_bytes())
                 for member, module in (
                     *PACKAGES.items(),
-                    ("dev-toolkits-cli", "dev_toolkits_mcp_server_cli"),
+                    ("dev-toolkits", "dev_toolkits_mcp_server_cli"),
                 ):
                     src = package / member / "src"
                     for path in (src / module).rglob("*"):
@@ -221,8 +226,11 @@ class MCPDistributionTests(unittest.TestCase):
             self.assertEqual(len(json.loads(run(local, "list"))), 44)
             info = json.loads(run(local, "call", "get_mcp_server_build_info"))
             self.assertEqual(info["git_commit"], commit)
+            self.assertEqual(info["server_version"], version)
+            self.assertEqual(run(local, "--version"), f"dev-toolkits-cli {version}")
             self.assertEqual(
-                run(local, "--version"), f"dev-toolkits-cli {info['server_version']}"
+                run(server.command, "--version"),
+                f"dev-toolkits-mcp-server-cli {version}",
             )
             asyncio.run(check_snapshot(self, server, source, set(snapshot.values())))
 
@@ -236,7 +244,7 @@ class MCPDistributionTests(unittest.TestCase):
         }
         for member, config in projects.items():
             self.assertEqual(config["name"], member)
-        project = projects.pop("dev-toolkits-cli")
+        project = projects.pop("dev-toolkits")
         internal = {member["name"] for member in projects.values()}
         for name, member in projects.items():
             self.assertNotIn("scripts", member)

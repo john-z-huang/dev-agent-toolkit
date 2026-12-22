@@ -2,7 +2,7 @@
 
 GitHub 仓库已从 `dev-agent-toolkit` 更名为 [`dev-toolkits`](https://github.com/john-z-huang/dev-toolkits)。已有本地副本可以保留原目录名。请将指向旧仓库的 Git 远端地址和文档链接更新到新地址。
 
-这次更名不影响 `dev-agent-toolkit-helper`、`dev-toolkits-cli` 和 `dev-toolkits-mcp-server-cli`。本地 Skill 仍安装在 `~/.agents/skills/dev-agent-toolkit/` 下，无需迁移。
+仓库助手已更名为 [`dev-toolkits-helper`](../dev-toolkits-helper)。发行包由 `dev-toolkits-cli` 更名为 `dev-toolkits`，两个可执行程序仍为 `dev-toolkits-cli` 和 `dev-toolkits-mcp-server-cli`。已有安装请按[构建与升级](../INSTALL.md#构建与升级)核对命令归属。本地 Skill 仍安装在 `~/.agents/skills/dev-agent-toolkit/` 下，无需移动。
 
 ## 早期更名为 Dev Agent Toolkit 的背景
 

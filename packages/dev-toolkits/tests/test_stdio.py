@@ -23,7 +23,7 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 class StdioTests(MCPTestCase):
     async def test_local_mcp_bridge_discovers_and_calls_fresh_stdio(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            prefix = Path(temporary) / "dev-toolkits-cli"
+            prefix = Path(temporary) / "dev-toolkits"
             executable = prefix / "bin" / "dev-toolkits-mcp-server-cli"
             executable.parent.mkdir(parents=True)
             (prefix / "uv-receipt.toml").touch()

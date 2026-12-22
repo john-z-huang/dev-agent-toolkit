@@ -21,6 +21,7 @@ try:
 except ImportError:  # pragma: no cover - unsupported host; writes fail closed below
     fcntl = None  # type: ignore[assignment]
 
+from mcp_server_tools.limits import MAX_FILES_PER_CALL
 from mcp_server_tools.repository.git import valid_remote_branch
 from mcp_server_tools.repository.paths import validated_repo_path
 
@@ -978,7 +979,7 @@ def _recovery_paths(
                 commit_oid,
             )
         )
-    if len(changed) > 4096:
+    if len(changed) > MAX_FILES_PER_CALL:
         raise _SyncFailure(
             "recovery_scope_unsupported", "同步影响路径超过恢复记录的数量上限"
         )

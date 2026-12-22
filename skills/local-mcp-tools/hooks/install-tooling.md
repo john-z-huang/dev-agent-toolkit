@@ -10,18 +10,29 @@
 
 ### 本地 CLI 与 MCP Server
 
+按用户要求选择安装范围。只安装 `dev-toolkits-cli` 用 `mcp install --cli-only`，只安装 `dev-toolkits-mcp-server-cli` 用 `mcp install --mcp-only`。默认的 `mcp install` 和显式 `mcp install --both` 都安装两个命令。切换模式会替换同一 uv 工具环境中的命令集合，先核对原有命令归属和允许的变更范围。仅安装本地 CLI 时，本环境没有可供 `call_updated_local_mcp` 启动的服务端。
+
+以下示例同时安装两个命令。单选时使用对应选项，安装后只检查所选命令的版本。
+
 ```bash
-/bin/bash -c '# 同时构建两个入口到仓库的 dist 目录
-exec /bin/bash ./dev-agent-toolkit-helper mcp build'
-/bin/bash -c '# 将当前版本安装到 uv 工具环境
-exec /bin/bash ./dev-agent-toolkit-helper mcp install'
-/bin/bash -c '# 查询本地 CLI 版本
-exec dev-toolkits-cli --version'
-/bin/bash -c '# 查询服务端版本，不启动服务
-exec dev-toolkits-mcp-server-cli --version'
+/bin/bash -s -- <<'BASH'
+# 在仓库的 dist 目录构建 dev-toolkits 发行包
+/bin/bash ./dev-toolkits-helper mcp build
+BASH
+/bin/bash -s -- <<'BASH'
+# 构建成功并获准安装后，将当前版本的 wheel 安装到 uv 工具环境
+/bin/bash ./dev-toolkits-helper mcp install
+BASH
+/bin/bash -s -- <<'BASH'
+# 核对发行包归属及两个命令的版本，不启动服务
+set -e
+uv tool list --show-paths
+dev-toolkits-cli --version
+dev-toolkits-mcp-server-cli --version
+BASH
 ```
 
-仓库根目录的 Bash 脚本调用 `scripts/build.sh` 构建 `packages/dev-toolkits-cli`，在 `dist/` 生成 sdist 和 wheel。uv 工具清单中的发行包名为 `dev-toolkits-cli`。`mcp install` 默认选取当前版本的 `dev_toolkits_cli-<版本>-py3-none-any.whl`。重装同版本且确认命令归属后用 `mcp install --force`。需要指定 wheel 时，在 `mcp install` 后依次传入 uv 安装选项和 wheel 路径。
+仓库根目录的 `dev-toolkits-helper` 调用 `scripts/build.sh` 构建 `packages/dev-toolkits`，在 `dist/` 生成 `dev_toolkits-<版本>.tar.gz` 和 `dev_toolkits-<版本>-py3-none-any.whl`。uv 工具清单中的发行包名为 `dev-toolkits`。`mcp install` 默认选取当前版本的 wheel。单选在 `dist/.install/<命令名>/` 保留供 uv 使用的副本，原始 wheel 不变。需要指定 wheel 时，在 `mcp install` 后依次传入所选模式、uv 安装选项和原始 wheel 路径。重装同版本且确认命令归属后可加 `--force`，保留所选模式。
 
 本地 `dev-toolkits-cli` 直接执行工具，无需登记。MCP 只登记 `dev-toolkits-mcp-server-cli`，启动参数留空。迁移时确认启动路径和握手标识，旧连接不会自动切换。`--version` 只核对命令版本。需要安装或更新 Skill 时见 [Skill 安装与更新](install-skill.md)。
 

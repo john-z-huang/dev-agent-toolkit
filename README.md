@@ -4,7 +4,7 @@
 
 [Dev Toolkits](https://github.com/john-z-huang/dev-toolkits) 是面向 Code Agent 的通用开发工具包。团队可以沿用现有工作流程，在不同项目中复用开发指南和工具。
 
-[构建并安装一次](INSTALL.md#首次安装)即可使用两个命令。它们共享 44 个工具的方法、参数和业务结果。
+发行包 `dev-toolkits` 提供两个命令，共享 44 个工具的方法、参数和业务结果。[首次安装](INSTALL.md#首次安装)默认同时安装两个命令，也可[只安装本地 CLI 或 MCP Server](INSTALL.md#选择安装的命令)。
 
 | 命令 | 用途 |
 |---|---|

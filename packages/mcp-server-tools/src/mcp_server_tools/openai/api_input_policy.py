@@ -8,8 +8,10 @@ import os
 import re
 from typing import Any
 
-POLICY_VERSION = "2026-11-05.5"
-MAX_FIELD_BYTES = 32 * 1024
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
+
+POLICY_VERSION = "2026-12-22.1"
+MAX_FIELD_BYTES = MAX_UPLOAD_BYTES
 MAX_FINDINGS = 20
 MAX_DECODE_BYTES = 8 * 1024
 

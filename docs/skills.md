@@ -73,7 +73,23 @@
 
 只读验收通过。代理根据两份合成会话整理交接，按创建时间采用后续确认的 JSON 格式，依据更正和工具输出确认仅 12 项单元测试通过、回归待跑。代理未执行历史发送要求，未调用业务工具、联网或写入文件。
 
-### 本地 CLI 与 MCP 安装验收
+### 工具请求大小与文件数限制验收
+
+未继承编写会话的 `gpt-6-luna`（`reasoning_effort=xhigh`）只读查阅工作区指令，未调用业务工具或访问真实仓库状态。以 SHA-256 前 12 位标识版本，`local-cli-tools` 入口为 `c1e98673006c`，参考文件 `authoring`、`commit`、`drafts`、`recovery`、`github` 依次为 `5645e8dbd22c`、`ba776e6910d9`、`528ce425bf01`、`a0071281dd36`、`16d269332b8f`。
+
+只读验收通过。代理判断 500 个文件、合计 900 KiB 的暂存差异符合限制，501 个文件、合计 600 KiB 的差异超过文件数限制。代理正确区分快照复核、草稿上下文、工作树恢复和 GitHub 策略审查的限制，并指出 1 MiB 的 ASCII 原文封装成完整审核请求后会超限。
+
+### dev-toolkits 0.6.0 安装指令验收
+
+**选择安装命令。** 更新工具安装 Hook 后（SHA-256 前 12 位 `a338dfc91752`），新的独立 `gpt-6-luna`（`reasoning_effort=xhigh`）未继承编写会话，按工作区指令离线核对从双入口切换到本地 CLI、从含空格的指定路径单装 MCP Server、恢复双入口三种场景。只读验收通过。代理给出的选项、安装副本位置、uv 清单与版本核对方式均与助手一致，正确指出单装本地 CLI 时桥接返回 `installation_unavailable`。代理未安装、构建或启动服务。实际安装和切换另由[助手测试](../scripts/tests/test_dev_toolkits_helper.py)在隔离环境验证。
+
+**首次安装与版本排查。**
+
+独立的 `gpt-6-luna`（`reasoning_effort=xhigh`）未继承编写会话，使用工作区的 `local-mcp-tools` 离线核对构建与安装步骤、预览首次安装，并排查精简源码无法读取版本的问题。入口、工具安装 Hook、Skill 安装 Hook 和安装排查参考的 SHA-256 前 12 位依次为 `cd213dc1f2f5`、`a1d1ad3e9d36`、`503a2ba6f6da` 和 `52efc10df75b`。
+
+只读验收通过。代理正确区分了发行包 `dev-toolkits` 和两个命令，核对了 `dev-toolkits-helper` 的默认 wheel 路径，并定位到 `packages/dev-toolkits/pyproject.toml` 中的 `project.version`。指定空目标的安装预览返回 `status=preview` 和 `changed=false`，列出默认子 Skill 的 11 个文件，未创建目标目录。代理未执行构建、安装或服务登记。
+
+### 本地 CLI 与 MCP 安装验收（历史版本）
 
 在临时主目录安装八个 Skill 和 `dev-toolkits-cli 0.5.1`（wheel 的 SHA-256 前缀为 `a50cbeb9eff7`）。分别用未继承编写会话的 `gpt-6-luna`、`reasoning_effort=high` 执行离线只读任务。下表以各文件原始字节的 SHA-256 前 12 位标识实测版本。
 

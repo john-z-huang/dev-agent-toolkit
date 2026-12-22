@@ -1,3 +1,4 @@
+import json
 from unittest.mock import AsyncMock, patch
 
 from jsonschema import Draft202012Validator
@@ -15,6 +16,51 @@ from packages.tests.commit_fixtures import CommitTestCase
 
 
 class CommitMCPTests(CommitTestCase):
+    async def test_commit_draft_accepts_500_files_and_rejects_501_before_generation(
+        self,
+    ):
+        root = self.repository()
+        for index in range(500):
+            (root / f"change-{index:03}.txt").write_text("example " * 100 + "\n")
+        self.git(root, "add", "--", ".")
+        name = "generate_git_commit_message"
+        async with Client(mcp) as client:
+            tool = next(t for t in (await client.list_tools()).tools if t.name == name)
+            self.assertIn("500", tool.description)
+            validator = Draft202012Validator(tool.output_schema)
+
+            async def draft():
+                result = await client.call_tool(
+                    name, {"repo_path": str(root), "compact": True}
+                )
+                self.assertFalse(result.is_error, result.content)
+                self.assertEqual(result.content, [])
+                validator.validate(result.structured_content)
+                return result.structured_content
+
+            refs = [f"S{i}" for i in range(1, 501)]
+            with patch.object(
+                openai_client,
+                "parse_response",
+                return_value=self.staged_candidate(*refs),
+            ) as parse:
+                result = await draft()
+                self.assertTrue(result["adoptable"], result)
+                self.assertEqual(result["staged_path_count"], 500)
+                sent = parse.await_args.kwargs
+                self.assertTrue(openai_client.structured_response_fits(**sent))
+                self.assertEqual(
+                    [
+                        item["reference_id"]
+                        for item in json.loads(sent["input"])["evidence"]
+                    ],
+                    refs,
+                )
+                (root / "extra").write_text("extra")
+                self.git(root, "add", "--", "extra")
+                self.assertEqual((await draft())["error_code"], "staged_diff_too_large")
+                parse.assert_awaited_once()
+
     async def test_compact_snapshot_binds_paths_without_repeating_them(self):
         root = self.staged_repository()
         self.git(root, "config", "user.name", "Fixture")

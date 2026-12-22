@@ -15,6 +15,8 @@ from pathlib import Path, PurePosixPath
 from subprocess import CompletedProcess
 from typing import Any, BinaryIO
 
+from mcp_server_tools.limits import MAX_FILES_PER_CALL
+
 from .results import RecoveryContext, RecoveryFields
 
 GitRunner = Callable[..., CompletedProcess[str]]
@@ -26,7 +28,6 @@ _MAX_NATIVE_FILE_BYTES = 1024 * 1024
 _MAX_INDEX_BYTES = 16 * 1024 * 1024
 _MAX_WORKTREE_FILE_BYTES = 8 * 1024 * 1024
 _MAX_TOTAL_WORKTREE_BYTES = 32 * 1024 * 1024
-_MAX_PATHS = 4096
 _MAX_REPLAY_COMMITS = 20_000
 _HEX_OID = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
 _UUID = re.compile(
@@ -103,7 +104,7 @@ def _record_path(root: str, git) -> tuple[Path, Path]:
 
 
 def _safe_relative_paths(value: Any) -> list[str]:
-    if not isinstance(value, list) or len(value) > _MAX_PATHS:
+    if not isinstance(value, list) or len(value) > MAX_FILES_PER_CALL:
         raise _RecoveryFailure(
             "recovery_scope_invalid", "恢复记录中的受影响路径列表超出安全限制"
         )
@@ -638,7 +639,7 @@ def _path_list(
                 index += 1
         else:
             paths.append(item)
-        if len(paths) > _MAX_PATHS:
+        if len(paths) > MAX_FILES_PER_CALL:
             raise _RecoveryFailure(
                 "recovery_snapshot_unsupported", "恢复状态路径数量超过上限"
             )
@@ -1004,7 +1005,7 @@ def _snapshot_file_hashes(
 ) -> dict[str, Any]:
     """在路径数和总字节数的硬限制内计算工作区指纹。"""
     all_paths = sorted(set(affected_paths) | set(status_paths) | set(ignored_paths))
-    if len(all_paths) > _MAX_PATHS:
+    if len(all_paths) > MAX_FILES_PER_CALL:
         raise _RecoveryFailure(
             "recovery_snapshot_unsupported", "恢复状态路径数量超过上限"
         )

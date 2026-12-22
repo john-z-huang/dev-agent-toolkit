@@ -22,9 +22,9 @@ from runpy import run_path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-OWNER = "dev-toolkits-cli"
+OWNER = "dev-toolkits"
 # 已安装的旧版清单仍需通过完整性检查，下一次更新时写入新标识。
-LEGACY_OWNER = "dev-agent-toolkit-tools"
+LEGACY_OWNERS = ("dev-toolkits-cli", "dev-agent-toolkit-tools")
 TOOLKIT = "dev-agent-toolkit"
 SKILL = "local-mcp-tools"
 # Use the release allowlist without importing the server or its dependencies.
@@ -54,7 +54,7 @@ def _manifest(data: bytes) -> dict:
             or set(value) != {"schema", "owner", "skill", "version", "files"}
             or type(value["schema"]) is not int
             or value["schema"] != 1
-            or value["owner"] not in (OWNER, LEGACY_OWNER)
+            or value["owner"] not in (OWNER, *LEGACY_OWNERS)
             or value["skill"] not in (*SKILL_NAMES, TOOLKIT)
             or not isinstance(value["version"], str)
             or not 0 < len(value["version"]) <= 120
@@ -153,7 +153,7 @@ def load_skill_source(source: Path, version: str) -> tuple[dict, dict[str, bytes
 
 def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
     try:
-        with (root / "packages" / "dev-toolkits-cli" / "pyproject.toml").open(
+        with (root / "packages" / "dev-toolkits" / "pyproject.toml").open(
             "rb"
         ) as config:
             version = tomllib.load(config)["project"]["version"]
@@ -161,7 +161,7 @@ def _checkout_bundle(root: Path, name: str) -> tuple[dict, dict[str, bytes]]:
             raise ValueError
     except (KeyError, OSError, TypeError, ValueError):
         raise SkillError(
-            "无法从 checkout 的 packages/dev-toolkits-cli/pyproject.toml 读取版本"
+            "无法从 checkout 的 packages/dev-toolkits/pyproject.toml 读取版本"
         ) from None
     return load_skill_source(root / "skills" / name, version)
 

@@ -681,12 +681,12 @@ class ApiOutboundBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(audited_generation["input"], response_calls[0]["input"])
         self.assertIn("\n\n", audited_generation["instructions"])
 
-        # 保留原始 request fixture，固定含当前生成指令的实际出站快照指纹。
+        # 保留原始请求，固定含生成指令、输出 Schema 和审核策略版本的指纹。
         self.assertEqual(
             api_input_review._input_hash(
                 first_audit["purpose"], first_audit["content"]
             ),
-            "273dc6c017d0e98cb526028bce733114ebac8f6e0225552b6ff6cbcda9a45b3e",
+            "67acb5d87389a7d70243d0e563079061e8dd648a5be312dad290c5979f891fb6",
         )
 
         second_audit = json.loads(policy_calls[1]["input"][0]["content"])
