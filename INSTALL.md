@@ -2,7 +2,7 @@
 
 ## 首次安装
 
-需要 Git 和 `uv`。发行包要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。已有旧版仓库时，请先阅读[更名说明](docs/project-rename.md)。
+需要 Git 和 `uv`。发行包 `dev-toolkits` 要求 Python 3.11 或更新版本，构建和安装由 uv 选择受管 Python。已有旧版仓库时，请先阅读[更名说明](docs/project-rename.md)。
 
 1. 获取源码。首次克隆后进入 `dev-toolkits/` 目录。已有本地副本时，直接在原仓库根目录执行后续命令。
 
@@ -15,19 +15,24 @@
 
 2. 需要本地指令文件时，从源码[独立安装 Skill](#独立安装-skill)。使用本地 CLI 选 `--name local-cli-tools`，使用 MCP 选 `--name local-mcp-tools`（默认）。安装前用 `--dry-run` 核实目标。**安装会直接覆盖默认位置的旧版单体 Skill，不留备份。** 通过 MCP 读内置快照时可跳过本步。
 
-3. 构建、安装并核对两个入口。本地 CLI 到此即可使用，详见[组合参数与管道](#纯本地-cli)。
+3. 构建并安装。以下示例默认同时安装两个命令。若只需要其中一个，请在构建后按[选择安装的命令](#选择安装的命令)操作，只验证所选入口。本地 CLI 用法见[组合参数与管道](#纯本地-cli)。
 
    ```bash
-   /bin/bash -c '# 同时构建本地 CLI 和服务端到仓库的 dist 目录
-   exec /bin/bash ./dev-agent-toolkit-helper mcp build'
-   /bin/bash -c '# 安装当前版本的双入口 wheel 到 uv 工具环境
-   exec /bin/bash ./dev-agent-toolkit-helper mcp install'
-   /bin/bash -c '# 核对实际安装路径
-   exec uv tool list --show-paths'
-   /bin/bash -c '# 核对本地 CLI 版本
-   exec dev-toolkits-cli --version'
-   /bin/bash -c '# 核对 MCP 入口版本，不启动服务
-   exec dev-toolkits-mcp-server-cli --version'
+   /bin/bash -s -- <<'BASH'
+   # 在 dist 下生成 dev-toolkits 的源码包和 wheel
+   /bin/bash ./dev-toolkits-helper mcp build
+   BASH
+   /bin/bash -s -- <<'BASH'
+   # 确认构建成功后，将当前版本的 wheel 安装到 uv 工具环境
+   /bin/bash ./dev-toolkits-helper mcp install
+   BASH
+   /bin/bash -s -- <<'BASH'
+   # 核对 dev-toolkits 下的两个命令及其版本，任一检查失败即停止
+   set -e
+   uv tool list --show-paths
+   dev-toolkits-cli --version
+   dev-toolkits-mcp-server-cli --version
+   BASH
    ```
 
 4. 仅使用 MCP 时才需要配置客户端。安装 [MCP Client CLI](#独立-mcp-client)，核实服务端绝对路径后[登记服务](https://github.com/john-z-huang/mcp-client-cli#注册-server)。默认 ID 为 `dev-toolkits-mcp-server-cli`，无启动参数。使用自定义注册 ID 时替换示例中的 ID，握手的 `serverInfo.name` 固定为 `dev-toolkits-mcp-server-cli`。
@@ -124,9 +129,36 @@ BASH
 
 ## 构建与升级
 
-[仓库助手](dev-agent-toolkit-helper)沿用 `mcp build` 和 `mcp install`。构建脚本使用 [dev-toolkits-cli](packages/dev-toolkits-cli/pyproject.toml) 在 `dist/` 生成一个 sdist 和一个 wheel。默认安装 `dev_toolkits_cli-<版本>-py3-none-any.whl`，其中包括两个程序、共享模块和八个 Skill 的只读快照。指定其他 wheel 时把路径放在安装选项之后。重装同版本先核对命令归属，再使用 `mcp install --force`。
+[仓库助手](dev-toolkits-helper)沿用 `mcp build` 和 `mcp install`。构建脚本读取 [dev-toolkits 的项目配置](packages/dev-toolkits/pyproject.toml)，在 `dist/` 生成 `dev_toolkits-<版本>.tar.gz` 和 `dev_toolkits-<版本>-py3-none-any.whl`。默认安装当前版本的 wheel，其中包括两个程序、共享模块和八个 Skill 的只读快照。指定其他 wheel 时把路径放在安装选项之后。重装同版本先核对命令归属，再使用 `mcp install --force`。
 
-从旧版迁移时，发行包 `mcp-server-cli` 改为 `dev-toolkits-cli`。将客户端启动路径从旧命令 `dev-agent-toolkit-tools` 改为 `dev-toolkits-mcp-server-cli`，同步更新引用该注册项的脚本、权限规则与服务名校验。已有客户端可保留自定义注册 ID。用新连接核对握手标识和构建信息，旧连接或旧安装不会自动切换。新包不提供旧命令别名。
+### 选择安装的命令
+
+在仓库根目录用 `/bin/bash ./dev-toolkits-helper` 执行下表中的一个动作。三种模式共用一个 `dev-toolkits` 工具环境。**切换模式会替换该包原先安装的命令集合。** 要从单个命令扩展到两个，选择 `--both`。
+
+| 动作 | 安装的命令 |
+|---|---|
+| `mcp install --cli-only` | `dev-toolkits-cli` |
+| `mcp install --mcp-only` | `dev-toolkits-mcp-server-cli` |
+| `mcp install` 或 `mcp install --both` | 两个命令 |
+
+例如，指定已构建的 wheel，只安装本地 CLI。将参数替换为实际路径。
+
+```bash
+/bin/bash -s -- 'dist/dev_toolkits-0.6.0-py3-none-any.whl' <<'BASH'
+# 从指定的双入口 wheel 仅安装本地命令，保留路径中的空格
+/bin/bash ./dev-toolkits-helper mcp install --cli-only "$1"
+BASH
+```
+
+用 `uv tool list --show-paths` 核对 `dev-toolkits` 下的命令，再对所选命令运行 `--version`。单选保留共享模块和依赖，只改变可执行入口。仅安装本地 CLI 时，依赖本环境内 MCP 服务端的 `call_updated_local_mcp` 会返回 `installation_unavailable`。
+
+单选时，助手用本机 Python 3.11 或更新版本在 `dist/.install/<命令名>/` 生成安装副本，原始 wheel 不变。uv 会记录副本路径，请保留该副本以便后续重装。直接用 uv 安装原始 wheel 仍会安装两个命令。
+
+### 从旧版迁移
+
+从旧版升级前，用 `uv tool list --show-paths` 核对命令归属。若旧发行包 `dev-toolkits-cli` 或 `mcp-server-cli` 仍占用入口，确认可以移除后再卸载对应旧包，安装 `dev-toolkits`。新包仍提供 `dev-toolkits-cli` 和 `dev-toolkits-mcp-server-cli`，只需安装一次。
+
+若客户端仍指向早期命令 `dev-agent-toolkit-tools` 或旧工具环境的绝对路径，将启动路径更新为新安装的 `dev-toolkits-mcp-server-cli`，同步检查脚本、权限规则和服务名校验。可保留自定义注册 ID。用新连接核对握手标识和构建信息，旧连接不会自动切换。
 
 独立安装的 Skill 与 wheel 分别更新。详见[项目工具合同](skills/local-mcp-tools/hooks/install-tooling.md)。
 
@@ -199,19 +231,43 @@ exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
 本地 CLI 指令可用 `--name local-cli-tools` 单独安装。无选择参数时仅管理 `local-mcp-tools`。用 `--name` 选择一项，其他子目录保持原样。显式指定 `--target` 时，传入仓库外单个 Skill 的完整目标目录，脚本不会追加目录名或写入父级导航。预览、安装、查看和更新时使用同一名称和路径。
 
 ```bash
-/bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows --dry-run
-/bin/bash ./dev-agent-toolkit-helper skills install --name git-repository-workflows
-/bin/bash ./dev-agent-toolkit-helper skills show --name git-repository-workflows
-/bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows --dry-run
-/bin/bash ./dev-agent-toolkit-helper skills update --name git-repository-workflows
+/bin/bash -s -- <<'BASH'
+# 预览所选 Skill的目标和覆盖范围
+/bin/bash ./dev-toolkits-helper skills install --name git-repository-workflows --dry-run
+BASH
+/bin/bash -s -- <<'BASH'
+# 确认预览范围后安装所选 Skill
+/bin/bash ./dev-toolkits-helper skills install --name git-repository-workflows
+BASH
+/bin/bash -s -- <<'BASH'
+# 核对所选 Skill的安装状态和版本
+/bin/bash ./dev-toolkits-helper skills show --name git-repository-workflows
+BASH
+/bin/bash -s -- <<'BASH'
+# 已有安装先预览所选 Skill的更新
+/bin/bash ./dev-toolkits-helper skills update --name git-repository-workflows --dry-run
+BASH
+/bin/bash -s -- <<'BASH'
+# 确认预览范围后更新所选 Skill
+/bin/bash ./dev-toolkits-helper skills update --name git-repository-workflows
+BASH
 ```
 
 要一次安装全部八个子 Skill，在首次安装时使用 `--all`，不能与 `--name` 或 `--target` 合用。
 
 ```bash
-/bin/bash ./dev-agent-toolkit-helper skills install --all --dry-run
-/bin/bash ./dev-agent-toolkit-helper skills install --all
-/bin/bash ./dev-agent-toolkit-helper skills show --all
+/bin/bash -s -- <<'BASH'
+# 预览全部八个 Skill的目标和覆盖范围
+/bin/bash ./dev-toolkits-helper skills install --all --dry-run
+BASH
+/bin/bash -s -- <<'BASH'
+# 确认预览范围后安装全部八个 Skill
+/bin/bash ./dev-toolkits-helper skills install --all
+BASH
+/bin/bash -s -- <<'BASH'
+# 核对全部八个 Skill的安装状态和版本
+/bin/bash ./dev-toolkits-helper skills show --all
+BASH
 ```
 
 如果 `~/.agents/skills/dev-agent-toolkit/` 中已有旧版单体 Skill，预览会用 `replace_directory` 标出该目录。**安装直接替换整个旧目录，包括旧版指令、资源及本地改动，不留备份。** 已安装的独立子 Skill 使用 `update` 更新。更新要求所选子目录为完整且未修改的受管安装。

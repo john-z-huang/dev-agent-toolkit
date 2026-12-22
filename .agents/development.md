@@ -16,14 +16,14 @@
 
 | 成员 | Python 包 | 职责 |
 |---|---|---|
-| [dev-toolkits-cli](../packages/dev-toolkits-cli/pyproject.toml) | `dev_toolkits_cli`、`dev_toolkits_mcp_server_cli` | 本地直接调用、MCP stdio 启动、共用发行包 |
+| [dev-toolkits](../packages/dev-toolkits/pyproject.toml) | `dev_toolkits_cli`、`dev_toolkits_mcp_server_cli` | 本地直接调用、MCP stdio 启动、共用发行包 |
 | [mcp-server-register](../packages/mcp-server-register/pyproject.toml) | `mcp_server_register` | 创建服务、集中注册工具、维护服务指令、工具说明与参数 Schema |
 | [mcp-server-tools](../packages/mcp-server-tools/pyproject.toml) | `mcp_server_tools` | 业务函数、请求模型、本地校验和本地 MCP 客户端桥接 |
 | [mcp-server-protocol-impl](../packages/mcp-server-protocol-impl/pyproject.toml) | `mcp_server_protocol_impl` | 服务构造、工具注册、结果处理、stdio 和可选 Skills 扩展 |
 
 成员目录与发行包同名，Python 导入名使用下划线。本地命令为 `dev-toolkits-cli`，MCP 的启动命令、默认注册 ID 与握手标识均为 `dev-toolkits-mcp-server-cli`。
 
-调用方向为 `dev-toolkits-cli → mcp-server-register → mcp-server-tools`。注册模块和工具模块都直接依赖 `mcp-server-protocol-impl`。两个入口共享 `tool_catalog()`。本地 CLI 按函数签名和类型创建参数与结果模型，直接调用函数。仅桥接工具自身需要加载 MCP 客户端。MCP 入口解析完参数后调用 `run_server()`。注册模块用 `create_server()` 组装工具、说明和 Skill 快照，再交给 `run_stdio()` 启动。
+工作区成员的依赖方向为 `dev-toolkits → mcp-server-register → mcp-server-tools`。注册模块和工具模块都直接依赖 `mcp-server-protocol-impl`。两个入口共享 `tool_catalog()`。本地 CLI 按函数签名和类型创建参数与结果模型，直接调用函数。仅桥接工具自身需要加载 MCP 客户端。MCP 入口解析完参数后调用 `run_server()`。注册模块用 `create_server()` 组装工具、说明和 Skill 快照，再交给 `run_stdio()` 启动。
 
 [协议模块](../packages/mcp-server-protocol-impl/src/mcp_server_protocol_impl/) 不得导入其他工作区成员。它通过 `create_mcp_server()`、`ToolSpec` 和 `register_tool()` 适配 MCP SDK。项目传入 `ServerPolicy` 和工具元数据，选择可列出的资源及有严格参数要求的工具。`SkillsExtension` 接收内存快照，发布文件由 [`skill_files.py`](../packages/mcp-server-register/src/mcp_server_register/skill_files.py) 选择。工具模块使用共享的协议类型和序列化接口，自行管理桥接进程及白名单。独立使用方式见[最小服务](../packages/mcp-server-protocol-impl/tests/sample_server.py)。
 
@@ -38,7 +38,7 @@
 
 ## 仓库脚本
 
-仓库根目录的 [`dev-agent-toolkit-helper`](../dev-agent-toolkit-helper) 调用 `scripts/build.sh` 同时构建本地 CLI 和服务端，通过 `uv tool` 安装构建产物，并调用 `scripts/skills.sh` 管理 Skill。用 `/bin/bash ./dev-agent-toolkit-helper --help` 查看选项。具体用法见[安装与构建指南](../INSTALL.md)。
+仓库根目录的 [`dev-toolkits-helper`](../dev-toolkits-helper) 调用 `scripts/build.sh` 同时构建本地 CLI 和服务端，通过 `uv tool` 安装构建产物，并调用 `scripts/skills.sh` 管理 Skill。用 `/bin/bash ./dev-toolkits-helper --help` 查看选项。具体用法见[安装与构建指南](../INSTALL.md)。
 
 [MCP Client CLI](https://github.com/john-z-huang/mcp-client-cli) 在独立仓库构建和安装。通过客户端注册表调用本地服务。
 
