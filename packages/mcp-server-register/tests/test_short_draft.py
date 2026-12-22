@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 from mcp.client import Client
-from mcp_server_tools.authoring import draft_sessions
+from mcp_server_tools.authoring import commit_evidence, draft_sessions
 from mcp_server_tools.openai import openai_client
 
 from packages.tests.commit_fixtures import CommitTestCase
@@ -92,8 +92,8 @@ class ShortDraftTests(CommitTestCase):
             for value in ("unstaged", "unrelated", changes["repo_path"]):
                 self.assertNotIn(value, str(payload))
 
-    async def test_range_counts_distinct_paths_across_commits_and_net_diff(self):
-        changes, _ = self.changes()
+    async def test_large_range_keeps_every_commit_and_history_only_paths(self):
+        changes, early = self.changes()
         root = Path(changes["repo_path"])
 
         def commit_changes():
@@ -103,10 +103,20 @@ class ShortDraftTests(CommitTestCase):
                 ["git", "rev-parse", "HEAD"], cwd=root, text=True
             ).strip()
 
-        # a.txt 已在多个提交中出现。合并历史和净差异后恰好 500 个不同路径。
-        for i in range(499):
+        for i in range(501):
             (root / f"change-{i}.txt").write_text("updated\n")
         commit_changes()
+        (root / "change-0.txt").unlink()
+        for i in range(20):
+            (root / "extra").write_text(f"extra {i}\n")
+            commit_changes()
+        oids = subprocess.check_output(
+            ["git", "rev-list", "--reverse", f"{changes['base']}..{changes['head']}"],
+            cwd=root,
+            text=True,
+        ).splitlines()
+        self.assertGreater(len(oids), 20)
+        oid_set = set(oids)
         async with Client(mcp) as self.client:
             self.parse.side_effect = [
                 self._completed(self.generated),
@@ -117,14 +127,86 @@ class ShortDraftTests(CommitTestCase):
             evidence = json.loads(self.parse.await_args_list[0].kwargs["input"])[
                 "evidence"
             ]
-            self.assertGreater(len(evidence[1]["content"].encode()), 12000)
-            # 净差异仍是 500 个路径，但历史中被替换的文件也必须计入总量。
-            (root / "change-0.txt").unlink()
-            (root / "extra").write_text("extra")
-            commit_changes()
+            history, net = evidence[1]["content"].split("最终净 diff 摘录")
+            self.assertIn(early, history)
+            self.assertEqual(
+                [line for line in history.splitlines() if line in oid_set], oids
+            )
+            self.assertIn("change-0.txt", history)
+            self.assertNotIn("change-0.txt", net)
+            self.assertIn("change-500.txt", net)
+            self.assertIn("+extra 19", net)
+            self.assertEqual(self.parse.await_count, 2)
+            summary = await self.client.call_tool("summarize_git_commit_range", changes)
+            self.assertFalse(summary.is_error, summary.content)
+            self.assertEqual(summary.content, [])
+            result = summary.structured_content
+            self.assertEqual(len(result["commits"]), len(oids))
+            self.assertEqual(len(result["key_files"]), 10)
+            self.assertEqual(result["net"]["files_changed"], 502)
+
+    async def test_over_budget_history_is_not_silently_truncated(self):
+        changes, _ = self.changes()
+        self.enterContext(patch.object(commit_evidence, "MAX_UPLOAD_BYTES", 256))
+        async with Client(mcp) as self.client:
             result = await self.call({**self.short, "changes": changes})
             self.assertEqual(result["error_code"], "git_range_too_large")
-            self.assertEqual(self.parse.await_count, 2)
+            self.parse.assert_not_awaited()
+
+    async def test_range_summary_returns_only_subjects_and_net_files(self):
+        changes, early = self.changes()
+        root = Path(changes["repo_path"])
+        (root / "a.txt").write_text("final")
+        self.git(root, "mv", "other", "moved name")
+        (root / "binary").write_bytes(b"\0example")
+        self.git(root, "add", "binary")
+        self.git(root, "commit", "-m", "变更资源", "-m", "private-body")
+        head = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=root, text=True
+        ).strip()
+        name = "summarize_git_commit_range"
+        args = {**changes, "base": changes["base"][:9], "head": head}
+        async with Client(mcp) as client:
+            tool = next(t for t in (await client.list_tools()).tools if t.name == name)
+            self.assertTrue(tool.annotations.read_only_hint)
+            self.assertFalse(tool.annotations.open_world_hint)
+            self.assertEqual(tool.output_schema["type"], "object")
+            validator = Draft202012Validator(tool.output_schema)
+
+            async def summary(**options):
+                reply = await client.call_tool(name, {**args, **options})
+                self.assertFalse(reply.is_error, reply.content)
+                self.assertEqual(reply.content, [])
+                validator.validate(reply.structured_content)
+                return reply.structured_content
+
+            result = await summary(key_file_count=1)
+            self.assertTrue(result["ok"], result)
+            self.assertEqual(
+                result["net"],
+                {"files_changed": 3, "additions": 1, "deletions": 0, "binary_files": 1},
+            )
+            self.assertEqual([f["path"] for f in result["key_files"]], ["a.txt"])
+            self.assertEqual(result["commits"][-1]["subject"], "变更资源")
+            for item, oid in zip(
+                result["commits"], [early, changes["head"], head], strict=True
+            ):
+                self.assertTrue(oid.startswith(item["short_oid"]))
+                self.assertLess(len(item["short_oid"]), len(oid))
+            self.assertNotIn("private-body", str(result))
+            full = await summary(key_file_count=None)
+            files = {f["path"]: f for f in full["key_files"]}
+            self.assertEqual(files["moved name"]["previous_path"], "other")
+            self.assertIsNone(files["binary"]["additions"])
+            self.assertEqual(
+                (await summary(base=head))["error_code"], "git_range_empty"
+            )
+            self.assertEqual(
+                (await summary(head="0" * 40))["error_code"], "git_range_unavailable"
+            )
+            invalid = await client.call_tool(name, {**args, "head": "--all"})
+            self.assertTrue(invalid.is_error)
+            self.parse.assert_not_awaited()
 
     async def test_unknown_empty_and_invalid_ranges_never_send(self):
         async with Client(mcp) as self.client:

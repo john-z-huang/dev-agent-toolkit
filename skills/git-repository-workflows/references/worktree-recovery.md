@@ -1,23 +1,16 @@
-# 受限的 merge/rebase 恢复
+# 恢复受管理的合并或变基
 
-[基线同步](worktree-base-sync.md)中断后，先保留现场。继续与撤销分别需要明确授权。恢复记录用于核对操作身份，不授予写入或丢弃权限。
+## 审计现场
 
-## 先确认能否接管
+1. 只接管本服务在当前工作树发起并记录的简单操作。手工操作、记录缺失或损坏、与原生状态不符时停止，不重建记录或改写 Git 元数据。
+2. 用操作固定的 base OID 和 `remote=null` 调用 `audit_worktree_base_sync`。顶层 `blocked` 禁止新同步。只有 `recovery_context.status=managed_in_progress` 且指纹非空才可恢复。变基中 HEAD 可暂时分离。
+3. 核对类型、原分支与起点、HEAD、冲突路径和阻塞项。每次写入传同次审计的操作 ID、当前 HEAD 和指纹。解决冲突、暂存、外部修改或再冲突后都须重审。
 
-1. 只处理本服务在当前 worktree 发起并记录的简单 merge 或 rebase。手工操作、其他工作树、记录缺失或损坏、与原生 Git 状态不符时停止。不得重建记录或改写 Git 元数据来通过检查。
-2. 用操作固定的 base OID 在准确 checkout 调用 `audit_worktree_base_sync`，恢复审计用 `remote=null`。rebase 期间 HEAD 可能暂时分离，按受管记录核实原分支。顶层 `blocked` 阻止新同步。只有 `recovery_context.status=managed_in_progress` 且状态指纹非空，才可准备恢复。
-3. 核对操作类型、原分支与起点、当前 HEAD、冲突路径和阻塞项。将同一次审计的操作 ID、当前 HEAD 和状态指纹交给所选工具。解决冲突、暂存、外部修改或再次冲突后必须重新审计。
+## 继续或中止
 
-## 继续或撤销
+- **继续**须明确授权。只做获准的机械修正，业务取舍和丢弃提交另行确认。审阅并精确暂存，保留钩子，暂存被拒即停。重审后调用一次 `continue_repository_merge` 或 `continue_repository_rebase`，变基须联机确认未发布。新冲突不自动循环或跳过。
+- **中止**须明确获准丢弃本次已暂存和未暂存的解决内容。确认能保护无关修改、未跟踪和忽略文件后才用 `abort_repository_merge` 或 `abort_repository_rebase`。
 
-- 继续前审阅冲突解决内容并精确暂存。仅在已授权的机械修正范围内处理，涉及业务取舍或丢弃提交时先取得决定。暂存被拒时停止，保留正常 Git Hooks。
-- 用 `continue_repository_merge` 或 `continue_repository_rebase` 继续一次。后者须联机确认未发布。若遇到下一处冲突，重新判断，不自动循环或跳过提交。
-- 只有明确授权丢弃本次已暂存和未暂存的解决内容时，才用 `abort_repository_merge` 或 `abort_repository_rebase`。若不能保留无关修改、未跟踪或忽略文件，停止并报告。
+## 回读结果
 
-## 核验结果
-
-继续后核实需求分支、目标基线祖先关系和新 HEAD，重新验证。撤销后核对原分支、起点及保留内容。两者都要回读原生操作状态、index、工作目录和恢复记录。
-
-记录可能早于原生操作写入。若动作是否开始、结束或记录清理结果不明，报告已有效果和证据缺口，按[恢复 Hook](../hooks/recovery.md)处理。不要自行删除记录、重试、reset、skip 或 quit。
-
-参见 [Git rebase](https://git-scm.com/docs/git-rebase#_mode_options) 和 [Git merge](https://git-scm.com/docs/git-merge#_options)。
+核对原生状态、索引、工作目录和恢复记录。继续后验证分支、新 HEAD 及基线祖先关系并重跑检查。中止后核对原分支、起点和保留项。记录可能早于原生操作写入。起止或清理结果不明时按[失败恢复](../hooks/recovery.md)报告，不自行删除记录、重试、reset、skip 或 quit。

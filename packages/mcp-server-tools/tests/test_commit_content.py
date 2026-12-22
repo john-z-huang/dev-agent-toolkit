@@ -182,7 +182,7 @@ class CommitContentTests(CommitTestCase):
             self.assertEqual(parse.await_count, 1)
             call = parse.call_args.kwargs
             self.assertEqual(call["reasoning_effort"], "low")
-            self.assertIs(call["text_format"], ai_workflow.GeneratedContent)
+            self.assertIs(call["text_format"], ai_workflow.GeneratedCommitContent)
             self.assertEqual(json.loads(call["input"])["kind"], "commit_message")
             self.assertIn("本次选定提交范围", call["instructions"])
             self.assertIn("cached diff", call["instructions"])

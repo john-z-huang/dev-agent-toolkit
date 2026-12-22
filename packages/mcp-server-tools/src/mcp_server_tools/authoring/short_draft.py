@@ -54,7 +54,7 @@ class ShortDraft(StrictInput):
                     if root is None:
                         raise StagedDiffError("invalid_repo_path")
                     changes = await read_commit_range(root, c.base, c.head)
-                    evidence.append(range_evidence(c.base, c.head, changes))
+                    evidence.append(await range_evidence(root, c.base, c.head, changes))
             except StagedDiffError as exc:
                 if str(exc).startswith("staged_diff_"):
                     raise StagedDiffError(

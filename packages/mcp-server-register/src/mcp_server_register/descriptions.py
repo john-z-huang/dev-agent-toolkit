@@ -1,6 +1,6 @@
 """MCP tool and parameter descriptions shared by every registration."""
 
-from mcp_server_tools.limits import MAX_FILES_PER_CALL, MAX_UPLOAD_BYTES
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
 
 from .instructions import DECISIONS_MODEL_DESCRIPTION, RESPONSES_MODEL_DESCRIPTION
 
@@ -27,6 +27,13 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     )
     + DECISIONS_MODEL_DESCRIPTION
     + _OPENAI_TOOL_CONFIGURATION,
+    "summarize_git_commit_range": (
+        "离线概览本地 Git 提交范围。commits 按拓扑从旧到新列出 base..head 的短提交号和主题，不返回正文或补丁。"
+        "net 统计唯一合并基点到 head 的净改动，key_files 按增删行之和降序、同分按路径排序。重命名保留 previous_path，二进制文件行数为 null。"
+        f"不按文件数或提交数拒绝输入，每次 Git 输出最多 {MAX_UPLOAD_BYTES} 字节。只读，不联网、不调用模型、不读取未提交内容。"
+        "仅 ok=true 时采用。空范围、浅仓库、歧义、超限或不可用时返回 error_code。短号仅供展示，不代替写操作要求的完整 OID。"
+        '示例：{"repo_path":"/workspace/project","base":"1a2b3c4","head":"9d8e7f6"}。'
+    ),
     "check_staged_changes": (
         "对 repo_path 的暂存区运行固定 `git diff --cached --check`，检查空白错误；适用于 stage 后、commit 前。只读暂存内容，不运行测试或用户命令。"
         "repo_path 必须是绝对仓库根目录。passed=true 表示该 Git 检查成功；否则检查 diagnostics/error/exit_code，再修复并重跑。无网络、无写入。额外查询按共享规则执行；工具未暴露时可按相同空白检查条件用 CLI 补足，但本工具实际失败不能改走 CLI 绕过。"
@@ -39,7 +46,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "commit_repository_changes": (
         "仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。"
         "提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。"
-        f"快照复核读取的暂存差异最多 {MAX_UPLOAD_BYTES} 字节、{MAX_FILES_PER_CALL} 个文件，超限返回 commit_snapshot_unavailable。"
+        f"快照复核不限制文件数量，暂存差异最多 {MAX_UPLOAD_BYTES} 字节，超限返回 commit_snapshot_unavailable。"
         "成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。"
         '会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。'
     ),
@@ -162,7 +169,7 @@ TOOL_DESCRIPTIONS: dict[str, str] = {
     "generate_skill_content": (
         "一次起草 Issue、PR、提交信息、计划、交接或会话摘要，默认中文，无需传通用模板。暂存提交用 generate_git_commit_message。"
         "Issue/PR 优先传 kind 和 facts，写事实即可（缺陷复现、前后行为、实际验证等）。只有确认关闭且编号已核实的同仓库 Issue 默认生成真实关闭引用。"
-        f"交付已有改动可加 changes，仅读取指定本地 Git 范围，自动摘录所有待交付的 git commit patch 和 merge-base 到 head 的净差异。每份 Git 差异最多 {MAX_UPLOAD_BYTES} 字节，整个范围最多 {MAX_FILES_PER_CALL} 个不同路径。纯需求/缺陷 Issue 尚无对应提交时省略。"
+        f"交付已有改动可加 changes，仅读取指定本地 Git 范围，自动摘录所有待交付的 git commit patch 和 merge-base 到 head 的净差异。不限制文件数量或提交笔数，每份 Git 差异和合并后的摘录各限 {MAX_UPLOAD_BYTES} 字节。纯需求/缺陷 Issue 尚无对应提交时省略。"
         "多来源或自定义格式用 user_request + evidence；其他语言须 language_override 引用 user_provided 原文。"
         "联网 OpenAI Responses.parse；Issue/PR 独立 quality_review。只审阅 ok 且 adoptable 的 Issue/PR；missing_facts 只补证，勿循环重发。repair_once 仅首轮可选，prior_usage 记录改写前用量。失败看 error_code。"
         "session_summary 仅接受真实的 codex://threads/<小写标准UUID> 链接，要求创建时间、标题和同一会话的原文证据。"
@@ -195,6 +202,12 @@ PARAMETER_DESCRIPTIONS: dict[str, dict[str, str]] = {
     },
     "check_commit_message": {
         "message": "完整提交标题与可选正文；本地检查会跳过空行和左trim后以 # 开头的注释行。"
+    },
+    "summarize_git_commit_range": {
+        "repo_path": "本地 Git 仓库或工作树的绝对根路径。",
+        "base": "比较起点的完整提交号或可唯一识别的十六进制前缀，至少 7 位。",
+        "head": "范围末端的完整提交号或可唯一识别的十六进制前缀，至少 7 位。",
+        "key_file_count": "只影响关键文件展示数量，正整数，默认 10，传 null 显示全部净变更文件。",
     },
     "check_staged_changes": {"repo_path": "目标 Git 仓库的绝对根路径。"},
     "stage_repository_paths": {
@@ -400,12 +413,23 @@ TOOL_DESCRIPTIONS["audit_worktree_base_sync"] += (
     "顶层 blocked 可因原生冲突操作存在而成立，与 recovery_context 是否可恢复独立；传恢复工具的是 recovery_context.current_head_oid。"
     "指纹为有界内容快照，任何解决、暂存或元数据变化后必须重新审计；记录或复杂状态拒绝不构成删除/采用记录的授权。"
 )
+_WORKTREE_LIMITS = (
+    "工作树同步与恢复不限制文件数量或重放提交笔数。恢复记录最多 256 KiB，单个 Git 原生文件最多 1 MiB，"
+    "索引最多 16 MiB，单个相关工作文件最多 8 MiB，工作文件合计最多 32 MiB。"
+)
+for _name in (
+    "audit_worktree_base_sync",
+    "merge_repository_branch",
+    "rebase_repository_branch",
+):
+    TOOL_DESCRIPTIONS[_name] += _WORKTREE_LIMITS
+
 for _kind in ("merge", "rebase"):
     for _action in ("continue", "abort"):
         _name = f"{_action}_repository_{_kind}"
         TOOL_DESCRIPTIONS[_name] += (
             "仅受管理简单 merge 或 merge-backend pick-only rebase；exec/edit/reset/merge todo、autostash/updateRefs、混合或无记录操作均拒绝。"
-            f"有界读取：记录256KiB、单原生文件1MiB、index16MiB、单相关工作文件8MiB、工作文件总量32MiB、{MAX_FILES_PER_CALL} 个路径、20000 replay commits；超限失败关闭，忽略无关ignored依赖目录。"
+            f"{_WORKTREE_LIMITS}超限时拒绝操作，忽略与恢复无关的已忽略依赖目录。"
             "成功清理当前worktree gitdir记录；失败保留现场，记录和指纹本身不授予写入权限。"
             + (
                 "成功仅 ok=true/completed=true；非零 continue 返回 still_in_progress 与刷新上下文，needs_review=true。"
@@ -457,7 +481,7 @@ for _name, _detail in {
             "draft_session_id": "start返回的当前进程草稿ID；非空且最多120字符，未知或过期失败；不是用户身份。"
         }
 _COMMIT_GENERATION_CONTRACT = (
-    f"暂存差异最多 {MAX_UPLOAD_BYTES} 字节、{MAX_FILES_PER_CALL} 个文件。暂存本次选定提交后从 cached diff 起草单行中文标题与按需正文，无需传通用模板或差异。已有完整消息直接 check_commit_message。"
+    f"暂存差异最多 {MAX_UPLOAD_BYTES} 字节，不限制文件数量。暂存本次选定提交后从 cached diff 起草单行中文标题与按需正文，无需传通用模板或差异。已有完整消息直接 check_commit_message。"
     "仅 ok 且 adoptable 时审阅 message，检查分支、暂存和完整消息。获提交授权后原样传 snapshot 给 commit_repository_changes 的 expected_snapshot，无需重列路径。"
 )
 TOOL_DESCRIPTIONS["generate_git_commit_message"] = (

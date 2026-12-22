@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from subprocess import CompletedProcess
 from unittest.mock import patch
 
 from mcp_server_tools.worktree import worktree_recovery as recovery
@@ -9,26 +10,18 @@ from packages.tests.worktree_fixtures import WorktreeTestCase
 
 
 class WorktreeRecoveryTests(WorktreeTestCase):
-    def test_sync_and_recovery_share_the_file_limit(self):
-        paths = {f"src/{i}.py" for i in range(500)}
-        with patch.object(sync, "_paths_from_git", return_value=paths):
-            affected = sync._recovery_paths("repo", "head", "base")
-            self.assertEqual(recovery._safe_relative_paths(affected), sorted(paths))
-            paths.add("extra")
-            with self.assertRaises(sync._SyncFailure):
-                sync._recovery_paths("repo", "head", "base")
-        with self.assertRaises(recovery._RecoveryFailure):
-            recovery._path_list("\0".join(paths))
-        with self.assertRaises(recovery._RecoveryFailure):
-            recovery._snapshot_file_hashes("repo", affected, ["extra"], [])
-
-    def conflict(self, kind="merge", *, twice=False):
+    def conflict(self, kind="merge", *, twice=False, extra_files=0):
         bare, seed, topic, _baseline = self.init_remote()
         original = self.commit_file(topic, "shared.txt", "topic one\n", "topic one")
         if twice:
             original = self.commit_file(topic, "shared.txt", "topic two\n", "topic two")
         if kind == "merge":
             self.git(topic, "push", "origin", "feat/topic")
+        if extra_files:
+            (seed / "bulk").mkdir()
+            for i in range(extra_files):
+                (seed / "bulk" / str(i)).touch()
+            self.git(seed, "add", "bulk")
         base = self.commit_file(seed, "shared.txt", "base side\n", "base edit")
         self.git(seed, "push", "origin", "main")
         self.assertTrue(
@@ -59,6 +52,95 @@ class WorktreeRecoveryTests(WorktreeTestCase):
     def resolve(self, topic, content="resolved\n"):
         (topic / "shared.txt").write_text(content)
         self.git(topic, "add", "shared.txt")
+
+    def test_large_sync_scope_is_preserved_through_recovery(self):
+        expected = sorted(f"bulk/{i}" for i in range(500)) + ["shared.txt"]
+        for kind in ("merge", "rebase"):
+            with self.subTest(kind=kind):
+                _, _, topic, original, _ = self.conflict(kind, extra_files=500)
+                audit = sync.audit_worktree_base_sync(
+                    str(topic), "refs/remotes/origin/main"
+                )
+                context = audit["recovery_context"]
+                self.assertEqual(context["status"], "managed_in_progress")
+                self.assertEqual(context["allowed_paths"], expected)
+                if kind == "merge":
+                    # 最后一个路径的状态仍为冲突，仅改变文件内容也必须使旧指纹失效。
+                    (topic / "shared.txt").write_text("first\n")
+                    stale = self.request(topic)
+                    (topic / "shared.txt").write_text("other\n")
+                    rejected = sync.continue_repository_merge(**stale)
+                    self.assertEqual(rejected["error_code"], "stale_state_fingerprint")
+                    self.assertFalse(rejected["action_started"])
+                    self.resolve(topic)
+                    result = sync.continue_repository_merge(**self.request(topic))
+                    self.assertTrue(result["completed"], result)
+                    self.assertEqual(len(list((topic / "bulk").iterdir())), 500)
+                else:
+                    result = sync.abort_repository_rebase(
+                        **self.request(topic), confirm_discard_resolution_work=True
+                    )
+                    self.assertTrue(result["aborted"], result)
+                    self.assertEqual(self.oid(topic, "HEAD"), original)
+                self.assertTrue(result["ok"], result)
+
+    def test_recovery_scope_still_validates_paths_and_record_bytes(self):
+        for invalid in ("file", ["../outside"], ["a", "a"], ["b", "a"]):
+            with (
+                self.subTest(invalid=invalid),
+                self.assertRaises(recovery._RecoveryFailure) as error,
+            ):
+                recovery._safe_relative_paths(invalid)
+            self.assertEqual(error.exception.code, "recovery_scope_invalid")
+        with self.assertRaises(recovery._RecoveryFailure) as error:
+            recovery._encode_recovery_record(
+                {"affected_paths": ["x" * 3000 + str(i) for i in range(100)]}
+            )
+        self.assertEqual(error.exception.code, "recovery_scope_invalid")
+
+    def test_long_replay_plan_keeps_order_without_filling_record(self):
+        _, _, topic, base = self.init_remote()
+        root = str(topic.resolve())
+        oids = [f"{i:040x}" for i in range(1, 20002)]
+        output = CompletedProcess(["git", "rev-list"], 0, "\n".join(oids) + "\n")
+        with patch.object(sync, "_git", return_value=output):
+            planned = sync._planned_replay_oids(root, oids[-1], base, None)
+        self.assertEqual(planned, oids)
+        record = recovery.begin_managed_operation(
+            root,
+            git=sync._git,
+            kind="rebase",
+            branch_name="feat/topic",
+            original_head_oid=oids[-1],
+            base_oid=base,
+            base_ref="main",
+            remote="origin",
+            old_base_oid=None,
+            merge_message="",
+            affected_paths=["shared.txt"],
+            replay_oids=planned,
+        )
+        stored, raw = recovery._read_record(root, sync._git)
+        self.assertEqual(stored, record)
+        self.assertLess(len(raw), recovery._MAX_RECORD_BYTES)
+        todo = "".join(f"pick {oid} x\n" for oid in oids).encode()
+        parsed = recovery._parse_pick_commands(todo)
+        self.assertEqual(parsed, planned)
+        self.assertEqual(record["replay_sha256"], recovery._replay_digest(parsed))
+        parsed.reverse()
+        self.assertNotEqual(record["replay_sha256"], recovery._replay_digest(parsed))
+
+    def test_existing_rebase_record_still_resumes(self):
+        _, _, topic, original, _ = self.conflict("rebase")
+        root = str(topic.resolve())
+        _, path = recovery._record_path(root, sync._git)
+        record = recovery.read_managed_operation(root, git=sync._git)
+        del record["replay_sha256"]
+        record.update(schema_version=1, replay_oids=[original])
+        path.write_bytes(recovery._encode_recovery_record(record))
+        self.resolve(topic)
+        result = sync.continue_repository_rebase(**self.request(topic))
+        self.assertTrue(result["completed"], result)
 
     def test_recovery_continue_preserves_untracked_and_ignored(self):
         for kind in ("merge", "rebase"):

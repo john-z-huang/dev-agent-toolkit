@@ -16,37 +16,40 @@ from packages.tests.commit_fixtures import CommitTestCase
 
 
 class CommitMCPTests(CommitTestCase):
-    async def test_commit_draft_accepts_500_files_and_rejects_501_before_generation(
-        self,
-    ):
+    async def test_large_stage_draft_and_snapshot_commit(self):
         root = self.repository()
-        for index in range(500):
-            (root / f"change-{index:03}.txt").write_text("example " * 100 + "\n")
-        self.git(root, "add", "--", ".")
+        self.git(root, "config", "user.name", "Fixture")
+        self.git(root, "config", "user.email", "fixture@example.invalid")
+        self.git(root, "config", "commit.gpgsign", "false")
+        self.git(root, "config", "core.hooksPath", "/dev/null")
+        paths = [f"change-{i:03}.txt" for i in range(500)] + ["last [file].txt"]
+        for path in paths:
+            (root / path).write_text("example " * 100 + "end\n")
         name = "generate_git_commit_message"
         async with Client(mcp) as client:
-            tool = next(t for t in (await client.list_tools()).tools if t.name == name)
-            self.assertIn("500", tool.description)
-            validator = Draft202012Validator(tool.output_schema)
+            tools = {t.name: t for t in (await client.list_tools()).tools}
+            self.assertIn("不限制文件数量", tools[name].description)
 
-            async def draft():
-                result = await client.call_tool(
-                    name, {"repo_path": str(root), "compact": True}
-                )
+            async def call(tool, **args):
+                result = await client.call_tool(tool, {"repo_path": str(root), **args})
                 self.assertFalse(result.is_error, result.content)
                 self.assertEqual(result.content, [])
-                validator.validate(result.structured_content)
+                Draft202012Validator(tools[tool].output_schema).validate(
+                    result.structured_content
+                )
                 return result.structured_content
 
-            refs = [f"S{i}" for i in range(1, 501)]
+            staged = await call("stage_repository_paths", paths=paths)
+            self.assertEqual(staged["staged_paths"], paths)
+            refs = [f"S{i}" for i in range(1, len(paths) + 1)]
             with patch.object(
                 openai_client,
                 "parse_response",
                 return_value=self.staged_candidate(*refs),
             ) as parse:
-                result = await draft()
+                result = await call(name, compact=True)
                 self.assertTrue(result["adoptable"], result)
-                self.assertEqual(result["staged_path_count"], 500)
+                self.assertEqual(result["staged_path_count"], len(paths))
                 sent = parse.await_args.kwargs
                 self.assertTrue(openai_client.structured_response_fits(**sent))
                 self.assertEqual(
@@ -56,10 +59,22 @@ class CommitMCPTests(CommitTestCase):
                     ],
                     refs,
                 )
-                (root / "extra").write_text("extra")
-                self.git(root, "add", "--", "extra")
-                self.assertEqual((await draft())["error_code"], "staged_diff_too_large")
                 parse.assert_awaited_once()
+            args = {
+                "message": result["message"],
+                "expected_snapshot": result["snapshot"],
+            }
+            last = root / paths[-1]
+            original = last.read_bytes()
+            last.write_text("changed\n")
+            self.git(root, "add", "--", last.name)
+            rejected = await call("commit_repository_changes", **args)
+            self.assertEqual(rejected["error_code"], "commit_snapshot_changed")
+            last.write_bytes(original)
+            self.git(root, "add", "--", last.name)
+            committed = await call("commit_repository_changes", **args)
+            self.assertTrue(committed["committed"])
+            self.assertEqual(committed["paths"], paths)
 
     async def test_compact_snapshot_binds_paths_without_repeating_them(self):
         root = self.staged_repository()

@@ -1,59 +1,83 @@
 # 本地验证
 
-## Python 代码格式化与静态检查
+## Python 格式化与静态检查
 
-Code Agent 必须用 `ruff format` 处理 Python 代码格式，禁止通过 Edit、补丁或其他编辑工具手工修正格式。
-
-从仓库根目录运行下列命令。Ruff 检查 `packages/`、`scripts/`、`skills/` 中的 Python 文件，包括各模块的测试。ty 检查四个工作区成员的源码和构建钩子。
+格式化会改写文件。局部修改时，将目录参数换成相对 `packages/` 的目标路径。
 
 ```bash
-/bin/bash -c 'cd packages && uv run --locked -- ruff format --config pyproject.toml . ../scripts ../skills'
-/bin/bash -c 'cd packages && uv run --locked -- ruff format --check --config pyproject.toml . ../scripts ../skills'
-/bin/bash -c 'cd packages && uv run --locked -- ruff check --no-fix --config pyproject.toml . ../scripts ../skills'
-/bin/bash -c 'cd packages && uv run --locked -- ty check .'
+/bin/bash -s -- <<'BASH'
+# 仅在需要格式化这些目录时执行
+set -e
+cd packages
+uv run --locked -- ruff format --config pyproject.toml . ../scripts ../skills
+BASH
 ```
 
-`ruff format` 写入源码。其余命令用于检查。只格式化本次改动时，把目录参数换成目标文件。
+以下检查不改写源码。ty 检查工作区成员的源码和构建钩子。
+
+```bash
+/bin/bash -s -- <<'BASH'
+# 检查格式、静态规则和类型，任何一步失败即停止
+set -e
+cd packages
+uv run --locked -- ruff format --check --config pyproject.toml . ../scripts ../skills
+uv run --locked -- ruff check --no-fix --config pyproject.toml . ../scripts ../skills
+uv run --locked -- ty check .
+BASH
+```
 
 ## 离线测试
 
-从仓库根目录运行全部测试。[统一入口](../scripts/run_tests.py) 用 unittest 分别发现各目录的用例，并汇总结果。
+按调用入口放置测试。同一成员内使用相对导入，跨成员共享夹具放在 [packages/tests/](../packages/tests/)。
 
-```bash
-/bin/bash -c 'uv run --project packages --managed-python --locked -- python scripts/run_tests.py -v'
-```
-
-| 测试目录 | 覆盖范围 |
+| 测试目录 | 验证范围 |
 |---|---|
-| [packages/dev-toolkits/tests](../packages/dev-toolkits/tests/) | 本地命令行、管道、同进程草稿、发行包和实际 stdio 子进程 |
-| [packages/mcp-server-protocol-impl/tests](../packages/mcp-server-protocol-impl/tests/) | 独立协议包的隔离安装与 stdio、工具注册、结果和 Skills 扩展 |
-| [packages/mcp-server-register/tests](../packages/mcp-server-register/tests/) | 工具注册、Schema、参数校验及进程内 MCP 调用 |
-| [packages/mcp-server-tools/tests](../packages/mcp-server-tools/tests/) | 工具实现、离线 API 模拟和请求夹具 |
-| [scripts/tests](../scripts/tests/) | 仓库脚本、Git Hooks、Skill 安装逻辑和文档链接 |
-| [skills/tests](../skills/tests/) | Skill 交付内容和草稿脚本 |
+| [packages/dev-toolkits/tests](../packages/dev-toolkits/tests/) | CLI、管道、进程内草稿、发行包和真实 stdio 子进程 |
+| [packages/mcp-server-protocol-impl/tests](../packages/mcp-server-protocol-impl/tests/) | 隔离安装、协议注册、结果和 Skills 扩展 |
+| [packages/mcp-server-register/tests](../packages/mcp-server-register/tests/) | 服务组装、发现、Schema、参数校验和进程内调用 |
+| [packages/mcp-server-tools/tests](../packages/mcp-server-tools/tests/) | 业务函数、本地校验和模拟 API |
+| [scripts/tests](../scripts/tests/) | 仓库脚本、Git 钩子、Skill 安装和文档链接 |
+| [skills/tests](../skills/tests/) | Skill 资源及草稿脚本 |
 
-单独验证一个模块时，将 `-s` 指向表中对应目录。保留 `-t .`，让 unittest 以仓库根目录解析 [packages/tests/](../packages/tests/) 中的共享夹具。
+运行单个模块时替换 `-s` 后的目录，保留 `-t .` 以解析共享夹具。
 
 ```bash
-/bin/bash -c 'uv run --project packages --managed-python --locked -- python -m unittest discover -s packages/mcp-server-register/tests -t . -v'
+/bin/bash -s -- <<'BASH'
+# 以服务注册模块为例，按仓库根目录发现测试
+uv run --project packages --managed-python --locked -- python -m unittest discover -s packages/mcp-server-register/tests -t . -v
+BASH
 ```
 
-构建测试在临时目录从 sdist 重建 wheel，核对模块、两个命令入口、服务标识和构建提交。Skill 脚本测试在独立临时目录验证安装和更新，不会写入现有用户 Skill 目录。
+运行[全部离线测试](../scripts/run_tests.py)时，核对汇总结果和退出码。
+
+```bash
+/bin/bash -s -- <<'BASH'
+# 运行工作区、脚本和 Skill 的测试
+uv run --project packages --managed-python --locked -- python scripts/run_tests.py -v
+BASH
+```
 
 ## OpenAI 官方 API 冒烟测试
 
-[`openai_official_smoke.py`](../packages/mcp-server-tools/tests/openai_official_smoke.py) 使用统一客户端发起最小 Responses 请求，固定 `gpt-6.2-sol`、`medium` 推理强度和 512 token 输出上限，出站审核用 `gpt-6-luna`。只有显式传入 `--live` 才联网并产生实际 API 用量。不传参数输出 `skipped`，退出码为 2。常规离线测试验证该入口的行为。
+仅在获准发送最小真实请求时使用 `--live`，会产生 API 用量。
 
-先在终端中配置并导出所需的 API 和代理环境变量，再从仓库根目录运行以下命令。
+导出 `OPENAI_API_KEY_OFFICAL` 和 `OPENAI_BASE_URL_OFFICAL`，保留 `OFFICAL` 拼写。缺失或空值时停止。[测试脚本](../packages/mcp-server-tools/tests/openai_official_smoke.py)仅在调用期间映射这两个变量，结束后恢复环境。代理遵循 `NO_PROXY`。
+
+使用[统一客户端](mcp-server-guidelines.md#openai-客户端)完成审核和最小 Responses 请求，推理强度为 `medium`，输出上限为 512 token。
 
 ```bash
-/bin/bash -c 'uv run --project packages --frozen -- python packages/mcp-server-tools/tests/openai_official_smoke.py --live'
+/bin/bash -s -- <<'BASH'
+# 仅在确认真实请求授权与环境配置后执行
+uv run --project packages --frozen -- python packages/mcp-server-tools/tests/openai_official_smoke.py --live
+BASH
 ```
 
-测试按原拼写读取 `OPENAI_API_KEY_OFFICAL` 和 `OPENAI_BASE_URL_OFFICAL`，任一缺失或为空就停止，不能回退到其他配置。入口只在调用期间将它们映射为统一客户端要求的 `OPENAI_API_KEY` 和 `OPENAI_BASE_URL`，之后恢复原环境；生产客户端的配置规则保持不变。代理继续读取当前进程的标准代理变量，遵循 `NO_PROXY`。
+只核对脱敏 JSON 中的状态、模型、用量或失败类别。响应完整、未拒绝、模型与结构正确时返回 `success` 和退出码 0。请求失败退出 1，省略 `--live` 时返回 `skipped` 并退出 2。
 
-输出仅含安全 JSON 状态、固定请求模型、成功时的 token 计数或失败分类，不输出真实配置、响应正文或原始异常。请求仅在超时时按统一配置重试，不切换模型；只有完整、未拒绝、模型匹配且结构正确的响应才返回 `success` 和退出码 0，失败退出码为 1。
+## 宿主集成测试
 
-## 宿主集成测试范围
+默认只验证标准 MCP，不启动特定宿主。用户明确要求恢复宿主集成测试时，依次执行以下步骤。
 
-[stdio 测试](../packages/dev-toolkits/tests/test_stdio.py)验证进程启动和 MCP 初始化。[注册测试](../packages/mcp-server-register/tests/test_mcp_registration.py)核对工具发现和参数说明。测试范围不含具体宿主的集成验证。恢复条件与限制见 [MCP Server 开发原则](mcp-server-guidelines.md#宿主集成测试)。
+1. 先通过其他适用测试。在授权范围内更新并核对 uv 工具路径和版本，使用隔离的测试客户端与独立宿主服务实例。
+2. 固定 `gpt-6-luna` 和 `medium`，禁止回退。只做初始化、状态、发现、Schema 检查及最小合成输入的只读调用。禁止复杂任务、写入、自动批准、委派或绕过校验。
+3. 真实请求须获授权，核对本轮完成事件。缺少配置、拒绝、失败或结果不明时停止。

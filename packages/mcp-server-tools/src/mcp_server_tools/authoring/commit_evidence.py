@@ -10,6 +10,7 @@ from mcp_server_tools.repository.staged_commit import (
     StagedDiff,
     StagedDiffError,
     StagedFile,
+    read_range_files,
 )
 
 from .ai_workflow import EvidenceItem
@@ -118,7 +119,9 @@ def staged_evidence(
     return evidence
 
 
-def range_evidence(base: str, head: str, changes: CommitRange) -> EvidenceItem:
+async def range_evidence(
+    root: str, base: str, head: str, changes: CommitRange
+) -> EvidenceItem:
     """Keep every commit and path. Sample lines only from the final change."""
 
     def describe(files: list[StagedFile], samples: int) -> str:
@@ -131,12 +134,23 @@ def range_evidence(base: str, head: str, changes: CommitRange) -> EvidenceItem:
         )
 
     header = f"base={base} head={head} merge-base={changes.merge_base}。以下为所有待交付提交的 patch 摘录（相对第一父提交），以最终净 diff 为准。"
-    history = [f"{oid}\n{describe(files, 0)}" for oid, files in changes.commits]
-    if not history:
+    history = []
+    if changes.commits == [(head, changes.merge_base)]:
         history.append("仅 head 一个提交，其 patch 等于最终净 diff。")
+    else:
+        # 逐笔摘录，避免长历史中的所有原始补丁同时驻留内存。
+        size = len(header.encode("utf-8"))
+        for oid, parent in changes.commits:
+            files = await read_range_files(root, parent, oid)
+            entry = f"{oid}\n{describe(files, 0)}"
+            size += 1 + len(entry.encode("utf-8"))
+            if size > MAX_UPLOAD_BYTES:
+                raise StagedDiffError("git_range_too_large")
+            history.append(entry)
+    net = await read_range_files(root, changes.merge_base, head)
     for samples in (2, 1, 0):
         content = "\n".join(
-            [header, *history, "最终净 diff 摘录", describe(changes.net, samples)]
+            [header, *history, "最终净 diff 摘录", describe(net, samples)]
         )
         if len(content.encode("utf-8")) <= MAX_UPLOAD_BYTES:
             return EvidenceItem(

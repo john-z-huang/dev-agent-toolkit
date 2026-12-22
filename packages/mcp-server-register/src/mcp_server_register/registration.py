@@ -19,6 +19,7 @@ from mcp_server_tools.local_mcp import (
 )
 from mcp_server_tools.openai.api_input_review import check_api_input
 from mcp_server_tools.repository import validation, workflows
+from mcp_server_tools.repository.range_summary import summarize_git_commit_range
 from mcp_server_tools.worktree import worktree_sync as sync
 from mcp_server_tools.worktree import worktrees
 from mcp_server_tools.worktree.create_branch import create_repository_branch
@@ -106,6 +107,7 @@ def tool_catalog() -> dict[str, Tool]:
     add(ai_workflow.check_branch_names, api_read)
     add(ai_workflow.check_commit_message, api_read)
     add(validation.check_staged_changes, local_read)
+    add(summarize_git_commit_range, local_read)
     add(workflows.stage_repository_paths, local_write)
     add(workflows.commit_repository_changes, local_destructive)
     add(worktrees.list_repository_worktrees, local_read, local_stdio=True)

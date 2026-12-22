@@ -26,7 +26,7 @@ class MCPRegistrationTests(MCPTestCase):
     async def test_all_tools_registered_with_described_schemas(self) -> None:
         self.assertIn("本地开发工作流 MCP 服务", complete_server.description)
         tools = await complete_server.list_tools()
-        self.assertEqual(len(tools), 44)
+        self.assertEqual(len(tools), 45)
         by_name = {tool.name: tool for tool in tools}
         self.assertEqual(len(by_name), len(tools))
         self.assertEqual(by_name.keys(), TOOL_DESCRIPTIONS.keys())

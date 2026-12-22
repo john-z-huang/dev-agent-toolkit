@@ -1,28 +1,21 @@
 # Skill 安装排查
 
-安装或更新命令与验收条件见 [安装 Hook 索引](../hooks/index.md#安装与更新)。
-
 ## 源码与脚本排查
 
-仓库根目录的 `dev-toolkits-helper` 调用 `scripts/skills.sh` 管理 Skill。先核对当前目录是目标仓库根目录，再预览更新。原安装指定了 `--target` 时继续使用同一目标。
+1. 按[安装步骤](../hooks/install-skill.md)核对仓库和原选择参数。用同一 `--target` 预览原操作。
+2. 找不到 Python 时，按 `scripts/skills.sh` 的条件检查本机解释器。
 
 ```bash
 /bin/bash -s -- <<'BASH'
-# 只预览默认子 Skill 的更新，不写入目标目录
-/bin/bash ./dev-toolkits-helper skills update --dry-run
+# 查找本地可用解释器，不下载新版本
+uv python find --system --no-python-downloads '>=3.11'
 BASH
 ```
 
-若脚本找不到满足版本要求的 Python，可用相同条件查找本地解释器。
-
-```bash
-/bin/bash -c 'exec uv python find --system --no-python-downloads ">=3.11"'
-```
-
-若预览报告 Skill 源不完整，核对 checkout 中的 `skills/<name>/SKILL.md`、引用资源和 `packages/dev-toolkits/pyproject.toml`。若错误来自目标快照，保留目录和受管清单后按下节回读。
+3. 源文件缺失时检查 `skills/<名称>/SKILL.md`、配套资源和 `packages/dev-toolkits/pyproject.toml` 的版本。目标异常时保留目录和受管清单。
 
 ## 安装与更新中断处理
 
-默认安装和更新共用父目录的锁，显式 `--target` 使用所选目标的锁。锁竞争时停止。首次创建父目录或覆盖旧版单体时，导航与首个子 Skill 一起发布。后续子目录独立发布，随后刷新导航。强制终止可能留下 `.名称.skill-stage-*` 副本。先用 [Skill 合同](../hooks/install-skill.md) 中的 `/bin/bash ./dev-toolkits-helper skills show` 检查正式安装，再核对临时副本。锁文件保留以维持同一锁身份。
-
-合作进程锁仅约束管理工具。更新期间暂停其他写入者；交换后检测到旧目录变化时，管理工具会撤回并保留现场。此机制不保证断电持久化。
+- 默认安装共用父目录锁，指定目标时使用该目标的锁。遇竞争停止，保留锁文件。协作锁不能阻止其他写入，更新期间暂停其他写入者。
+- 首次创建父目录或替换旧版时，导航和首项一起发布。其余子项独立发布再刷新导航。中断后先用 `skills show` 回读正式目录，再核对 `.名称.skill-stage-*` 临时副本。
+- macOS/Linux 用原子目录操作。交换后若检测到旧目录变化，工具会撤回并保留现场。不能据此保证断电后的状态。

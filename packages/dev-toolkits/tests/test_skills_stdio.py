@@ -45,7 +45,7 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             capabilities.extensions["io.modelcontextprotocol/skills"]["directoryRead"],
             True,
         )
-        test.assertEqual(len((await client.list_tools()).tools), 44)
+        test.assertEqual(len((await client.list_tools()).tools), 45)
 
         async def complete(method, **params):
             result = await request(client, method, **params)
@@ -163,7 +163,7 @@ class SkillsStdioTests(unittest.IsolatedAsyncioTestCase):
     async def test_legacy_tools_only(self):
         async with Client(SOURCE_SERVER, mode="legacy") as client:
             self.assertEqual(client.server_info.name, "dev-toolkits-mcp-server-cli")
-            self.assertEqual(len((await client.list_tools()).tools), 44)
+            self.assertEqual(len((await client.list_tools()).tools), 45)
             self.assertFalse(
                 (await client.call_tool("get_mcp_server_build_info")).is_error
             )

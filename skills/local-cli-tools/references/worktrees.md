@@ -1,7 +1,5 @@
 # 分支与工作树
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## list_repository_worktrees
 
 只读列出 repo_path 仓库的 worktree 路径、HEAD、分支以及 detached/locked 状态，适合创建/删除 worktree 前核对拓扑。repo_path 为绝对仓库根目录。仅在 ok=true 时采用 worktrees 列表；失败看 error。无写入、无网络。接口边界：本工具不调用 OpenAI、不读取宿主会话。

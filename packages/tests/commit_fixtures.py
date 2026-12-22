@@ -19,7 +19,7 @@ class CommitTestCase(ContentGenerationTestCase):
 
     def staged_candidate(self, *refs):
         return self._completed(
-            ai_workflow.GeneratedContent(
+            ai_workflow.GeneratedCommitContent(
                 title="feat: 添加暂存文件",
                 content="",
                 used_evidence_refs=list(refs),

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from pydantic import StrictBool
+from pydantic import Field, StrictBool
 
 from mcp_server_tools.repository.paths import validated_repo_path
 from mcp_server_tools.repository.staged_commit import (
@@ -15,7 +15,7 @@ from mcp_server_tools.repository.staged_commit import (
 )
 
 from . import ai_workflow
-from .ai_workflow import ContentGenerationRequest
+from .ai_workflow import ContentGenerationRequest, EvidenceItem
 from .commit_evidence import staged_evidence
 from .results import CommitDraft, CommitMessageResult, GenerationFailure, Snapshot
 
@@ -27,12 +27,18 @@ _REQUEST = (
 )
 
 
+class _StagedCommitRequest(ContentGenerationRequest):
+    """每个暂存文件对应一条自动提取的证据，仅受字节预算约束。"""
+
+    evidence: list[EvidenceItem] = Field(min_length=1)
+
+
 def _staged_request(staged: StagedDiff) -> ContentGenerationRequest:
     for compact, samples_by_budget in ((False, (5, 3, 2, 1, 0)), (True, (2, 1, 0))):
         for samples in samples_by_budget:
             evidence = staged_evidence(staged, samples, compact=compact)
             if evidence is not None:
-                request = ContentGenerationRequest(
+                request = _StagedCommitRequest(
                     kind="commit_message", user_request=_REQUEST, evidence=evidence
                 )
                 if ai_workflow.commit_request_fits(request):

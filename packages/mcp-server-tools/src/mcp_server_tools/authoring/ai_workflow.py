@@ -207,6 +207,12 @@ class GeneratedContent(StrictInput):
         return value
 
 
+class GeneratedCommitContent(GeneratedContent):
+    """每个文件都可以被引用，引用的唯一性和归属由请求中的证据校验。"""
+
+    used_evidence_refs: list[str]
+
+
 class ContentQualityReview(StrictInput):
     language_compliant: StrictBool
     evidence_supported: StrictBool
@@ -768,6 +774,7 @@ def _generated_content_error(
 
 def _parse_generated_content(
     response: Any,
+    text_format: type[GeneratedContent],
 ) -> tuple[GeneratedContent | None, str | None]:
     """依次核对拒绝、完成状态和结构化候选，返回安全错误分类。"""
     if _has_refusal(response):
@@ -781,7 +788,7 @@ def _parse_generated_content(
         generated = (
             parsed.model_copy(deep=True)
             if isinstance(parsed, GeneratedContent)
-            else GeneratedContent.model_validate(parsed)
+            else text_format.model_validate(parsed)
         )
     except Exception:
         logging.getLogger(__name__).exception(
@@ -830,7 +837,9 @@ def _generation_parameters(
     return {
         "instructions": instructions,
         "input": input_text,
-        "text_format": GeneratedContent,
+        "text_format": GeneratedCommitContent
+        if kind == "commit_message"
+        else GeneratedContent,
         "reasoning_effort": _effort_for_kind(kind),
         "max_output_tokens": _MAX_OUTPUT_TOKENS[kind],
         "purpose": f"依据已提供的请求和证据，生成结构化的 {kind} 候选。",
@@ -887,14 +896,15 @@ async def generate_skill_content(
             "requires_agent_review": True,
         }
     effort = _effort_for_kind(request.kind)
+    parameters = _generation_parameters(request.kind, instructions, input_text)
     try:
-        response = await openai_client.parse_response(
-            **_generation_parameters(request.kind, instructions, input_text)
-        )
+        response = await openai_client.parse_response(**parameters)
     except openai_client.OpenAIWorkflowError as error:
         return {"ok": False, **error.as_result(), "requires_agent_review": True}
 
-    generated, parse_error = _parse_generated_content(response)
+    generated, parse_error = _parse_generated_content(
+        response, parameters["text_format"]
+    )
     if parse_error is not None:
         return {"ok": False, "error_code": parse_error, "requires_agent_review": True}
     assert generated is not None

@@ -15,7 +15,6 @@ from pathlib import Path, PurePosixPath
 from subprocess import CompletedProcess
 from typing import Any, BinaryIO
 
-from mcp_server_tools.limits import MAX_FILES_PER_CALL
 
 from .results import RecoveryContext, RecoveryFields
 
@@ -28,7 +27,6 @@ _MAX_NATIVE_FILE_BYTES = 1024 * 1024
 _MAX_INDEX_BYTES = 16 * 1024 * 1024
 _MAX_WORKTREE_FILE_BYTES = 8 * 1024 * 1024
 _MAX_TOTAL_WORKTREE_BYTES = 32 * 1024 * 1024
-_MAX_REPLAY_COMMITS = 20_000
 _HEX_OID = re.compile(r"^(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
 _UUID = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
@@ -47,7 +45,6 @@ _RECORD_KEYS = {
     "old_base_oid",
     "merge_message",
     "affected_paths",
-    "replay_oids",
     "created_at",
 }
 _REBASE_FILES = (
@@ -104,9 +101,9 @@ def _record_path(root: str, git) -> tuple[Path, Path]:
 
 
 def _safe_relative_paths(value: Any) -> list[str]:
-    if not isinstance(value, list) or len(value) > MAX_FILES_PER_CALL:
+    if not isinstance(value, list):
         raise _RecoveryFailure(
-            "recovery_scope_invalid", "恢复记录中的受影响路径列表超出安全限制"
+            "recovery_scope_invalid", "恢复记录中的受影响路径必须是列表"
         )
     paths: list[str] = []
     for path in value:
@@ -132,10 +129,7 @@ def _safe_relative_paths(value: Any) -> list[str]:
 
 def _validate_record_header(root: str, git_dir: Path, record: dict[str, Any]) -> None:
     """检查记录版本、操作身份以及所属 worktree。"""
-    version = record["schema_version"]
     kind = record["kind"]
-    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
-        raise _RecoveryFailure("recovery_record_invalid", "恢复记录版本不受支持")
     if not isinstance(kind, str) or kind not in {"merge", "rebase"}:
         raise _RecoveryFailure(
             "recovery_record_invalid", "恢复记录版本或操作类型不受支持"
@@ -177,12 +171,35 @@ def _validate_record_boundaries(record: dict[str, Any]) -> None:
         raise _RecoveryFailure("recovery_record_invalid", "恢复记录 old_base_oid 无效")
 
 
+def _replay_digest(oids: list[str]) -> str:
+    """绑定重放顺序，避免完整 OID 列表占用恢复记录的字节预算。"""
+    digest = hashlib.sha256()
+    for oid in oids:
+        if not isinstance(oid, str) or not _HEX_OID.fullmatch(oid):
+            raise _RecoveryFailure("recovery_record_invalid", "待重放提交 OID 无效")
+        digest.update(oid.lower().encode("ascii") + b"\n")
+    return digest.hexdigest()
+
+
 def _validate_record_replay(record: dict[str, Any]) -> None:
-    """只接受有界的完整 OID 列表；merge 不得携带重放计划。"""
+    """兼容旧记录，合并操作不得携带重放计划。"""
+    if record["schema_version"] == 2:
+        digest = record["replay_sha256"]
+        if record["kind"] == "merge" and digest is None:
+            return
+        if (
+            record["kind"] != "rebase"
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise _RecoveryFailure(
+                "recovery_record_invalid", "恢复记录中的重放摘要无效"
+            )
+        return
     replay = record["replay_oids"]
-    if not isinstance(replay, list) or len(replay) > _MAX_REPLAY_COMMITS:
+    if not isinstance(replay, list):
         raise _RecoveryFailure(
-            "recovery_record_invalid", "恢复记录中的待重放提交列表超出安全限制"
+            "recovery_record_invalid", "恢复记录中的待重放提交必须是列表"
         )
     if any(not isinstance(oid, str) or not _HEX_OID.fullmatch(oid) for oid in replay):
         raise _RecoveryFailure(
@@ -195,7 +212,11 @@ def _validate_record_replay(record: dict[str, Any]) -> None:
 
 
 def _validate_record(root: str, git_dir: Path, record: Any) -> dict[str, Any]:
-    if not isinstance(record, dict) or set(record) != _RECORD_KEYS:
+    version = record.get("schema_version") if isinstance(record, dict) else None
+    if type(version) is not int or version not in (1, 2):
+        raise _RecoveryFailure("recovery_record_invalid", "恢复记录版本不受支持")
+    replay_key = "replay_oids" if version == 1 else "replay_sha256"
+    if set(record) != _RECORD_KEYS | {replay_key}:
         raise _RecoveryFailure(
             "recovery_record_invalid", "恢复记录字段不完整或包含未知字段"
         )
@@ -303,7 +324,7 @@ def begin_managed_operation(
             "当前 worktree 已有恢复记录；不得覆盖或重新启动同步",
         )
     raw_record = {
-        "schema_version": 1,
+        "schema_version": 2,
         "operation_id": str(uuid.uuid4()),
         "kind": kind,
         "repo_path": root,
@@ -316,7 +337,9 @@ def begin_managed_operation(
         "old_base_oid": old_base_oid.lower() if old_base_oid else None,
         "merge_message": merge_message,
         "affected_paths": sorted(set(affected_paths)),
-        "replay_oids": [oid.lower() for oid in replay_oids],
+        "replay_sha256": _replay_digest(replay_oids)
+        if kind == "rebase" or replay_oids
+        else None,
         "created_at": datetime.now(UTC)
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z"),
@@ -639,10 +662,6 @@ def _path_list(
                 index += 1
         else:
             paths.append(item)
-        if len(paths) > MAX_FILES_PER_CALL:
-            raise _RecoveryFailure(
-                "recovery_snapshot_unsupported", "恢复状态路径数量超过上限"
-            )
     unique_paths = sorted(set(paths))
     _safe_relative_paths(unique_paths)
     return unique_paths, entries
@@ -719,10 +738,6 @@ def _parse_pick_commands(raw: bytes) -> list[str]:
                 "recovery_todo_unsupported", "rebase todo 包含非 pick 或自定义命令"
             )
         commits.append(parts[1].lower())
-        if len(commits) > _MAX_REPLAY_COMMITS:
-            raise _RecoveryFailure(
-                "recovery_todo_unsupported", "rebase todo 超过提交数量上限"
-            )
     return commits
 
 
@@ -978,7 +993,13 @@ def _rebase_native_state(
     _validate_rebase_boundaries(native_files, record)
     done = _parse_pick_commands(native_files["rebase-merge/done"] or b"")
     todo = _parse_pick_commands(native_files["rebase-merge/git-rebase-todo"] or b"")
-    if done + todo != record["replay_oids"]:
+    replay = done + todo
+    matches = (
+        replay == record["replay_oids"]
+        if record["schema_version"] == 1
+        else _replay_digest(replay) == record["replay_sha256"]
+    )
+    if not matches:
         raise _RecoveryFailure(
             "recovery_todo_changed", "rebase todo 与启动时记录的提交顺序不一致"
         )
@@ -1003,12 +1024,8 @@ def _snapshot_file_hashes(
     status_paths: list[str],
     ignored_paths: list[str],
 ) -> dict[str, Any]:
-    """在路径数和总字节数的硬限制内计算工作区指纹。"""
+    """在单文件和总读取字节数限制内计算所有相关路径的指纹。"""
     all_paths = sorted(set(affected_paths) | set(status_paths) | set(ignored_paths))
-    if len(all_paths) > MAX_FILES_PER_CALL:
-        raise _RecoveryFailure(
-            "recovery_snapshot_unsupported", "恢复状态路径数量超过上限"
-        )
     path_hashes: dict[str, Any] = {}
     total_bytes = 0
     for relative in all_paths:

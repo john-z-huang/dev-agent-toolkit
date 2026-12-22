@@ -17,6 +17,7 @@ GROUPS = {
             "check_branch_names",
             "check_commit_message",
             "check_staged_changes",
+            "summarize_git_commit_range",
             "stage_repository_paths",
             "commit_repository_changes",
             "configure_project_hooks_path",
@@ -122,10 +123,7 @@ def generated_files() -> Iterator[tuple[Path, bytes]]:
     if len(names) != len(set(names)) or set(names) != tools.keys():
         raise ValueError("Every public tool must be documented exactly once")
     for slug, (title, group) in GROUPS.items():
-        sections = [
-            f"# {title}",
-            "<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->",
-        ]
+        sections = [f"# {title}"]
         sections.extend(method_section(name, tools[name]) for name in group)
         yield ROOT / f"{slug}.md", ("\n\n".join(sections) + "\n").encode("utf-8")
 
