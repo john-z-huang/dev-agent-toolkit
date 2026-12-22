@@ -2,13 +2,13 @@
 
 ## 进入条件
 
-用户需要用本地 CLI 调用 Dev Toolkits 的工具。先核实操作范围、权限与方法说明，确认目标和副作用。原文中的工具名在本地保持相同。工具名未知时用 `list` 查看清单。已知名称且缺参数细节时，用 `schema 工具名` 查看当前安装版本的完整说明、嵌套输入和输出结构。
+用 `dev-toolkits-cli` 直接调用时，先核实目标、权限和副作用。未知工具用 `list`，缺参数定义用 `schema <工具名>`，无需登记服务。
 
 ## 执行条件
 
-在本机，终端工具的 `shell` 每次设为 `/bin/bash`。按[管道示例](#管道示例)将整段 Bash 正文用 `<<'BASH'` 传入，不要把带引号的 JSON、筛选表达式或正文再套进 `bash -c`。使用 `-s --` 时，首个参数是 `"$1"`，不放 `_`。Bash 从 here-document 读取代码，CLI 从正文中的管道或文件读取业务数据。
+### 组合参数
 
-在 `call 工具名` 后组合以下选项。输入是方法本身的参数。省略可选字段沿用默认值，显式空值用 JSON 的 `null`。参数名区分大小写。
+在 `call <工具名>` 后传方法本身的参数，区分大小写。省略字段沿用默认值，显式空值用 JSON 的 `null`。
 
 | 选项 | 输入方式 |
 |---|---|
@@ -18,31 +18,29 @@
 | `--stdin 字段` | 将标准输入的 UTF-8 原文作为一个字符串，保留空格、引号和全部换行。 |
 | `--stdin-json 字段` | 将标准输入解析成一个 JSON 值，可直接填入对象或数组参数。 |
 
-标准输入只用一次。可在同一对象下添加不同字段，禁止重复赋值、覆盖已给的值或把标量当对象。正文较长时优先使用管道。不要把不可信输出拼成 Shell 源码。先判断上游是否成功，尤其是会写入或联网的工具，不能让失败或截断的上游数据触发操作。不要用参数传凭据。
+标准输入只用一次。可给同一对象传不同字段，禁止重复赋值或把标量当对象。不要传凭据或把输出拼成 Shell 代码。
 
 ### 为后续工具传值
 
-- 写入或联网前先单独完成上游计算，核对退出码和业务结果，失败即停。启用 `pipefail` 只能报告失败，无法阻止已启动的下游。不要用进程替换隐藏关键生产者的退出状态。确认从交互终端读取，与业务标准输入分开。
-- 保留结构化值。用 `jq -ec` 提取 JSON 字符串、数组或对象。用 `printf` 把已核实的值经管道送到 `--stdin-json 字段`，完整参数对象送到 `--json -`。例如检查消息传 JSON 字符串，提交传含同一 `message` 和 `expected_snapshot` 的对象。不要把 `jq -r` 解码的正文放进命令替换，末尾换行会丢失。
-- 减少重复输出要看终端实际收到的内容。完整差异留给本地审阅者，候选与审阅提示只展示一次。中间结果在内存中核验，成功只回报必要标识与计数，失败保留原因和已发生的副作用。不要回显整份 JSON、路径数组或状态列表。
+1. 写入或联网前，单独完成上游计算，核对退出码、业务状态和完整性。`pipefail` 无法阻止下游提前执行。不要用进程替换隐藏失败。
+2. 用 `jq -ec` 提取 JSON 字符串、数组或对象。用 `printf` 送入 `--stdin-json`，完整参数对象用 `--json -`。避免在命令替换中用 `jq -r` 解码正文，以免丢失末尾换行。
+3. 完整差异留在本地，候选和审阅提示只展示一次。成功回报必要标识和计数，失败保留原因和实际副作用。
 
 ### 生成 Git 提交命令
 
-结合 `git-repository-workflows` 的 `hooks/git-commit.md` 处理分批、快照、授权和失败。采用该 Skill 的本地只读审阅库时，仓库参数为 `--arg "repo_path=$CR_REPO"`。下表的管道输入都已完成上游校验，用 `printf '%s\n'` 原样传递，调用结果单独赋值，随后在当前 Shell 中调用对应的回执接收函数。
+编写、审计或执行时先读 `git-repository-workflows` 的 `hooks/git-commit.md`。采用审阅库时，仓库参数为 `--arg "repo_path=$CR_REPO"`。用 `printf '%s\n'` 传已校验的 JSON，不重新解码或拼装。每次调用单独赋值，随后在当前 Shell 顶层调用对应的回执函数。交互授权从 `/dev/tty` 单独读取，无法交互时停止。
 
 | 工具 | 命令行参数 | 已通过上游校验的管道输入 |
 |---|---|---|
 | `stage_repository_paths` | 仓库参数和 `--stdin-json paths` | `"$CR_PATHS"`，本批 JSON 路径数组 |
 | `check_staged_changes`、`check_branch_names` | 仅仓库参数 | 无 |
-| `generate_git_commit_message` | 仓库参数，精简时加 `--json '{"compact":true}'` | 无 |
+| `generate_git_commit_message` | 仓库参数，采用审阅库时加 `--json '{"compact":true}'` | 无 |
 | `check_commit_message` | **只有** `--stdin-json message`，不传仓库参数 | `"$CR_MESSAGE"`，JSON 字符串 |
 | `commit_repository_changes` | 仓库参数和 `--json -` | `"$CR_PAYLOAD"`，含 `message`、`expected_snapshot` 的 JSON 对象 |
 
-审阅库已保留完整文本和快照，不重新解码、拼装或重复打印。没有采用该库时也须保留原始 JSON 值。每次交互确认单独从 `/dev/tty` 读取，无法交互时停止。Bash 和内嵌 jq 分别写中文注释，分支和错误检查分行写。
-
 ### 管道示例
 
-在仓库根目录执行以下只读查询。路径从位置参数传入，`printf '%s'` 不追加换行。`--stdin` 保留原文中的所有换行。成功时核对 `ok=true`、`repo_path` 和 `worktrees`。
+本机终端的 `shell` 每次指定 `/bin/bash`。用引号保护 here-document，首个参数为 `"$1"`。Bash 和内嵌代码分别写中文注释，业务数据另走管道或文件。
 
 ```bash
 /bin/bash -s -- "$PWD" <<'BASH'
@@ -52,14 +50,16 @@ printf '%s' "$1" | dev-toolkits-cli call list_repository_worktrees --stdin repo_
 BASH
 ```
 
-例如审核嵌套请求时，可用 `--arg request.purpose=用途` 搭配 `--stdin request.content`。只发送任务允许的最终完整内容。需要 OpenAI 的工具沿用进程环境和原有审核条件。
+核对 `ok=true`、`repo_path` 和 `worktrees`。审核嵌套输入可组合 `--arg request.purpose=用途` 和 `--stdin request.content`。
 
-多轮草稿需启动一次 `session`，保持其标准输入、输出打开。每行写入一个 JSON 对象，如 `{"tool":"get_mcp_server_build_info","arguments":{}}`。逐行读取结果后再决定下一步。创建草稿后在同一进程用返回的 ID、最新版本及新的请求 ID 修订。结束时关闭草稿，再关闭输入。单次 `call` 退出后无法恢复该进程的草稿。
+### 多轮草稿
+
+只启动一次 `session`。每行发送一个 JSON 对象，如 `{"tool":"get_mcp_server_build_info","arguments":{}}`，逐行读取上一轮结果。修订用返回的草稿 ID、最新版本和新请求 ID。先释放草稿再关闭输入。单次 `call` 退出后草稿失效。
 
 ## 离开条件
 
-退出码 0 表示调用完成。标准输出直接是 JSON 业务对象。按方法核对 `ok`、`passed`、`status`、`adoptable` 或实际结果字段。会话会逐行输出，业务失败也要先核实再继续。退出码 2 表示选项、输入或方法名无效，1 表示执行或输出失败。错误码在标准错误的 JSON 中。会话遇到这些错误时停止，已完成的调用仍然有效。
+退出 0 时读标准输出的 JSON 业务对象，核实 `ok`、`passed`、`status` 或 `adoptable`。参数、输入或方法名错误退出 2，执行或输出错误退出 1。查标准错误中的 JSON 错误码。会话遇到这些错误会结束，已完成操作仍有效。
 
 ## 重新进入条件
 
-参数错误先核对当前 Schema，输入或用途变化时重新检查相关授权与审核条件。执行中断、部分成功或副作用不明时先回读现场，禁止盲目重试或切换入口绕过失败。
+参数错误核对当前 Schema。输入或用途变化重查授权和审核。中断、部分成功或结果不明先回读现场。

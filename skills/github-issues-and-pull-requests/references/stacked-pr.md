@@ -1,22 +1,6 @@
-# 堆叠 PR 拓扑
+# 堆叠 PR
 
-当当前分支依赖另一条尚未合并的分支，或用户明确要求以已有功能分支作为目标时，PR 的 base 应为该基础分支，不要默认设为 `main`。
-
-```text
-main
-└── agent/issue-7-session       # 基础 PR / 当前 Issue 分支
-    └── agent/issue-8-runtime   # 新功能分支，PR base 为 issue-7 分支
-```
-
-## 创建与核验
-
-- 核实准确仓库、当前 head、实际 base 和 Fork/default-branch 信息。只有用户明确要求新建隔离 worktree 时，才要求目标目录未占用、分支未被检出、起点已核验且分支名合规；已有 checkout 的 PR 不新增 worktree。
-- 只在 head 分支提交当前工作项；不重复提交基础分支已有改动。项目具体改动与测试仍由项目流程决定。
-- 创建 PR 时调用 MCP 工具 `create_github_pull_request`，传入 `repo_path`、`repo`、`title_file`、`body_file`、`base_branch`、`head_branch` 和 `issue_number`。显式设置预期 base/head，传入标题和正文定稿的绝对路径。正文须包含对应 Issue 的关闭引用。若 PR 已存在且编号已知，调用 `audit_issue_pr_policy` 显式核验 Issue、PR、预期 base/head。
-- 推送前根据 Issue 状态、标签和指派关系确认适用条件；符合时调用 `push_issue_branch_to_origin`。该工具只推送当前同名分支，不强推。
-
-当前 MCP 服务不能列出未知 PR 编号；可按 [调用与补充规则](../SKILL.md#项目-mcp-调用) 使用已授权 Connector 或 `gh pr list` 发现编号，再调用规定的 `audit_issue_pr_policy` 门禁。服务不提供改 PR base、关闭错误 PR、revert、cherry-pick 或解决拓扑冲突的工具；需要这些写操作、无法确定对应 PR 或查询失败时，保留现场并报告，不以任意命令绕过。
-
-基础分支合并后，如需更新堆叠 PR 的 base，先由用户提供确切 PR 编号和新的 base，再按项目约定评估差异；目前没有自动更新 base 的工具。
-
-父 PR 合并后，迁移需求分支前须核实实际基线、发布状态与独立同步授权。特别是 squash 合并，必须核对父 PR 的实际合并结果、旧父分支提交边界和子需求范围；未发布子分支可用增强 rebase 的旧边界参数只重放自己的提交。已发布子分支采用 merge；如差异仍混入父需求或无法保持独立审查，报告拓扑问题并等待调整决定，不自动改写公开历史或强推。更新本地分支与更新远端 PR base 是不同操作，前者成功不表示后者已完成。
+1. 核实仓库、Fork、实际依赖和当前 head。依赖未合并或用户指定基础分支时，以该分支为 base，不默认选 `main`。已有 checkout 不另建工作树。
+2. 只提交子需求自己的变化。按[推送与 PR](github.md#推送与-pr)检查 Issue、推送和定稿。传 `repo_path`、`repo`、`base_branch`、`head_branch`、`issue_number`、`title_file` 和 `body_file`。已有 PR 直接审计，未知编号用已授权的 Connector 或 `gh pr list` 查明。
+3. 父 PR 合并后，核实实际结果、旧父分支边界、发布状态和独立同步授权。尤其在 squash 后，未发布分支只按已证实的旧边界重放子需求，已发布分支合并。仍混入父需求时报告并等待决定，不改写公开历史或强推。
+4. 本地同步与修改远端 PR base 分开。后者须由用户确认确切 PR 和新目标，再评估差异。服务不自动改目标、关闭错误 PR、revert 或 cherry-pick。目标不明、拓扑冲突或查询失败时保留现场。
