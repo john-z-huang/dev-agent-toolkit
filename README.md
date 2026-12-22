@@ -4,7 +4,7 @@
 
 [Dev Toolkits](https://github.com/john-z-huang/dev-toolkits) 是面向 Code Agent 的通用开发工具包。团队可以沿用现有工作流程，在不同项目中复用开发指南和工具。
 
-发行包 `dev-toolkits` 提供两个命令，共享 44 个工具的方法、参数和业务结果。[首次安装](INSTALL.md#首次安装)默认同时安装两个命令，也可[只安装本地 CLI 或 MCP Server](INSTALL.md#选择安装的命令)。
+发行包 `dev-toolkits` 提供两个命令，共享 45 个工具的方法、参数和业务结果。[首次安装](INSTALL.md#首次安装)默认同时安装两个命令，也可[只安装本地 CLI 或 MCP Server](INSTALL.md#选择安装的命令)。
 
 | 命令 | 用途 |
 |---|---|
@@ -19,7 +19,7 @@ MCP Server 发布八个可单独查阅或安装的 Skill。支持 [SEP-2640](htt
 
 | 独立 Skill | 何时选择 | 直接查阅 |
 |---|---|---|
-| [`local-cli-tools`](skills/local-cli-tools/SKILL.md) | 本地直接调用工具、向字段传递管道数据，按任务查阅 44 个方法的原文与参数。 | [命令与管道](skills/local-cli-tools/hooks/local-cli.md) |
+| [`local-cli-tools`](skills/local-cli-tools/SKILL.md) | 本地直接调用工具、向字段传递管道数据，按任务查阅 45 个方法的原文与参数。 | [命令与管道](skills/local-cli-tools/hooks/local-cli.md) |
 | [`local-mcp-tools`](skills/local-mcp-tools/SKILL.md) | 发现和调用本地 MCP 工具，管理 Dev Toolkits、Skill 和 MCP 的安装与更新。 | [install-skill](skills/local-mcp-tools/hooks/install-skill.md)、[install-tooling](skills/local-mcp-tools/hooks/install-tooling.md)、[updated-local-mcp](skills/local-mcp-tools/hooks/updated-local-mcp.md) |
 | [`git-repository-workflows`](skills/git-repository-workflows/SKILL.md) | 编写或审计提交命令，检查分支和暂存改动，分批提交，管理工作树并处理同步与冲突。 | [git-commit](skills/git-repository-workflows/hooks/git-commit.md)、[worktree](skills/git-repository-workflows/hooks/worktree.md) |
 | [`github-issues-and-pull-requests`](skills/github-issues-and-pull-requests/SKILL.md) | 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。 | [github-delivery](skills/github-issues-and-pull-requests/hooks/github-delivery.md) |

@@ -283,8 +283,12 @@ def stage_repository_paths(repo_path: str, paths: list[str]) -> StageResult:
         error = _validate_stage_path(root, rel)
         if error:
             return {"ok": False, "staged_paths": [], "error": error}
-    args = ["git", "add", "--", *(f":(literal){rel.as_posix()}" for rel in parsed)]
-    added = run_fixed(args, cwd=root)
+    # 大清单通过标准输入传递，保留逐路径的字面量匹配和一次性暂存。
+    added = run_fixed(
+        ["git", "add", "--pathspec-from-file=-", "--pathspec-file-nul"],
+        cwd=root,
+        input_text="".join(f":(literal){rel.as_posix()}\0" for rel in parsed),
+    )
     staged, read_error = _staged_path_names(root)
     expected = {rel.as_posix() for rel in parsed}
     actual = set(staged or [])

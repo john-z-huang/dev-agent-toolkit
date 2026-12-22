@@ -21,6 +21,15 @@
 
 - `repo_path`（string，必填）目标 Git 仓库的绝对根路径。
 
+## summarize_git_commit_range
+
+离线概览本地 Git 提交范围。commits 按拓扑从旧到新列出 base..head 的短提交号和主题，不返回正文或补丁。net 统计唯一合并基点到 head 的净改动，key_files 按增删行之和降序、同分按路径排序。重命名保留 previous_path，二进制文件行数为 null。不按文件数或提交数拒绝输入，每次 Git 输出最多 1048576 字节。只读，不联网、不调用模型、不读取未提交内容。仅 ok=true 时采用。空范围、浅仓库、歧义、超限或不可用时返回 error_code。短号仅供展示，不代替写操作要求的完整 OID。示例：{"repo_path":"/workspace/project","base":"1a2b3c4","head":"9d8e7f6"}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
+
+- `repo_path`（string，必填）本地 Git 仓库或工作树的绝对根路径。
+- `base`（string，必填）比较起点的完整提交号或可唯一识别的十六进制前缀，至少 7 位。
+- `head`（string，必填）范围末端的完整提交号或可唯一识别的十六进制前缀，至少 7 位。
+- `key_file_count`（integer / null，可选，默认 `10`）只影响关键文件展示数量，正整数，默认 10，传 null 显示全部净变更文件。
+
 ## stage_repository_paths
 
 仅将 paths 明列的普通仓库相对文件路径加入 Git index，适用于确认最终 diff 后的精确暂存。先检查 repo_path 与 paths，并确认用户授权；不会自动加入其他文件。paths 必须非空、唯一、无绝对路径或穿越路径；允许精确 tracked deletion。已有暂存内容会拒绝。仅当 ok=true 且 staged_paths 与请求完全一致时继续提交。会修改本地 index，需要明确用户授权和适用的宿主写入审批；不联网。示例：{"repo_path":"/workspace/repo","paths":["src/example.py"]}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
@@ -30,7 +39,7 @@
 
 ## commit_repository_changes
 
-仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。快照复核读取的暂存差异最多 1048576 字节、500 个文件，超限返回 commit_snapshot_unavailable。成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
+仅在用户授权 commit、已审阅暂存差异并通过检查后提交。传完整 message 和已审阅的 expected_snapshot 或 expected_paths。两者都传时均须匹配。提供 expected_snapshot 时，提交前重新比对草稿的分支、HEAD OID 和暂存指纹。快照变化时返回 commit_snapshot_changed。快照复核不限制文件数量，暂存差异最多 1048576 字节，超限返回 commit_snapshot_unavailable。成功需看 ok=true、committed=true 及回读的 commit_oid/message/paths/status。若 committed=true 但 ok=false，提交已发生而后续回读不全，先查仓库，不要重试。会运行 `git commit` 和正常 hooks（hooks 可能执行项目检查或其他副作用），可能创建提交；不绕过 hooks。固定 Git 操作本身不主动访问网络；仓库配置的 hooks 可能有额外效果。需用户授权与适用的宿主写入审批。示例：{"repo_path":"/workspace/repo","message":"docs: 更新合成说明","expected_paths":["README.md"]}。接口边界：本工具不调用 OpenAI、不读取宿主会话。
 
 - `repo_path`（string，必填）目标 Git 仓库的绝对根路径。
 - `message`（string，必填）完整提交信息，主题须通过既有本地规则；commit 会正常触发仓库 hooks。

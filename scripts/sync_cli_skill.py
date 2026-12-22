@@ -17,6 +17,7 @@ GROUPS = {
             "check_branch_names",
             "check_commit_message",
             "check_staged_changes",
+            "summarize_git_commit_range",
             "stage_repository_paths",
             "commit_repository_changes",
             "configure_project_hooks_path",

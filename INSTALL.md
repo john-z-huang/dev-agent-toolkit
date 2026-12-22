@@ -48,7 +48,7 @@
 
 ## 纯本地 CLI
 
-`dev-toolkits-cli` 从同一目录选择 44 个工具中的一个，直接调用 Python 实现。无需 MCP 握手、服务注册或 `mcp-client-cli`。各方法原有的联网、授权、写入和审核要求仍然适用。桥接方法 `call_updated_local_mcp` 本身仍按原约定访问新 MCP 进程。详见[按任务分组的工具与参数原文](skills/local-cli-tools/SKILL.md)。
+`dev-toolkits-cli` 从同一目录选择 45 个工具中的一个，直接调用 Python 实现。无需 MCP 握手、服务注册或 `mcp-client-cli`。各方法原有的联网、授权、写入和审核要求仍然适用。桥接方法 `call_updated_local_mcp` 本身仍按原约定访问新 MCP 进程。详见[按任务分组的工具与参数原文](skills/local-cli-tools/SKILL.md)。
 
 ```bash
 /bin/bash -s -- <<'BASH'
@@ -217,8 +217,10 @@ exec mcp-client-cli session close "$1"' _ 'SESSION_ID'
 
 ### 减少起草时的重复输入
 
+- 离线查看提交范围用 `summarize_git_commit_range`。传入绝对仓库根路径 `repo_path` 以及 `base`、`head` 的完整提交号或至少 7 位的唯一短号。`commits` 只列出短号和主题，`net` 从唯一合并基点统计到 `head`，不包含未提交内容。`key_files` 按增删行总数排序，默认显示前 10 项。`key_file_count` 传 `null` 显示全部，展示数量不影响总数。重命名只列一次，二进制文件的行数为 `null`。每次 Git 输出上限为 1 MiB。摘要不替代提交前的完整差异审阅或写操作要求的完整提交号。
+- Git 工具不按文件数量拒绝请求。工作树同步和恢复也不限制变基重放笔数。恢复记录和 Git 原生控制文件仍有独立的字节上限。
 - 提交信息用 `generate_git_commit_message`，默认只传仓库根路径 `repo_path`。在仓库根目录使用[单参数调用示例](skills/git-repository-workflows/hooks/git-commit.md)，复用已登记的环境配置。服务读取暂存差异，返回消息、路径列表和快照。已核对路径且需要精简返回时可加 `compact: true`，用文件数替代路径列表，标题和正文的生成规则不变。审阅后提交时传原始快照作为 `expected_snapshot` 并提供完整消息，仍需授权和检查。
-- Issue 或 PR 用 `generate_skill_content`，例如 `{"request":{"kind":"issue","facts":"空报表导出失败，预期返回空列表。"}}`。已有提交时再加 `request.changes`，含 `repo_path` 和完整提交 ID `base`、`head`。仅在允许发送相关摘录时使用。服务只读取本地提交，不读取未提交内容；历史不完整、范围为空或超限时不调用模型。最多 20 个提交，整个范围最多 500 个不同路径。每份 Git 差异和合并后的摘录各限 1 MiB（1,048,576 字节）。完整证据请求仍可用。
+- Issue 或 PR 用 `generate_skill_content`，例如 `{"request":{"kind":"issue","facts":"空报表导出失败，预期返回空列表。"}}`。已有提交时再加 `request.changes`，含 `repo_path` 和完整提交 ID `base`、`head`。仅在允许发送相关摘录时使用。服务只读取本地提交，不读取未提交内容；历史不完整、范围为空或超限时不调用模型。不限制提交笔数或文件数量。每份 Git 差异和合并后的摘录各限 1 MiB（1,048,576 字节）。完整证据请求仍可用。
 - 预计需要补证时直接用同一 CLI 会话的 `start_issue_pr_draft` 和 `revise_issue_pr_draft`。首轮 `draft` 可用短格式，补证只需会话和版本标识、新请求 ID 与增量 `facts`。短稿生成已报告缺口时跳过质量审查，不返回可采用稿。若补入新事实后仍缺证据，使用响应中的最新 `revision` 继续，只追加新事实。默认每轮至多一次生成和一次独立审查。仅显式设置 `repair_once: true` 时，首轮无事实缺口且质量审查未通过可再改写和审查一次。每个阶段仍独立进行出站审核，以上次数不含审核和底层传输重试。
 - 采用前核对 `adoptable` 和依据。可用 [草稿脚本](skills/github-issues-and-pull-requests/references/github.md#正文草稿) 的 `from-mcp` 从标准输入导入 CLI 结果，无需 Agent 重写标题和正文。文件须回读，发布仍需另行授权。
 

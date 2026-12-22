@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from mcp_server_tools.limits import MAX_FILES_PER_CALL, MAX_UPLOAD_BYTES
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
 
 from .process import run_fixed
 
@@ -104,8 +104,6 @@ def _parse_patch(patch: bytes) -> StagedDiff:
     sections = re.split(rb"(?m)^diff --git ", unified)[1:]
     if not separator or len(records) % 2 or len(records) // 2 != len(sections):
         raise StagedDiffError("staged_diff_unavailable")
-    if len(sections) > MAX_FILES_PER_CALL:
-        raise StagedDiffError("staged_diff_too_large")
 
     files = []
     for metadata, filename, section in zip(
@@ -152,57 +150,51 @@ async def read_staged_diff(root: str) -> StagedDiff:
 @dataclass(frozen=True)
 class CommitRange:
     merge_base: str
-    commits: list[tuple[str, list[StagedFile]]]
-    net: list[StagedFile]
+    commits: list[tuple[str, str]]
+
+
+async def read_range_files(root: str, before: str, after: str) -> list[StagedFile]:
+    patch = await _diff(root, before, after)
+    return _parse_patch(patch).files if patch else []
+
+
+async def _query(root: str, *args: str) -> list[str]:
+    return (
+        (await _read_git(root, "--no-replace-objects", *args))
+        .decode("ascii")
+        .splitlines()
+    )
+
+
+async def range_merge_base(root: str, base: str, head: str) -> str:
+    """只接受本地完整历史里的两个提交，拒绝不唯一的比较基点。"""
+    if await _query(root, "rev-parse", "--is-shallow-repository") != ["false"]:
+        raise StagedDiffError("git_history_incomplete")
+    if len(base) != len(head) or await _query(
+        root, "rev-parse", "--show-object-format"
+    ) != ["sha1" if len(base) == 40 else "sha256"]:
+        raise StagedDiffError("git_range_unavailable")
+    for oid in (base, head):
+        if await _query(root, "cat-file", "-t", oid) != ["commit"]:
+            raise StagedDiffError("git_range_unavailable")
+    bases = await _query(root, "merge-base", "--all", base, head)
+    if len(bases) != 1:
+        raise StagedDiffError("git_range_ambiguous")
+    return bases[0]
 
 
 async def read_commit_range(root: str, base: str, head: str) -> CommitRange:
-    """Read a complete, bounded local range. Callers supply validated full OIDs."""
-    # 历史提交和净差异会重复出现同一路径，整次调用只计一次。
-    seen_paths: set[str] = set()
-
-    async def query(*args: str) -> list[str]:
-        return (
-            (await _read_git(root, "--no-replace-objects", *args))
-            .decode("ascii")
-            .splitlines()
-        )
-
-    async def files(before: str, after: str) -> list[StagedFile]:
-        patch = await _diff(root, before, after)
-        changed = _parse_patch(patch).files if patch else []
-        seen_paths.update(file.path for file in changed)
-        if len(seen_paths) > MAX_FILES_PER_CALL:
-            raise StagedDiffError("git_range_too_large")
-        return changed
-
-    if await query("rev-parse", "--is-shallow-repository") != ["false"]:
-        raise StagedDiffError("git_history_incomplete")
-    if len(base) != len(head) or await query("rev-parse", "--show-object-format") != [
-        "sha1" if len(base) == 40 else "sha256"
-    ]:
-        raise StagedDiffError("git_range_unavailable")
-    for oid in (base, head):
-        if await query("cat-file", "-t", oid) != ["commit"]:
-            raise StagedDiffError("git_range_unavailable")
-    bases = await query("merge-base", "--all", base, head)
-    if len(bases) != 1:
-        raise StagedDiffError("git_range_ambiguous")
-    commits = await query(
-        "rev-list", "--parents", "--reverse", "--max-count=21", f"{base}..{head}"
+    """返回比较基点和每笔提交与其第一父提交的 OID。"""
+    merge_base = await range_merge_base(root, base, head)
+    commits = await _query(
+        root, "rev-list", "--parents", "--reverse", f"{base}..{head}"
     )
     if not commits:
         raise StagedDiffError("git_range_empty")
-    if len(commits) > 20:
-        raise StagedDiffError("git_range_too_large")
-    result: list[tuple[str, list[StagedFile]]] = []
+    result: list[tuple[str, str]] = []
     for record in commits:
         oid, *parents = record.split()
         if not parents:
             raise StagedDiffError("git_history_incomplete")
-        if len(commits) == 1 and parents[0] == bases[0]:
-            # Represent this single change only once, as the net patch.
-            continue
-        result.append((oid, await files(parents[0], oid)))
-    net = await files(bases[0], head)
-    return CommitRange(bases[0], result, net)
+        result.append((oid, parents[0]))
+    return CommitRange(merge_base, result)
