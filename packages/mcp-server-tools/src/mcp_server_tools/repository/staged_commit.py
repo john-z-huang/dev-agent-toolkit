@@ -11,9 +11,9 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .process import run_fixed
+from mcp_server_tools.limits import MAX_FILES_PER_CALL, MAX_UPLOAD_BYTES
 
-_MAX_DIFF_BYTES = 256 * 1024
+from .process import run_fixed
 
 
 class StagedDiffError(Exception):
@@ -81,7 +81,7 @@ async def _read_git(root: str, *args: str) -> bytes:
             try:
                 assert process.stdout is not None
                 try:
-                    await process.stdout.readexactly(_MAX_DIFF_BYTES + 1)
+                    await process.stdout.readexactly(MAX_UPLOAD_BYTES + 1)
                 except asyncio.IncompleteReadError as end:
                     if await process.wait() != 0:
                         raise StagedDiffError("staged_diff_unavailable") from None
@@ -104,7 +104,7 @@ def _parse_patch(patch: bytes) -> StagedDiff:
     sections = re.split(rb"(?m)^diff --git ", unified)[1:]
     if not separator or len(records) % 2 or len(records) // 2 != len(sections):
         raise StagedDiffError("staged_diff_unavailable")
-    if len(sections) > 99:
+    if len(sections) > MAX_FILES_PER_CALL:
         raise StagedDiffError("staged_diff_too_large")
 
     files = []
@@ -158,6 +158,8 @@ class CommitRange:
 
 async def read_commit_range(root: str, base: str, head: str) -> CommitRange:
     """Read a complete, bounded local range. Callers supply validated full OIDs."""
+    # 历史提交和净差异会重复出现同一路径，整次调用只计一次。
+    seen_paths: set[str] = set()
 
     async def query(*args: str) -> list[str]:
         return (
@@ -168,7 +170,11 @@ async def read_commit_range(root: str, base: str, head: str) -> CommitRange:
 
     async def files(before: str, after: str) -> list[StagedFile]:
         patch = await _diff(root, before, after)
-        return _parse_patch(patch).files if patch else []
+        changed = _parse_patch(patch).files if patch else []
+        seen_paths.update(file.path for file in changed)
+        if len(seen_paths) > MAX_FILES_PER_CALL:
+            raise StagedDiffError("git_range_too_large")
+        return changed
 
     if await query("rev-parse", "--is-shallow-repository") != ["false"]:
         raise StagedDiffError("git_history_incomplete")

@@ -7,12 +7,33 @@ from unittest.mock import AsyncMock, patch
 from mcp_server_tools.authoring import ai_workflow
 from mcp_server_tools.authoring.commit_content import generate_git_commit_message
 from mcp_server_tools.authoring.commit_evidence import staged_evidence
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
 from mcp_server_tools.openai import openai_client
+from mcp_server_tools.repository import staged_commit
 from mcp_server_tools.repository.staged_commit import read_staged_diff
 from packages.tests.commit_fixtures import CommitTestCase
 
 
 class CommitContentTests(CommitTestCase):
+    async def test_staged_patch_byte_limit_includes_git_headers(self):
+        self.assertEqual(MAX_UPLOAD_BYTES, 1_048_576)
+        root = self.staged_repository()
+        path = root / "staged.txt"
+        initial = await staged_commit._diff(str(root), "--cached")
+        # 固定行数与文件名，按实际 Git 头部长度补到精确边界。
+        data = b"x" * (MAX_UPLOAD_BYTES - len(initial)) + path.read_bytes()
+        path.write_bytes(data)
+        self.git(root, "add", "--", path.name)
+        self.assertEqual(
+            len(await staged_commit._diff(str(root), "--cached")), MAX_UPLOAD_BYTES
+        )
+        path.write_bytes(b"x" + data)
+        self.git(root, "add", "--", path.name)
+        with patch.object(openai_client, "parse_response") as parse:
+            result = await generate_git_commit_message(str(root))
+        self.assertEqual(result["error_code"], "staged_diff_too_large")
+        parse.assert_not_called()
+
     async def test_staged_generation_rejects_candidate_if_index_changes(self):
         root = self.repository()
         tracked = root / "staged.txt"
@@ -39,6 +60,8 @@ class CommitContentTests(CommitTestCase):
     async def test_staged_generation_compacts_for_nested_audit_and_keeps_all_paths(
         self,
     ):
+        # 独立压低测试预算以触发嵌套审核和采样回退。
+        self.enterContext(patch.object(openai_client, "MAX_REQUEST_BYTES", 32 * 1024))
         root = self.repository()
         for index in range(24):
             (root / f"change-{index:02}.txt").write_text(
@@ -77,6 +100,7 @@ class CommitContentTests(CommitTestCase):
             self.assertIn("@@ -0,0 +1,12 @@", item["content"])
 
     async def test_large_index_uses_file_excerpts_in_one_audited_request(self):
+        self.enterContext(patch.object(openai_client, "MAX_REQUEST_BYTES", 32 * 1024))
         root = self.repository()
         context = (
             "reconcile_document_changes_using_stable_paths_and_registered_configuration"

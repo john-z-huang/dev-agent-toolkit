@@ -594,9 +594,9 @@ class ContentGenerationTests(ContentGenerationTestCase):
             user_request="生成",
             evidence=[
                 EvidenceItem(
-                    reference_id=f"F{i}", content="x" * 12000, origin="user_provided"
+                    reference_id=f"F{i}", content="中" * 180000, origin="user_provided"
                 )
-                for i in range(5)
+                for i in range(2)
             ],
         )
         with patch.object(ai_workflow.openai_client, "parse_response") as parse:

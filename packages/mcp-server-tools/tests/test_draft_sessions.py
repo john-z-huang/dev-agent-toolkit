@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, patch
 
 from mcp_server_tools.authoring import ai_workflow as ai
 from mcp_server_tools.authoring import draft_sessions as d
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
 
 
 class DraftTests(unittest.IsolatedAsyncioTestCase):
@@ -179,8 +180,9 @@ class DraftTests(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_feedback_bounded_and_original_kind_unchanged(self):
+        self.start.draft.evidence[0].content = "中文" * 6000
         sid = (await self.store.start(self.start))["draft_session_id"]
-        self.store.sessions[sid].feedback = ["x" * 33000]
+        self.store.sessions[sid].feedback = ["x" * MAX_UPLOAD_BYTES]
         self.assertEqual(
             (await self.store.revise(self.revision(sid)))["error_code"],
             "request_too_large",
