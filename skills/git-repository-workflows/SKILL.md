@@ -6,6 +6,7 @@ description: 编写或审计 Git 提交命令，检查分支和暂存改动，�
 # Git 仓库操作
 
 - 编写、审计或执行提交命令先读[暂存与提交](hooks/git-commit.md)。使用纯 CLI 时同时读 `local-cli-tools` 的 `hooks/local-cli.md`。只要命令稿时不执行。
+- 宿主或审核 API 拒绝生成的提交文案时，按[重新起草](hooks/git-commit.md#重新起草)自动起草、审阅和校验新消息，无需重复请求已有授权。
 - 创建分支、同步基线、恢复冲突或移除工作树查[工作树](hooks/worktree.md)。[重写历史标题](references/rewrite-weather-commit-subjects.md)须单独授权。
 - 本地操作无需托管平台登录。只读检查不触发暂存、起草或提交。逐项核对暂存、提交和推送权限。推送或创建 PR 前按 `github-issues-and-pull-requests` 核对交付条件。
 
