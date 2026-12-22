@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def load_tests(loader, suite, pattern):
     for module in (
-        "packages/dev-toolkits-cli",
+        "packages/dev-toolkits",
         "packages/mcp-server-protocol-impl",
         "packages/mcp-server-register",
         "packages/mcp-server-tools",
