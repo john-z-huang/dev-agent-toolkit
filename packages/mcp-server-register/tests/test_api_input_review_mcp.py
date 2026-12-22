@@ -4,12 +4,47 @@ import unittest
 from io import StringIO
 from unittest.mock import patch
 
-from mcp_server_tools.openai import api_input_policy
+from jsonschema import Draft202012Validator
+from mcp_server_tools.limits import MAX_UPLOAD_BYTES
+from mcp_server_tools.openai import api_input_policy, api_input_review, openai_client
 from mcp import Client
 from .mcp_fixture import mcp
 
 
 class ApiInputReviewMcpTests(unittest.IsolatedAsyncioTestCase):
+    async def test_complete_review_json_counts_utf8_and_rejects_one_extra_byte(self):
+        purpose = "审核示例"
+        content = "资料\n" * 10000
+        payload = openai_client._policy_review_payload(
+            api_input_review._audit_input(purpose, content),
+            api_input_review._questions(),
+        )
+        overhead = len(openai_client._payload_text(payload).encode())
+        # 用单字节且无需转义的字符补足完整请求，保留真实的嵌套 JSON 开销。
+        content += " " * (MAX_UPLOAD_BYTES - overhead)
+        self.assertTrue(api_input_review.review_request_fits(purpose, content))
+        self.assertFalse(api_input_review.review_request_fits(purpose, content + "x"))
+        async with Client(mcp) as client:
+            tool = next(
+                t
+                for t in (await client.list_tools()).tools
+                if t.name == "check_api_input"
+            )
+            self.assertIn(str(MAX_UPLOAD_BYTES), tool.description)
+            with patch.object(openai_client, "_make_client") as make:
+                result = await client.call_tool(
+                    tool.name,
+                    {"request": {"purpose": purpose, "content": content + "x"}},
+                )
+            make.assert_not_called()
+            self.assertFalse(result.is_error, result.content)
+            self.assertEqual(result.content, [])
+            Draft202012Validator(tool.output_schema).validate(result.structured_content)
+            self.assertEqual(
+                result.structured_content["error_code"], "request_too_large"
+            )
+            self.assertFalse(result.structured_content["external_review_performed"])
+
     async def test_initialization_and_discovery_publish_default_network_permission(
         self,
     ):
