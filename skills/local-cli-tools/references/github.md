@@ -1,7 +1,5 @@
 # GitHub
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## audit_repository_state
 
 审计指定仓库的本地根路径、当前分支、status 行和 remote 名称，并尝试读取 GitHub 仓库身份/Fork/default branch；适合需要确认当前动作目标时使用。repo_path 必须是绝对仓库根目录。ok=true 只表示本地 `git status` 与 `git remote` 成功；GitHub 数据单独看 github/github_error，可能出现 ok=true 且 github=null、github_error 非空，不能据此声称 GitHub 已核验。remote URL 不返回。只读；会尝试联网 `gh repo view`，无写入。若其他只读查询未被 MCP/已授权 Connector 覆盖，可在当前仓库范围执行受限只读 CLI；先核实范围并遵循共享只读边界。此工具失败、认证/网络问题或状态异常不构成绕过门禁的理由。接口边界：本工具不调用 OpenAI、不读取宿主会话。

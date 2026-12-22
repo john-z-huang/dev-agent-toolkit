@@ -1,7 +1,5 @@
 # 检查与提交
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## check_branch_names
 
 检查显式分支名，或在未给 branch_names 时读取 repo_path 当前分支；适合准备创建、重命名分支或提交时验证命名规则。不能据此推断分支已存在、已推送或适合合并。repo_path 必须为目标仓库绝对根目录；同时提供 branch_names 与 repo_path 时只检查所列名字。逐项看 checks[].passed/errors；本地结果字段 local_passed=true 才表示本地硬规则通过。通过后还会联网调用 Decisions，结果可能有 decision/ai_status/error_code，顶层 passed 是本地与 AI 合并结果。只读 Git；本地失败会跳过 API，不改分支。最小示例：{"branch_names":["feat/synthetic"]}。Decisions 固定使用 gpt-6-luna，不传推理强度。每次外发的完整 JSON（含自动审核请求）按 UTF-8 最多 1048576 字节。每次请求读取非空 OPENAI_API_KEY 和 OPENAI_BASE_URL，缺失即停止。工具参数不可覆盖配置；用 Client CLI 的 server info 查看初始化指令中的 OpenAI 请求配置。api_timeout 表示内部重试耗尽，禁止自动重试整工具。不读取宿主会话。

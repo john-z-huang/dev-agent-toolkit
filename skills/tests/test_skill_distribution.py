@@ -90,6 +90,30 @@ class SkillDistributionTests(unittest.TestCase):
                 name,
             )
 
+    def test_sync_replaces_only_the_shared_section(self):
+        from scripts.sync_skill_contracts import generated_files, split_contract
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            entry = root / "example/SKILL.md"
+            entry.parent.mkdir()
+            source = root / "_shared/contract.md"
+            source.parent.mkdir()
+            intro = "# 示例\n\n## 适用条件说明\n\n保留手写内容。"
+            entry.write_text(intro)
+            for body in ("初版", "修订", "修订"):
+                contract = f"## 适用条件\n\n{body}\n"
+                source.write_text(contract)
+                data = dict(generated_files(root))[entry]
+                self.assertEqual(data.decode(), f"{intro}\n\n{contract}")
+                self.assertEqual(
+                    split_contract(data.decode()), (intro + "\n", contract)
+                )
+                entry.write_bytes(data)
+            source.write_text("## 未知标题\n")
+            with self.assertRaises(ValueError):
+                list(generated_files(root))
+
     def test_common_contracts_and_independent_hooks(self):
         generate = run_path(str(ROOT / "scripts/sync_skill_contracts.py"))[
             "generated_files"
@@ -116,6 +140,8 @@ class SkillDistributionTests(unittest.TestCase):
         self.assertEqual(CATALOG.keys(), domains.keys())
         for skill, hooks in domains.items():
             entry = CATALOG[skill]["SKILL.md"].read_text()
+            self.assertEqual(entry.count("\n## 适用条件\n"), 1, skill)
+            self.assertNotIn("<!--", entry, skill)
             self.assertIn("所有适用 Hook", entry)
             self.assertIn("只重查受影响条件", entry)
             self.assertIn("条件缺失、拒绝、审核失败", entry)
@@ -140,6 +166,7 @@ class SkillDistributionTests(unittest.TestCase):
             relative = f"references/{path.name}"
             self.assertIn(f"({relative})", entry)
             self.assertEqual(files[relative].read_bytes(), expected, path)
+            self.assertNotIn(b"<!--", expected, path)
             for section in expected.decode().split("\n## ")[1:]:
                 name, body = section.split("\n", 1)
                 self.assertNotIn(name, sections)

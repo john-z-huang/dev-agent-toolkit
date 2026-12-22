@@ -1,7 +1,5 @@
 # 运行环境和桥接
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## get_mcp_server_build_info
 
 无参数，快速返回当前处理此请求的 MCP 进程在启动时读取的 server_version 和 git_commit。git_commit 为构建源码 HEAD 的完整 Git hash；构建时无可核实记录则为 null。server_version 为安装包版本；缺少包元数据时为 null。运行中重装不会改变当前进程的结果。安装更新后通过 Client CLI 的单次调用或新会话核对。只读、离线，查询时不运行 Git、不读工作区或会话、不写文件。示例：{}。

@@ -1,7 +1,5 @@
 # 同步基线
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## audit_worktree_base_sync
 
 只读审计准确 worktree 的 HEAD、branch、base commit、merge-base、ahead/behind、dirty、操作中、detached 与锁定状态；适用于开始同步前核对本地快照。base_ref 仅接受本地 refs/heads、refs/remotes 下的准确 ref、未带前缀的本地分支名或完整 commit OID，不接受任意 revision 表达式；不会 fetch。remote 省略/null 时不联网且 publication_status=unknown；指定已配置 remote 名称时仅 live 查询当前分支的同名远端 ref，网络/认证失败为 ok=false、status=unknown，不能推断为 unpublished。ok=true 表示审计成功；status 为 up_to_date（base 已是 head 祖先）、fast_forwardable、diverged、blocked 或 unknown。ahead_by/behind_by 始终按 HEAD 相对 base 统计。只读本地 Git；remote 非空时 live 查询最多等待120秒并在 network_accessed 标明联网，不调用 OpenAI，也不读取宿主会话。示例：{"repo_path":"/workspace/repo-feature","base_ref":"refs/remotes/origin/main","remote":"origin"}。接口边界：本工具不调用 OpenAI、不读取宿主会话。恢复审计另返回 recovery_context（status 为 none/managed_in_progress/unmanaged/needs_review）与 current_state_fingerprint。只有 managed_in_progress 提供可调用恢复工具的 operation_id、kind、current_head_oid 及指纹；none 无操作，unmanaged 未由本服务记录，needs_review 需人工核查。顶层 blocked 可因原生冲突操作存在而成立，与 recovery_context 是否可恢复独立；传恢复工具的是 recovery_context.current_head_oid。指纹为有界内容快照，任何解决、暂存或元数据变化后必须重新审计；记录或复杂状态拒绝不构成删除/采用记录的授权。工作树同步与恢复不限制文件数量或重放提交笔数。恢复记录最多 256 KiB，单个 Git 原生文件最多 1 MiB，索引最多 16 MiB，单个相关工作文件最多 8 MiB，工作文件合计最多 32 MiB。

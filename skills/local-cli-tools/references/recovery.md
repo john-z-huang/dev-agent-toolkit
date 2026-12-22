@@ -1,7 +1,5 @@
 # 恢复操作
 
-<!-- 由 scripts/sync_cli_skill.py 按工具与参数原文生成。 -->
-
 ## continue_repository_merge
 
 对本服务启动并记录在当前 worktree gitdir 的简单 merge 执行一次原生 continue。要求由 audit_worktree_base_sync 提供 managed_in_progress recovery_context 和新 fingerprint；调用方先核实当前目录、UUID、HEAD、冲突解决内容。无记录、篡改、跨 worktree、锁、复杂 todo 或旧快照拒绝。continue 要求冲突已解决并暂存；拒绝未合并、未暂存及无关暂存内容。此工具离线；执行本地 Git 写操作，需要用户授权与适用的宿主写入审批；保留正常 hooks，不自动 stage/edit/skip/reset/stash/push，不调用 OpenAI，也不读取宿主会话。成功必须核实分支历史、操作结束及受保护内容并清理记录；needs_review=true 时检查现场，不循环重试。action_started=true 表示 Git 已启动，失败不能假定无副作用；记录清理失败或回读不确定会保留记录。仅受管理简单 merge 或 merge-backend pick-only rebase；exec/edit/reset/merge todo、autostash/updateRefs、混合或无记录操作均拒绝。工作树同步与恢复不限制文件数量或重放提交笔数。恢复记录最多 256 KiB，单个 Git 原生文件最多 1 MiB，索引最多 16 MiB，单个相关工作文件最多 8 MiB，工作文件合计最多 32 MiB。超限时拒绝操作，忽略与恢复无关的已忽略依赖目录。成功清理当前worktree gitdir记录；失败保留现场，记录和指纹本身不授予写入权限。成功仅 ok=true/completed=true；非零 continue 返回 still_in_progress 与刷新上下文，needs_review=true。合成调用：{"repo_path":"/workspace/topic","operation_id":"11111111-1111-4111-8111-111111111111","expected_current_head_oid":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expected_state_fingerprint":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}

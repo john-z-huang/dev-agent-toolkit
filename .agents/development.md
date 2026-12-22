@@ -37,7 +37,7 @@ BASH
 
 ## 修改 Skill
 
-- 单项指令写在 `skills/<名称>/SKILL.md` 的生成标记之前，配套内容放在同目录的 `hooks/` 或 `references/`。
+- 单项指令写在 `skills/<名称>/SKILL.md` 的 `## 适用条件` 标题之前，配套内容放在同目录的 `hooks/` 或 `references/`。
 - 公共条件、恢复和交付规则只改 [skills/_shared/](../skills/_shared/)。运行下列命令，将源文件、生成的入口尾部和两个公共 Hook 一起提交。
 
 ```bash
