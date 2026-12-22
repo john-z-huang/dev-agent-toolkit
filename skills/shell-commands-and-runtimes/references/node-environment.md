@@ -1,24 +1,24 @@
-# Node.js 代码格式化与静态检查
+# Node.js 格式化与静态检查
 
-适用于 Node.js 管理的 JavaScript 和 TypeScript 项目。先核对目标包的 `package.json`、包管理器、锁文件及 Node.js 版本约束。workspace 项目同时核对成员归属，从项目规定的根目录或成员目录执行命令。沿用现有脚本、配置和锁定策略。
+## 确认项目
 
-## 开发指令与命令
+1. 核对 `package.json`、workspace 成员、模块类型、Node.js 版本、包管理器和锁文件。沿用项目的运行目录、脚本和锁定策略。
+2. 使用项目 Prettier 处理格式，ESLint 检查规则，TypeScript 另跑类型检查。记录运行范围和命令，检查失败先核对版本与开发依赖。
 
-在项目开发指令中记录运行目录、检查范围和命令。Prettier 负责写入格式及只读格式检查，ESLint 负责静态规则检查。TypeScript 项目同时记录类型检查命令。Code Agent 必须调用项目配置的 Prettier 命令处理缩进、空白、折行、引号等纯格式变更。禁止用 Edit、补丁或其他编辑工具手工调整格式。命令无法运行时，先核对运行时和项目开发依赖，仍无法运行则报告阻塞。
+## 配置开发工具
 
-下列示例从使用 npm 的项目根目录运行。使用 pnpm、Yarn 或其他包管理器时，用该项目自己的依赖安装、脚本执行和锁文件更新方式。示例采用 ESLint 10 的 flat config，要求 Node.js 20.19+（20.x）、22.13+（22.x）或 24+。已有项目应按其 Node.js 和插件版本选择兼容的工具与配置。 [ESLint 运行时要求](https://eslint.org/docs/latest/use/getting-started#prerequisites) · [typescript-eslint 版本要求](https://typescript-eslint.io/users/dependency-versions/)
-
-### 开发依赖与脚本
-
-将所需工具声明为项目开发依赖，更新项目锁文件。npm 项目可运行以下命令，第三条用于需要引入 TypeScript 编译器和 ESLint 集成的项目。已有兼容的 TypeScript 版本时保留现有版本，只补齐缺失的依赖。
+已有配置时只补缺项。以下为 npm 项目示例，先核实 [ESLint 运行时](https://eslint.org/docs/latest/use/getting-started#prerequisites)和 [typescript-eslint 兼容性](https://typescript-eslint.io/users/dependency-versions/)。ESLint 10 示例适用于 Node.js 20.19+（20.x）、22.13+（22.x）或 24+。
 
 ```bash
-/bin/bash -c 'npm install --save-dev eslint@10 @eslint/js@10 globals eslint-config-prettier'
-/bin/bash -c 'npm install --save-dev --save-exact prettier@3'
-/bin/bash -c 'npm install --save-dev typescript@5.9 typescript-eslint@8'
+/bin/bash -s -- <<'BASH'
+# 在已获准配置的 npm 项目中添加开发依赖并更新锁文件
+set -e
+npm install --save-dev eslint@10 @eslint/js@10 globals eslint-config-prettier
+npm install --save-dev --save-exact prettier@3
+BASH
 ```
 
-合并以下字段到 `package.json` 的 `scripts`，保留已有脚本。
+TypeScript 项目按需补充兼容的 `typescript` 与 `typescript-eslint`，保留已有编译器版本。将下列脚本合并到 `package.json`。单一配置的 TypeScript 项目可加 `"typecheck": "tsc --noEmit --project tsconfig.json"`，项目引用和框架沿用现有入口。
 
 ```json
 {
@@ -30,46 +30,12 @@
 }
 ```
 
-对于使用单个 `tsconfig.json` 的 TypeScript 项目，可在 `scripts` 中添加 `"typecheck": "tsc --noEmit --project tsconfig.json"`。使用项目引用、框架或既有类型检查入口时，沿用对应的命令和配置。 [TypeScript `noEmit`](https://www.typescriptlang.org/tsconfig/noEmit.html)
+### ESLint
 
-```bash
-/bin/bash -c 'npm run format'
-/bin/bash -c 'npm run format:check'
-/bin/bash -c 'npm run lint'
-```
-
-TypeScript 项目另运行 `/bin/bash -c 'npm run typecheck'`。`format` 写入项目内 Prettier 支持且未忽略的文件，其余脚本检查并通过退出状态报告结果。只格式化指定文件时，可在已经同步本地依赖的 npm 项目中直接传入路径，避免给带 `.` 的脚本继续追加参数。
-
-```bash
-/bin/bash -c 'npm exec -- prettier --write -- "$@"' _ 'src/path with spaces.ts'
-```
-
-### `eslint.config.mjs`（JavaScript）
-
-纯 JavaScript 项目使用以下配置。示例覆盖 Node.js 源码，`.js` 按 ES module 处理，`.cjs` 按 CommonJS 处理。如果项目将 `.js` 用作 CommonJS，增加匹配相应 `.js` 文件的 `sourceType: "commonjs"` 配置。浏览器、测试和框架的全局变量或解析规则按文件范围配置。
+以下为 `eslint.config.mjs` 混合项目示例。纯 JavaScript 项目移除 `typescript-eslint` 导入、TypeScript 规则块以及首组文件中的 TypeScript 后缀。`.js` 默认按模块处理，CommonJS 项目按文件指定 `sourceType`。浏览器、框架和测试环境分别设置全局变量。将 `eslint-config-prettier` 放在规则之后。
 
 ```javascript
-import js from "@eslint/js";
-import prettier from "eslint-config-prettier/flat";
-import { defineConfig, globalIgnores } from "eslint/config";
-import globals from "globals";
-
-export default defineConfig(
-  globalIgnores(["**/dist/", "**/build/", "**/coverage/"]),
-  {
-    files: ["**/*.{js,mjs,cjs}"],
-    extends: [js.configs.recommended],
-    languageOptions: { globals: globals.nodeBuiltin },
-  },
-  prettier,
-);
-```
-
-### `eslint.config.mjs`（TypeScript 与混合项目）
-
-使用下面的配置替代纯 JavaScript 示例。TypeScript 的规则只应用于 TypeScript 文件，JavaScript 仍使用 ESLint 推荐规则。两个示例都把 `eslint-config-prettier` 放在规则之后，停用与 Prettier 冲突的 ESLint 规则。 [ESLint 配置](https://eslint.org/docs/latest/use/configure/configuration-files) · [typescript-eslint 配置](https://typescript-eslint.io/getting-started/) · [eslint-config-prettier](https://github.com/prettier/eslint-config-prettier)
-
-```javascript
+// 按文件类型配置规则，最后关闭与格式化冲突的检查
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier/flat";
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -91,26 +57,28 @@ export default defineConfig(
 );
 ```
 
-### `.prettierrc.json` 与 `.prettierignore`
+### Prettier
 
-JavaScript 和 TypeScript 项目均可使用以下 `.prettierrc.json`。项目已有 `package.json` 的 `prettier` 字段或独立配置时，在现有位置维护格式选项。配置值沿用项目约定。 [Prettier 配置](https://prettier.io/docs/configuration)
+在已有配置或 `.prettierrc.json` 中沿用项目风格。在 `.prettierignore` 排除构建产物、覆盖率和锁文件，ESLint 忽略项独立维护。参见 [Prettier 配置](https://prettier.io/docs/configuration)。
 
-```json
-{
-  "printWidth": 88,
-  "singleQuote": false,
-  "trailingComma": "all"
-}
+## 运行检查
+
+`format` 会写入所有未忽略的匹配文件。仅改指定文件时直接向已安装的 Prettier 传路径，不向已有 `.` 的脚本追加参数。
+
+```bash
+/bin/bash -s -- 'src/path with spaces.ts' <<'BASH'
+# 将示例路径替换为本次允许格式化的文件
+npm exec -- prettier --write -- "$@"
+BASH
 ```
 
-在 `.prettierignore` 中按实际情况排除生成产物和锁文件。ESLint 的生成目录排除由其自身配置管理。 [Prettier 忽略规则](https://prettier.io/docs/ignore/)
-
-```text
-dist/
-build/
-coverage/
-package-lock.json
-pnpm-lock.yaml
-yarn.lock
-bun.lock
+```bash
+/bin/bash -s -- <<'BASH'
+# 使用项目脚本只检查格式与规则
+set -e
+npm run format:check
+npm run lint
+BASH
 ```
+
+TypeScript 项目还要运行已核实的类型检查脚本。

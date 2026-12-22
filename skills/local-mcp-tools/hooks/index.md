@@ -1,12 +1,9 @@
-# 本地工具参考
+# 按任务查阅
 
-调用方法见[入口](../SKILL.md)。按需查阅[命令行补充边界](../references/cli-fallback.md)、[只读查询](../references/read-only-queries.md)或[自动化脚本](../references/automation-index.md)。
+- 调用方法见[入口](../SKILL.md)。工具无法覆盖需求时，查[补充条件](../references/cli-fallback.md)、[只读查询](../references/read-only-queries.md)和[兼容脚本](../references/automation-index.md)。
 
 ## 安装与更新
 
-| 目标 | 合同 |
-|---|---|
-| 构建 sdist/wheel 或安装、重装项目工具包 | [项目工具](install-tooling.md) |
-| 安装或更新已安装的 Skill 快照 | [Skill](install-skill.md) |
-| 登记已安装的本地服务到 MCP Client | [项目工具](install-tooling.md#登记本地服务) |
-| 验证已更新的服务 | [版本和 Schema](updated-local-mcp.md) |
+- [构建、安装工具](install-tooling.md)和[登记服务](install-tooling.md#登记本地服务)
+- [更新本地 Skill](install-skill.md)和[排查安装问题](../references/installation.md)
+- [验证服务版本与 Schema](updated-local-mcp.md)
