@@ -5,7 +5,7 @@ description: 用 dev-toolkits-cli 直接调用本地工具，按方法组合参�
 
 # 用本地 CLI 调用工具
 
-先读[命令与管道](hooks/local-cli.md)。下表按组收录方法和参数原文，已知方法名可直接查同名标题。原文中的 MCP 连接步骤仅适用于 MCP 入口。
+直接调用、管道传参或使用会话前先读[命令与管道](hooks/local-cli.md)。下表按组收录方法和参数原文，已知方法名可直接查同名标题。原文中的 MCP 连接步骤仅适用于 MCP 入口。
 
 | 任务 | 方法参考 |
 |---|---|
@@ -18,7 +18,7 @@ description: 用 dev-toolkits-cli 直接调用本地工具，按方法组合参�
 | 修订、补证、回读或关闭草稿 | [进程内草稿](references/drafts.md) |
 | 版本、环境变量、MCP 桥接 | [环境与桥接](references/environment.md) |
 
-编写、审计或执行提交命令时同时读 `git-repository-workflows` 的 `hooks/git-commit.md`。离线任务只选当前参数下不联网的方法。`call_updated_local_mcp` 会尝试启动新的 MCP 进程。
+编写、审计或执行提交命令时同时读 `git-repository-workflows` 的 `hooks/git-commit.md`。离线任务只选当前参数下不联网的方法。仅明确需要桥接时使用 `call_updated_local_mcp`，它会尝试启动新的 MCP 进程。
 
 ## 适用条件
 
