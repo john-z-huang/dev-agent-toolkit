@@ -2,12 +2,13 @@
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import unittest
+
+from scripts.tests.bash_runtimes import bash_pair
 
 
 GUARDS = (
@@ -29,8 +30,7 @@ DIGEST = "2" * 64
 )
 class CommitReviewTests(unittest.TestCase):
     def check_bash(self, body, *args, success=True):
-        modern = os.environ.get("BASH_MODERN", "bash")
-        legacy = os.environ.get("BASH32", "/bin/bash")
+        modern, legacy = bash_pair((4, 0))
         compatible = GUARDS.with_name("commit-review_compatible.sh")
         baseline = None
         for shell, library in (

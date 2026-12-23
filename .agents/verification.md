@@ -59,7 +59,18 @@ BASH
 
 ### 双版本 Bash 验证
 
-测试读取 `BASH_MODERN` 和 `BASH32` 指定的解释器，默认分别为 `bash` 和 `/bin/bash`。先用各自的 `--version` 核实实际版本。若默认解释器相同，只能验证两份脚本在当前版本的行为。要验证兼容性，请将这两个环境变量分别设为 Bash 4.4 以上和真实 Bash 3.2 的绝对路径，再运行上述测试。修改时先维护原名现代版，再同步同目录的 `_compatible` 版。
+在仓库根目录直接运行以下命令。macOS 默认 zsh 和 Bash 都可用，无需设置环境变量或切换登录 Shell。
+
+```sh
+# 验证助手、子脚本和 Git 审阅库
+uv run --project packages --managed-python --locked -- python -m unittest -v scripts.tests.test_bash_pairs skills.tests.test_commit_review
+```
+
+测试[自动探测解释器](../scripts/tests/bash_runtimes.py)，按实际版本选择 Bash 3.2 和现代 Bash（助手及子脚本 ≥ 4.4，审阅库 ≥ 4.0）。依次检查 PATH 中的 `bash`、`/bin/bash`、macOS 下 Homebrew 的常用位置（Apple Silicon 的 `/opt/homebrew` 和 Intel 的 `/usr/local`，均检查 `bin/bash` 与 `opt/bash/bin/bash`），以及 PATH 中的 `bash3.2`、`bash32`。
+
+缺少某个版本时，测试会告警并使用现有 Bash 运行可用用例。此时不能认定跨版本验证通过。仅有系统 Bash 3.2 的 Mac 需要另备现代 Bash 才能完成对照。非标准安装可选用 `BASH_MODERN` 或 `BASH32` 指定路径，指定版本不符时测试报错。
+
+修改时先维护原名现代版，再同步同目录的 `_compatible` 版。
 
 ## OpenAI 官方 API 冒烟测试
 
