@@ -5,7 +5,7 @@ description: 编写或审计 Git 提交命令，检查分支和暂存改动，�
 
 # Git 仓库操作
 
-- 编写、审计或执行提交命令先读[暂存与提交](hooks/git-commit.md)。使用纯 CLI 时同时读 `local-cli-tools` 的 `hooks/local-cli.md`。只要命令稿时不执行。
+- 编写、审计或执行提交命令先读[暂存与提交](hooks/git-commit.md)。使用纯 CLI 时同时读 `local-cli-tools` 的 `hooks/local-cli.md`。只要命令稿时不执行。需委派给不能读文件的代理时，随任务提供适用指令原文和必要仓库事实，不给参考答案。
 - 宿主或审核 API 拒绝生成的提交文案时，按[重新起草](hooks/git-commit.md#重新起草)自动起草、审阅和校验新消息，无需重复请求已有授权。
 - 创建分支、同步基线、恢复冲突或移除工作树查[工作树](hooks/worktree.md)。[重写历史标题](references/rewrite-weather-commit-subjects.md)须单独授权。
 - 本地操作无需托管平台登录。只读检查不触发暂存、起草或提交。逐项核对暂存、提交和推送权限。推送或创建 PR 前按 `github-issues-and-pull-requests` 核对交付条件。
@@ -14,9 +14,11 @@ description: 编写或审计 Git 提交命令，检查分支和暂存改动，�
 
 按动作和资源状态组合所有适用 Hook，核对进入、执行、离开与重新进入条件。区分未查、不适用和通过。状态变化后只重查受影响条件。读取指引不授予操作权限。
 
+同一可信来源、相同适用范围的共享 Hook 按入口声明去重。标识相同只读首个命中项下的一份，分别核验各项结果。不要为去重逐份读文件或重算摘要。标识缺失、不同或有本地改动迹象时分别核实，保留必要的来源校验。共享标识为 `completion.md=021f29d788a98970`、`recovery.md=b936a4840f6df603`。
+
 ## 项目 MCP 调用
 
-遵守指定入口。直接调用或传管道数据按 `local-cli-tools` 使用 `dev-toolkits-cli`。通过 MCP 时按 `local-mcp-tools` 使用 `mcp-client-cli`。复用有效描述，未知工具查 `tools/list`，缺参数查 `tools/schema`。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
+内联示例按目标环境选 Bash，本机优先可用的 Homebrew Bash，缺少时调整路径和语法。遵守指定入口。直接调用按 `local-cli-tools` 使用 `dev-toolkits-cli`，通过本地 MCP 按 `local-mcp-tools` 使用 `mcp-client-cli`。两者均可用管道，传参方式不决定入口。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
 
 ## 宿主审批兼容
 

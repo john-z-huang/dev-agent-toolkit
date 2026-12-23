@@ -5,7 +5,7 @@ description: 用 dev-toolkits-cli 直接调用本地工具，按方法组合参�
 
 # 用本地 CLI 调用工具
 
-先读[命令与管道](hooks/local-cli.md)。下表按组收录方法和参数原文，已知方法名可直接查同名标题。原文中的 MCP 连接步骤仅适用于 MCP 入口。
+直接调用、管道传参或使用会话前先读[命令与管道](hooks/local-cli.md)。下表按组收录方法和参数原文，已知方法名可直接查同名标题。原文中的 MCP 连接步骤仅适用于 MCP 入口。
 
 | 任务 | 方法参考 |
 |---|---|
@@ -18,15 +18,17 @@ description: 用 dev-toolkits-cli 直接调用本地工具，按方法组合参�
 | 修订、补证、回读或关闭草稿 | [进程内草稿](references/drafts.md) |
 | 版本、环境变量、MCP 桥接 | [环境与桥接](references/environment.md) |
 
-编写、审计或执行提交命令时同时读 `git-repository-workflows` 的 `hooks/git-commit.md`。离线任务只选当前参数下不联网的方法。`call_updated_local_mcp` 会尝试启动新的 MCP 进程。
+编写、审计或执行提交命令时同时读 `git-repository-workflows` 的 `hooks/git-commit.md`。离线任务只选当前参数下不联网的方法。仅明确需要桥接时使用 `call_updated_local_mcp`，它会尝试启动新的 MCP 进程。
 
 ## 适用条件
 
 按动作和资源状态组合所有适用 Hook，核对进入、执行、离开与重新进入条件。区分未查、不适用和通过。状态变化后只重查受影响条件。读取指引不授予操作权限。
 
+同一可信来源、相同适用范围的共享 Hook 按入口声明去重。标识相同只读首个命中项下的一份，分别核验各项结果。不要为去重逐份读文件或重算摘要。标识缺失、不同或有本地改动迹象时分别核实，保留必要的来源校验。共享标识为 `completion.md=021f29d788a98970`、`recovery.md=b936a4840f6df603`。
+
 ## 项目 MCP 调用
 
-遵守指定入口。直接调用或传管道数据按 `local-cli-tools` 使用 `dev-toolkits-cli`。通过 MCP 时按 `local-mcp-tools` 使用 `mcp-client-cli`。复用有效描述，未知工具查 `tools/list`，缺参数查 `tools/schema`。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
+内联示例按目标环境选 Bash，本机优先可用的 Homebrew Bash，缺少时调整路径和语法。遵守指定入口。直接调用按 `local-cli-tools` 使用 `dev-toolkits-cli`，通过本地 MCP 按 `local-mcp-tools` 使用 `mcp-client-cli`。两者均可用管道，传参方式不决定入口。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
 
 ## 宿主审批兼容
 

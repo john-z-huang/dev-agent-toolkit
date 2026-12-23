@@ -1,6 +1,6 @@
 [project]
 name = "dev-toolkits"
-version = "0.6.1"
+version = "0.6.2"
 description = "Dev Toolkits local CLI and MCP stdio server"
 requires-python = ">=3.11"
 dependencies = [

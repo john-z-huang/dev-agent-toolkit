@@ -232,7 +232,7 @@ wheels = [
 
 [[package]]
 name = "dev-toolkits"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "dev-toolkits" }
 dependencies = [
     { name = "anyio" },
@@ -508,7 +508,7 @@ wheels = [
 
 [[package]]
 name = "mcp-server-protocol-impl"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "mcp-server-protocol-impl" }
 dependencies = [
     { name = "mcp" },
@@ -527,7 +527,7 @@ requires-dist = [
 
 [[package]]
 name = "mcp-server-register"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "mcp-server-register" }
 dependencies = [
     { name = "mcp-server-protocol-impl" },
@@ -542,7 +542,7 @@ requires-dist = [
 
 [[package]]
 name = "mcp-server-tools"
-version = "0.6.1"
+version = "0.6.2"
 source = { editable = "mcp-server-tools" }
 dependencies = [
     { name = "anyio" },

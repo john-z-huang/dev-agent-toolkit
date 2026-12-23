@@ -1,21 +1,23 @@
 ---
 name: github-issues-and-pull-requests
-description: 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。
+description: 核实 GitHub 账号和仓库，起草和多轮修订 Issue 与 PR，管理推送、合并及清理。
 ---
 
 # GitHub 交付
 
 1. 访问 GitHub 前按[交付条件](hooks/github-delivery.md)核实身份、仓库和授权。
-2. 创建或修改 Issue、PR 时按[正文草稿](references/github.md#正文草稿)校验标题与正文。涉及本地提交或外发时另查 Git 和输入审核指引。
+2. 多轮起草或修订时查[Issue 与 PR 草稿](references/draft-sessions.md)。创建或修改 Issue、PR 时按[正文草稿](references/github.md#正文草稿)校验标题与正文。涉及本地提交或外发时另查 Git 和输入审核指引。
 3. 若脚本来自 MCP 资源，先核实来源、摘要、内容、本地依赖及执行授权。缺少必要校验时暂停发布。
 
 ## 适用条件
 
 按动作和资源状态组合所有适用 Hook，核对进入、执行、离开与重新进入条件。区分未查、不适用和通过。状态变化后只重查受影响条件。读取指引不授予操作权限。
 
+同一可信来源、相同适用范围的共享 Hook 按入口声明去重。标识相同只读首个命中项下的一份，分别核验各项结果。不要为去重逐份读文件或重算摘要。标识缺失、不同或有本地改动迹象时分别核实，保留必要的来源校验。共享标识为 `completion.md=021f29d788a98970`、`recovery.md=b936a4840f6df603`。
+
 ## 项目 MCP 调用
 
-遵守指定入口。直接调用或传管道数据按 `local-cli-tools` 使用 `dev-toolkits-cli`。通过 MCP 时按 `local-mcp-tools` 使用 `mcp-client-cli`。复用有效描述，未知工具查 `tools/list`，缺参数查 `tools/schema`。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
+内联示例按目标环境选 Bash，本机优先可用的 Homebrew Bash，缺少时调整路径和语法。遵守指定入口。直接调用按 `local-cli-tools` 使用 `dev-toolkits-cli`，通过本地 MCP 按 `local-mcp-tools` 使用 `mcp-client-cli`。两者均可用管道，传参方式不决定入口。相对链接从当前资源解析，去掉锚点，仅访问同一服务本 Skill 清单内的 URI 并核对摘要。
 
 ## 宿主审批兼容
 

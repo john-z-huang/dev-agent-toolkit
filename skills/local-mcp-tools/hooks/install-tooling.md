@@ -11,7 +11,7 @@
 1. 在 [Dev Toolkits](https://github.com/john-z-huang/dev-toolkits) 根目录核对 `packages/dev-toolkits/pyproject.toml`。需要新包时构建，检查 `dist/dev_toolkits-<版本>.tar.gz` 和 `dist/dev_toolkits-<版本>-py3-none-any.whl`。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 构建同时包含两个命令的源码包和 wheel
 /bin/bash ./dev-toolkits-helper mcp build
 BASH
@@ -28,7 +28,7 @@ BASH
 3. 替换下例的模式。默认用当前版本 wheel，指定文件时依次传模式、uv 选项和加引号的原始 wheel 路径。确认归属后重装同版本可加 `--force`。单选需本机 Python 3.11 以上，保留 `dist/.install/<命令名>/` 副本供 uv 使用，原始 wheel 不变。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 以双入口为例，确认所选范围后才执行安装
 /bin/bash ./dev-toolkits-helper mcp install --both
 BASH
@@ -39,7 +39,7 @@ BASH
 已有客户端先检查注册表。获准首次安装时运行下例，用 `--help` 验证。源码构建见[独立客户端说明](https://github.com/john-z-huang/mcp-client-cli#安装)。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 从独立仓库安装 MCP 客户端到 uv 工具环境
 uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git
 BASH

@@ -63,6 +63,7 @@ async def check_snapshot(test, server, source=SOURCE, files=None):
             for entry in source.glob("*/SKILL.md")
         }
         test.assertIn("skill://project-versioning/SKILL.md", expected)
+        test.assertIn("skill://code-lint-format/SKILL.md", expected)
         test.assertIn("skill://local-cli-tools/SKILL.md", expected)
         test.assertIn("skill://session-history/SKILL.md", expected)
         test.assertCountEqual([s["uri"] for s in skills], expected)

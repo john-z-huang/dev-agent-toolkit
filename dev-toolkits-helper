@@ -26,8 +26,8 @@ Skill（从源码管理，无须安装 MCP Server）
   skills install [--dry-run]        安装子 Skill，直接覆盖默认位置的旧版单体目录，不备份
   skills update [--dry-run]         更新已有安装
   skills show                       查看安装状态
-  --name NAME | --all               默认只操作 local-mcp-tools，--all 选择全部
-  --target PATH                     单个 Skill 的完整目标路径，不生成父级导航
+  --name NAME | --all               默认全部，--name 仅选择一项
+  --target PATH                     单项目标目录，省略 --name 时为 local-mcp-tools
 HELP
     fi
     printf '\n在命令组或动作后加 --help 查看对应选项。\n'

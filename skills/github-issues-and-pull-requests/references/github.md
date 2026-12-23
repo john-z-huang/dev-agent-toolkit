@@ -2,9 +2,9 @@
 
 ## 多账号核验
 
-1. 从仓库根目录和对应 remote 核实 `HOST/OWNER/REPO`，Fork 分别核实源与目标。先用 `gh auth status --active` 查本机账号，再核实所有者或目标仓库的 `viewerPermission`。公开可读不能证明可写。
-2. 核实环境凭据和工具实际使用的身份。独立凭据的 MCP 或 Connector 单独核对。本机切换不改变其他连接。
-3. 当前账号不适用时，用 `gh auth status --hostname HOST --no-refresh` 查候选。获准后用 `gh auth switch --hostname HOST --user LOGIN` 切换，再查活动账号和权限。
+1. 按用户指定的 URL 或仓库全名核实 `HOST/OWNER/REPO`。涉及本地仓库时核对根目录和 remote，Fork 分别核实源与目标。
+2. 宿主连接器或独立凭据的 MCP 以对应连接身份为准。先核对账号与目标，只读查询用成功回执验证读取权限。写入前另核实所有者或目标仓库的 `viewerPermission` 等权限依据。公开可读不能证明可写。本机切换不改变其他连接。
+3. 仅直接使用 gh 或依赖 gh 的工具先运行 `gh auth status --active`，核实环境凭据、实际账号及目标仓库权限。当前账号不适用时，用 `gh auth status --hostname HOST --no-refresh` 查候选。获准后用 `gh auth switch --hostname HOST --user LOGIN` 切换，再查活动账号和权限。
 4. 身份无法确认时暂停。区分网络、认证、权限与工具缺失。只有已核实所有候选均无权限时才按权限不足请用户介入。禁止索取或输出令牌。
 
 使用已授权的工具或 Connector，禁止浏览器和浏览器自动化。补查时显式指定仓库。REST 显式 GET，GraphQL 仅用已核实的 query。保护规则、首次配置 upstream 或账号修复等能力缺口按[补充规则](../SKILL.md#项目-mcp-调用)处理。修改另核授权并回读，查询失败不能视为没有规则。
@@ -16,6 +16,8 @@
 
 ## 正文草稿
 
+需要连续补证或反馈时按[多轮修订](draft-sessions.md)保留会话。已用 `save` 导出标题和正文时跳过创建、导入，直接按下方步骤 3 至 5 审阅和校验，显式指定 `--title-file`。
+
 1. 选[Issue 模板](../assets/issue.md)或[PR 模板](../assets/pr.md)，优先遵守用户格式。默认中文，明确要求其他语言时使用对应模板。自定义结构传 `output_format`，创建与检查沿用同一 `--template` 和 `--title-file`。
 2. 核实[草稿脚本](../scripts/github_draft.py)和 Python 3。使用指定目录或独立临时目录，父目录须存在。用 `create` 创建正文和同目录的 `.title.txt`，不覆盖文件。已有 MCP 候选时跳过创建，把核实后的 MCP Client 成功 JSON 原样传给 `from-mcp` 的标准输入，其余参数同 `create`。
 3. 核对 `quality_status`、`adoptable`、事实、章节和缺口。未导入的候选分别写入 `candidate.title` 和 `candidate.content` 对应的两个文件。默认 PR 的“关联 Issue”节单独写一行 `Closes #123`，也可用列表项。
@@ -25,14 +27,14 @@
 示例使用已核实的默认脚本路径和解释器。创建后先填写两个文件，再单独执行检查。PR 把两处 `issue` 和文件名改为 `pr` 和 `pr.md`。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 在任务目录独占创建标题和正文模板
 python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" create issue ./issue.md
 BASH
 ```
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 填写两个文件后校验定稿
 python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" check issue ./issue.md
 BASH

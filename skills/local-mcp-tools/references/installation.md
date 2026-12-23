@@ -6,7 +6,7 @@
 2. 找不到 Python 时，按 `scripts/skills.sh` 的条件检查本机解释器。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 查找本地可用解释器，不下载新版本
 uv python find --system --no-python-downloads '>=3.11'
 BASH

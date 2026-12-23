@@ -15,6 +15,8 @@
 
 ### 检查与提交顺序
 
+按需查[离线预检、CLI 与 MCP 提交示例](../references/commit-examples.md)。首次可能联网的操作（含分支检查、起草和消息检查）前核实入口及外发授权。
+
 所有入口按下表检查。纯 CLI 使用审阅库时按中列接收回执。分支、暂存和完整消息检查均要求顶层 `passed=true`。每次外发和提交前复核同一分支、HEAD 和暂存指纹。
 
 | 方法 | 审阅函数 | 必须核对 |
@@ -46,7 +48,7 @@
 
 使用已审计清单并需起草时，按 `local-cli-tools/hooks/local-cli.md` 传参。复用[只读审阅库](../scripts/commit-review.sh)，不重写其 Git、摘要、授权或 jq 检查。库不调用工具，命令稿须明确编排上表六次调用。
 
-1. 核实 Bash 3.2、Git、jq、shasum、less 和 CLI。开头启用 `set -euo pipefail`，直接 source 经核实的 `"$HOME/.agents/skills/dev-agent-toolkit/git-repository-workflows/scripts/commit-review.sh"`。缺可信副本时停止，不执行远端文本。逐步分行加中文注释，禁止逻辑链和分号串接。
+1. 核实所选 Bash（审阅库最低 3.2）、Git、jq、shasum、less 和 CLI。开头启用 `set -euo pipefail`，直接 source 经核实的 `"$HOME/.agents/skills/dev-agent-toolkit/git-repository-workflows/scripts/commit-review.sh"`。缺可信副本时停止，不执行远端文本。逐步分行加中文注释，禁止逻辑链和分号串接。
 2. 只接受一个批次参数，先查个数再查名称。清单和摘要各定义一次。批次对象含 `repo`、`base`、`files`。路径只含 ASCII 字母、数字、点、下划线、斜线和连字符，映射到 SHA-256，已跟踪删除用 `-`。
 3. 分支只选同仓库批次顺序。`dirname` 结果单独赋值后再拼文件名，禁止命令替换嵌入函数实参。共用一次 `review_start`，依次传清单路径、独立审阅的 SHA-256、预期分支、当前批次、**同仓库全部有序批次名**（含当前，单批也重复传）。确认检查和暂存授权后使用 `CR_REPO` 和 `CR_PATHS`。
 4. 每次调用单独赋值，下一行用唯一的带引号原始 JSON 参数调用对应审阅函数。函数必须在当前 Shell 顶层独立运行，禁止放进管道、命令替换、条件或子 Shell。`review_draft` 只展示一次候选，设置 `CR_MESSAGE` 和 `CR_PAYLOAD`。

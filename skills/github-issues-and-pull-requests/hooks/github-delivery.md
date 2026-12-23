@@ -6,7 +6,7 @@
 
 ## 执行条件
 
-1. 调用 gh、MCP 或 Connector 前先按[多账号核验](../references/github.md#多账号核验)运行 `gh auth status --active`，确认目标主机、仓库和实际权限。真实 Fork 查[维护基线](../references/fork-maintenance.md)。
+1. 先读[多账号核验](../references/github.md#多账号核验)，按实际入口核实账号、目标仓库与权限。宿主连接器直连只核对该连接，不调用本机 gh 或本地 MCP。真实 Fork 查[维护基线](../references/fork-maintenance.md)。
 2. 按[草稿流程](../references/github.md#正文草稿)分别校验并回读标题与正文。只发布定稿。交付已有改动须核对[全部提交和净差异](../references/github.md#提交证据)。
 3. 用户明确要求推送时，默认包括补建缺失的[开放 Issue](../references/github.md#issue)及创建[关联 PR](../references/github.md#推送与-pr)，不包括关闭或合并。用户另有限定时遵守限定，缺必需条件时说明缺口，不擅自补建。
 4. 识别[堆叠 PR](../references/stacked-pr.md)的实际目标。[合并与清理](../references/merge-cleanup.md)分别要求明确授权。保留 Git 原生校验，配置钩子或重写历史另需授权。
