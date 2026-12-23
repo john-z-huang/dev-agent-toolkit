@@ -4,11 +4,14 @@ if (( BASH_VERSINFO[0] < 3 || (BASH_VERSINFO[0] == 3 && BASH_VERSINFO[1] < 2) ))
     printf '%s\n' '需要 Bash 3.2 或更新版本。' >&2
     exit 2
 fi
-# 从脚本位置定位仓库，避免 CDPATH 影响目录或输出。
 set -eu
-location=$(dirname -- "${BASH_SOURCE[0]}")
-scripts=$(CDPATH= cd -P -- "$location" && pwd -P)
+
+# 直接拆分脚本路径，避免 dirname 的命令替换吞掉目录名末尾的换行。
+entry=${BASH_SOURCE[0]}
+[[ $entry == */* ]] || entry=./$entry
+location=${entry%/*}/
+scripts=$(CDPATH= cd -P -- "$location" && printf '%s/' "$PWD")
 
 # 固定工作区与产物目录，完整转交 uv 构建选项。
-root=${scripts%/*}
+root=${scripts%/*/}
 exec uv build --managed-python "$root/packages/dev-toolkits" --out-dir "$root/dist" "$@"

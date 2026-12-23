@@ -16,7 +16,7 @@ class BashPairTests(unittest.TestCase):
     def test_isolated_scripts_preserve_arguments_and_do_not_retry(self):
         with tempfile.TemporaryDirectory(prefix="Bash pairs ") as tmp:
             root = Path(tmp)
-            checkout = root / "source tree"
+            checkout = root / "source tree\n"
             scripts = checkout / "scripts"
             scripts.mkdir(parents=True)
             # 记录每次转发，失败时不可换版重试或重新执行安装。
@@ -49,6 +49,25 @@ class BashPairTests(unittest.TestCase):
                     23,
                     ["tool", "install", "--managed-python", *options, "a b.whl"],
                 ),
+                (
+                    ["mcp", "install", "a.whl"],
+                    23,
+                    ["tool", "install", "--managed-python", "a.whl"],
+                ),
+                (
+                    ["mcp", "install", "--", "--help", "--both", "a.whl"],
+                    23,
+                    [
+                        "tool",
+                        "install",
+                        "--managed-python",
+                        "--",
+                        "--help",
+                        "--both",
+                        "a.whl",
+                    ],
+                ),
+                (["mcp", "install", "--help"], 0, []),
                 (["mcp", "install", "--cli-only", "--both"], 2, []),
                 (
                     ["mcp", "install"],

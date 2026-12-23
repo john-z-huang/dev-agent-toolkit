@@ -61,7 +61,9 @@ _cr_plan() {
         return 1
     fi
     shift 3
-    printf '%s' "$raw" | jq -ec --arg selected "$selected" --args '
+    printf '%s' "$raw" | jq -esc --arg selected "$selected" --args '
+        # 一份清单只允许一个 JSON 对象，避免多份结果拼接成同一审阅状态。
+        select(length == 1 and (.[0] | type == "object")) | .[0] |
         # 使用调用方提供的批次次序。目标集合只用于暂存，前后集合用于核对工作树。
         $ARGS.positional as $order | .[$selected] as $s |
         ($order | index($selected)) as $i |
@@ -140,7 +142,8 @@ _cr_before() {
     _cr_tree "$_CR_BEFORE"
     oid=$_CR_HEAD
     # 一次取出逆序的紧凑 JSON，先检查 jq 成功，再逐批核实父提交。
-    prior=$(_cr_value '.prior | reverse | map(tojson) | join("\n")')
+    # 空历史应成功且无输出，因此不用 jq -e。
+    prior=$(printf '%s\n' "$_CR_PLAN" | jq -c '.prior | reverse[]')
     if [[ -n $prior ]]; then
         mapfile -t batches <<< "$prior"
         for files in "${batches[@]}"; do

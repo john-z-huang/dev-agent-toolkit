@@ -1,8 +1,8 @@
 """Offline tests of the Git Skill's read-only review functions."""
 
-import os
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -99,6 +99,16 @@ printf '%s\n' "$plan"
                 "b",
                 success=False,
             )
+
+    def test_manifest_requires_one_json_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            document = json.dumps(
+                {"a": {"repo": "/one", "base": HEAD, "files": {"a": DIGEST}}}
+            )
+            path.write_text(document + "\n" + document + "\n")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.check_bash('_cr_plan "$@"', path, digest, "a", "a", success=False)
 
     def test_start_checks_prior_commit_and_rechecks_after_confirmation(self):
         body = r"""
