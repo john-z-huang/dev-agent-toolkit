@@ -2,12 +2,14 @@
 
 ## 首次安装
 
+内联示例采用本机 Homebrew Bash。其他环境请按实测版本调整路径和语法；已有脚本按其解释器约定运行。
+
 准备 Git、Bash 和 [uv](https://docs.astral.sh/uv/)。项目要求 Python 3.11 或更新版本。构建和安装工具时由 uv 管理 Python。只安装一个命令或管理本地 Skill 时，uv 还需能在本机找到符合要求的 Python。
 
 已有源码时跳过克隆。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 将项目克隆到当前目录下的 dev-toolkits 文件夹
 git clone https://github.com/john-z-huang/dev-toolkits.git
 BASH
@@ -22,7 +24,7 @@ BASH
 1. 首次安装或更新源码后构建发行包。已有所需的原始 wheel 时跳到第 2 步。
 
    ```bash
-   /bin/bash -s -- <<'BASH'
+   /opt/homebrew/bin/bash -s -- <<'BASH'
    # 在 dist/ 下生成源码包和包含两个命令的 wheel
    /bin/bash ./dev-toolkits-helper mcp build
    BASH
@@ -39,7 +41,7 @@ BASH
    将示例中的 `--both` 换成所选模式。默认使用 `dist/` 中当前项目版本的 wheel，指定其他 wheel 时将路径放在所有选项之后。重装同版本时保留所选模式并加 `--force`。
 
    ```bash
-   /bin/bash -s -- <<'BASH'
+   /opt/homebrew/bin/bash -s -- <<'BASH'
    # 把所选命令安装到 uv 的 dev-toolkits 工具环境
    /bin/bash ./dev-toolkits-helper mcp install --both
    BASH
@@ -48,7 +50,7 @@ BASH
 3. 核对 `dev-toolkits` 下的版本和命令路径，再用所选命令的 `--version` 验证安装。
 
    ```bash
-   /bin/bash -s -- <<'BASH'
+   /opt/homebrew/bin/bash -s -- <<'BASH'
    # 检查实际安装的命令及其归属
    uv tool list --show-paths
    BASH
@@ -67,7 +69,7 @@ BASH
 1. 安装客户端。
 
    ```bash
-   /bin/bash -s -- <<'BASH'
+   /opt/homebrew/bin/bash -s -- <<'BASH'
    # 在独立的 uv 工具环境中安装客户端
    uv tool install --managed-python git+https://github.com/john-z-huang/mcp-client-cli.git
    BASH
@@ -76,7 +78,7 @@ BASH
 2. 用服务端路径连接，无需登记。确认 `result.serverInfo.name` 为 `dev-toolkits-mcp-server-cli`，再[调用工具](README.md#mcp-客户端)。
 
    ```bash
-   /bin/bash -s -- <<'BASH'
+   /opt/homebrew/bin/bash -s -- <<'BASH'
    # 找不到服务端时停止，避免连接到其他程序
    set -e
    server=$(command -v dev-toolkits-mcp-server-cli)
@@ -91,7 +93,7 @@ BASH
 以本地 CLI 指引为例，先查询资源清单。
 
 ```bash
-/bin/bash -s -- '{"uri":"skill://local-cli-tools/SKILL.md"}' <<'BASH'
+/opt/homebrew/bin/bash -s -- '{"uri":"skill://local-cli-tools/SKILL.md"}' <<'BASH'
 # 先查询指定 Skill 的清单
 set -e
 server=$(command -v dev-toolkits-mcp-server-cli)
@@ -102,7 +104,7 @@ BASH
 确认入口 URI 在清单中，再读取正文并按[查阅指南](docs/skills.md#通过-mcp-读取)核对字节数和摘要。
 
 ```bash
-/bin/bash -s -- '{"uri":"skill://local-cli-tools/SKILL.md"}' <<'BASH'
+/opt/homebrew/bin/bash -s -- '{"uri":"skill://local-cli-tools/SKILL.md"}' <<'BASH'
 # 只读取清单中已确认的入口
 set -e
 server=$(command -v dev-toolkits-mcp-server-cli)
@@ -112,27 +114,28 @@ BASH
 
 ## 独立安装 Skill
 
-本地 Skill 与服务端内置快照分别更新。以下以 `local-cli-tools` 为例。安装全部时，把每一步的 `--name local-cli-tools` 换成 `--all`。
+本地 Skill 与服务端内置快照分别更新。未传选择参数时，`install`、`update`、`show` 默认选择全部 Skill（等效 `--all`），结果位于 `skills` 数组。旧调用方如需维持单项范围及单对象回执，每一步加 `--name local-mcp-tools`。仅获准操作单项时必须明确指定名称。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 只预览安装范围，不写入目标目录
-/bin/bash ./dev-toolkits-helper skills install --name local-cli-tools --dry-run
+/bin/bash ./dev-toolkits-helper skills install --dry-run
 BASH
 ```
 
 核对目标。若预览显示 `replace_directory`，安装将直接替换整个旧目录且不留备份，先保存需要保留的改动。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 安装预览中选定的 Skill，成功后检查版本和路径
 set -e
-/bin/bash ./dev-toolkits-helper skills install --name local-cli-tools
-/bin/bash ./dev-toolkits-helper skills show --name local-cli-tools
+/bin/bash ./dev-toolkits-helper skills install
+/bin/bash ./dev-toolkits-helper skills show
 BASH
 ```
 
-- 自定义路径时，每一步都用 `--target` 指定仓库外单个 Skill 的完整目录，不能与 `--all` 合用。
+- 部分安装升级时先用 `skills show --all` 核对。已安装的受管项逐项用 `skills update --name <名称>`，缺失项获准后用 `skills install --name <名称>`，均先加 `--dry-run`。全量写入先预检所有目标，逐目录发布，中断后核实已写入项。
+- 单传 `--target` 仍只操作 `local-mcp-tools`。自定义路径时，每一步都用 `--target` 指定仓库外单个 Skill 的完整目录，不能与 `--all` 合用。
 - 已安装的 Skill 按[本地查阅指南](docs/skills.md#从本地文件读取)更新。遇到错误时，按[安装排查](skills/local-mcp-tools/references/installation.md)检查目标状态。
 
 ## 配置 OpenAI 工具

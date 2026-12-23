@@ -6,6 +6,8 @@
 
 ## 调用工具
 
+内联示例采用本机 Homebrew Bash。其他环境请按实测版本调整路径和语法；已有脚本按其解释器约定运行。
+
 在 Git 仓库根目录选择一种方式查询工作树。以下示例只读取本地仓库，无需配置 OpenAI。
 
 ### 纯本地 CLI
@@ -13,7 +15,7 @@
 用 `list` 查看工具，用 `schema <工具名>` 查参数，再用 `call` 执行。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 把当前仓库的绝对路径作为文本参数传入
 dev-toolkits-cli call list_repository_worktrees --arg "repo_path=$PWD"
 BASH
@@ -26,7 +28,7 @@ BASH
 先[配置 MCP Client CLI 并核实服务](INSTALL.md#配置-mcp-客户端)。用 `tools/list` 查看工具，或用 `tools/schema` 查参数。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 使用已核实的服务端路径，避免同名登记指向其他安装
 set -e
 server=$(command -v dev-toolkits-mcp-server-cli)

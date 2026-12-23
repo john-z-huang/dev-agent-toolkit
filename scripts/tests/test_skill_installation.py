@@ -218,6 +218,47 @@ class SkillInstallationTests(unittest.TestCase):
             )
             self.assertEqual(sibling.read_text(), "local edit")
 
+    def test_default_selection_and_explicit_single_target(self):
+        self.bundle_patch.stop()
+        with patch.object(Path, "home", return_value=self.root):
+
+            def select(action, target=None, name=None, preview=False):
+                return service.manage_selection(
+                    action, target, name=name, all_skills=False, dry_run=preview
+                )
+
+            preview = select("install", preview=True)
+            self.assertEqual(
+                [item["skill"] for item in preview["skills"]], list(service.SKILL_NAMES)
+            )
+            self.assertFalse((self.root / ".agents").exists())
+            for action in ("install", "show", "update"):
+                items = select(action)["skills"]
+                self.assertEqual(
+                    [item["skill"] for item in items], list(service.SKILL_NAMES)
+                )
+            self.assertEqual(
+                select("show", name="code-lint-format")["skill"], "code-lint-format"
+            )
+            self.assertEqual(
+                select("install", str(self.target))["skill"], service.SKILL
+            )
+
+    def test_partial_install_never_overwrites_or_fills_missing_by_default(self):
+        self.bundle_patch.stop()
+        with patch.object(Path, "home", return_value=self.root):
+            root = self.root / ".agents/skills/dev-agent-toolkit"
+            service.manage_selection(
+                "install", None, name=service.SKILL, all_skills=False, dry_run=False
+            )
+            before = service._snapshot(root)
+            for action in ("install", "update"):
+                with self.assertRaisesRegex(service.SkillError, "show --all"):
+                    service.manage_selection(
+                        action, None, name=None, all_skills=False, dry_run=False
+                    )
+                self.assertEqual(before, service._snapshot(root))
+
     def test_all_preflights_every_target_before_install(self):
         self.bundle_patch.stop()
         with patch.object(Path, "home", return_value=self.root):

@@ -540,6 +540,8 @@ def manage_selection(
 ) -> dict:
     if all_skills and target is not None:
         raise SkillError("--target 只适用于单个 Skill，不能与 --all 合用")
+    # 指定目录仍为旧版单项接口，省略所有选择参数才走全量预检和发布。
+    all_skills = all_skills or (name is None and target is None)
     names = SKILL_NAMES if all_skills else (name or SKILL,)
 
     def run(preview: bool) -> list[dict]:
@@ -554,6 +556,8 @@ def manage_selection(
                 detail = (
                     f"。已写入 {', '.join(done)}，用 show --all 核对" if done else ""
                 )
+                if all_skills and not done and action != "show":
+                    detail = "。部分安装请先用 show --all 核实，按名称对缺项执行 install --name，对受管项执行 update --name"
                 raise SkillError(f"{selected}: {error}{detail}") from None
         return results
 
@@ -581,15 +585,15 @@ def main() -> int:
             epilog=f"默认目录 ~/.agents/skills/{TOOLKIT}/<name>/，父级 SKILL.md 仅提供导航。",
         )
         selection = command.add_mutually_exclusive_group()
+        selection.add_argument("--name", choices=SKILL_NAMES, help="只选择指定 Skill")
         selection.add_argument(
-            "--name", choices=SKILL_NAMES, help=f"选择一个 Skill，默认 {SKILL}"
-        )
-        selection.add_argument(
-            "--all", action="store_true", help="显式选择全部 Skill，按目录分别发布"
+            "--all",
+            action="store_true",
+            help="全部 Skill（未指定名称和目录时默认），按目录分别发布",
         )
         command.add_argument(
             "--target",
-            help="单个 Skill 的完整目标目录，不生成父级导航",
+            help="单项完整目标目录，不生成父级导航，省略 --name 时为 local-mcp-tools",
         )
         if action != "show":
             command.add_argument(

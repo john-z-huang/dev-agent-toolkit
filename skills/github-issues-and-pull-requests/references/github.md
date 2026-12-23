@@ -27,14 +27,14 @@
 示例使用已核实的默认脚本路径和解释器。创建后先填写两个文件，再单独执行检查。PR 把两处 `issue` 和文件名改为 `pr` 和 `pr.md`。
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 在任务目录独占创建标题和正文模板
 python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" create issue ./issue.md
 BASH
 ```
 
 ```bash
-/bin/bash -s -- <<'BASH'
+/opt/homebrew/bin/bash -s -- <<'BASH'
 # 填写两个文件后校验定稿
 python3 "$HOME/.agents/skills/dev-agent-toolkit/github-issues-and-pull-requests/scripts/github_draft.py" check issue ./issue.md
 BASH
