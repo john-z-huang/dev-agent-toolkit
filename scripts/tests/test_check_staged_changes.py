@@ -41,6 +41,16 @@ class CheckStagedChangesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("空白检查", result.stderr)
 
+    def test_empty_or_missing_executable_is_a_command_error(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+            for command in ("", "''", "./missing-executable"):
+                with self.subTest(command=command):
+                    result = run_checker(repo, "--test-command", command)
+                    self.assertEqual(result.returncode, 2)
+                    self.assertNotIn("Traceback", result.stderr)
+
     def test_runs_optional_test_command(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)

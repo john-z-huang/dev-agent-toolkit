@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import importlib.util
+import io
+import subprocess
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 SCRIPT = Path(__file__).parents[1] / "check-pr-policy.py"
@@ -15,6 +18,27 @@ SPEC.loader.exec_module(MODULE)
 
 
 class CheckPrPolicyTests(unittest.TestCase):
+    def test_unavailable_gh_does_not_disclose_command_output(self):
+        for error in (
+            FileNotFoundError("private"),
+            subprocess.TimeoutExpired("private", 60),
+        ):
+            with patch.object(subprocess, "run", side_effect=error):
+                stderr = io.StringIO()
+                self.assertIsNone(
+                    MODULE.run_gh_json("repos/example", error_stream=stderr)
+                )
+                self.assertNotIn("private", stderr.getvalue())
+
+    def test_invalid_pr_fields_fail_requested_checks(self):
+        errors = MODULE.validate_pr(
+            {"state": "open", "base": None, "head": [], "body": 1},
+            issue_number=1,
+            expected_base="main",
+            expected_head="feature",
+        )
+        self.assertEqual(len(errors), 3)
+
     def test_recognizes_issue_closing_keywords(self) -> None:
         self.assertTrue(MODULE.has_issue_closing_reference("Closes #7", 7))
         self.assertTrue(MODULE.has_issue_closing_reference("fixes #7", 7))

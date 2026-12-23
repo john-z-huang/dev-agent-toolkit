@@ -31,14 +31,21 @@ ISSUE_REFERENCE_TEMPLATE = (
 )
 
 
+def _run_gh(*args: str, error_stream) -> subprocess.CompletedProcess[str] | None:
+    try:
+        return subprocess.run(
+            ["gh", *args], capture_output=True, text=True, timeout=60, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        print("错误: 无法执行 gh 或读取结果，请检查安装、认证和网络", file=error_stream)
+        return None
+
+
 def run_gh_json(endpoint: str, *, error_stream=sys.stderr) -> dict[str, Any] | None:
     """调用 gh REST API；错误信息不回显命令输出，避免意外泄露敏感信息。"""
-    result = subprocess.run(
-        ["gh", "api", endpoint],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = _run_gh("api", endpoint, error_stream=error_stream)
+    if result is None:
+        return None
     if result.returncode != 0:
         print(f"错误: gh API 请求失败（退出码 {result.returncode}）", file=error_stream)
         return None
@@ -56,12 +63,17 @@ def run_gh_json(endpoint: str, *, error_stream=sys.stderr) -> dict[str, Any] | N
 
 def resolve_repo(*, error_stream=sys.stderr) -> str | None:
     """从当前 Git 仓库上下文解析 owner/repo。"""
-    result = subprocess.run(
-        ["gh", "repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"],
-        capture_output=True,
-        text=True,
-        check=False,
+    result = _run_gh(
+        "repo",
+        "view",
+        "--json",
+        "nameWithOwner",
+        "--jq",
+        ".nameWithOwner",
+        error_stream=error_stream,
     )
+    if result is None:
+        return None
     if result.returncode != 0 or not result.stdout.strip():
         print(
             "错误: 无法从当前目录确定 GitHub 仓库，请显式传入 --repo", file=error_stream
@@ -98,15 +110,17 @@ def validate_pr(
     if pr.get("state") != "open":
         errors.append(f"PR 当前不是开放状态: {pr.get('state', '未知')}")
 
-    base = pr.get("base", {}).get("ref")
-    head = pr.get("head", {}).get("ref")
-    if expected_base and base != expected_base:
-        errors.append(f"PR base 不符合预期: 实际为 {base!r}，预期为 {expected_base!r}")
-    if expected_head and head != expected_head:
-        errors.append(f"PR head 不符合预期: 实际为 {head!r}，预期为 {expected_head!r}")
+    for side, expected in (("base", expected_base), ("head", expected_head)):
+        branch = pr.get(side)
+        actual = branch.get("ref") if isinstance(branch, dict) else None
+        if expected and actual != expected:
+            errors.append(
+                f"PR {side} 不符合预期: 实际为 {actual!r}，预期为 {expected!r}"
+            )
 
-    if issue_number is not None and not has_issue_closing_reference(
-        pr.get("body") or "", issue_number
+    body = pr.get("body")
+    if issue_number is not None and (
+        not isinstance(body, str) or not has_issue_closing_reference(body, issue_number)
     ):
         errors.append(f"PR 描述未关联 Closes/Fixes/Resolves #{issue_number}")
 

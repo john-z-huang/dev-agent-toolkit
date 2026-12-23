@@ -16,7 +16,9 @@ import stat
 import sys
 import tempfile
 import tomllib
+from collections.abc import Callable
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path, PurePosixPath
 from runpy import run_path
 from urllib.parse import unquote, urlsplit
@@ -296,6 +298,10 @@ def _lock(target: Path):
     # 不删除锁文件，防止第三个进程锁住不同 inode。
 
 
+Bundle = tuple[dict, dict[str, bytes]]
+BundleLoader = Callable[[Path, str], Bundle]
+
+
 def manage_skill(
     action: str,
     raw_target: str | None = None,
@@ -303,10 +309,20 @@ def manage_skill(
     name: str = SKILL,
     dry_run: bool = False,
     source_root: Path = ROOT,
+    _load_bundle: BundleLoader | None = None,
 ) -> dict:
+    if action not in {"install", "update", "show"}:
+        raise SkillError("未知 Skill 操作")
+    if name not in SKILL_NAMES:
+        raise SkillError("未知 Skill 名称")
+    load_bundle = _load_bundle or _checkout_bundle
     try:
         return _manage_skill(
-            action, raw_target, name=name, dry_run=dry_run, source_root=source_root
+            action,
+            raw_target,
+            name=name,
+            dry_run=dry_run,
+            bundle=load_bundle(source_root, name),
         )
     except OSError:
         raise SkillError(
@@ -449,13 +465,9 @@ def _publish_skill(
 
 
 def _manage_skill(
-    action: str, raw_target: str | None, *, name: str, dry_run: bool, source_root: Path
+    action: str, raw_target: str | None, *, name: str, dry_run: bool, bundle: Bundle
 ) -> dict:
-    if action not in {"install", "update", "show"}:
-        raise SkillError("未知 Skill 操作")
-    if name not in SKILL_NAMES:
-        raise SkillError("未知 Skill 名称")
-    manifest, payload = _checkout_bundle(source_root, name)
+    manifest, payload = bundle
     target = _target(raw_target, name)
     result = {
         "ok": True,
@@ -542,12 +554,21 @@ def manage_selection(
     all_skills = all_skills or (name is None and target is None)
     names = SKILL_NAMES if all_skills else (name or SKILL,)
 
+    # 仅在本次调用内复用预检通过的源文件。目标状态仍在发布前和锁内重新读取。
+    load_bundle = cache(_checkout_bundle)
+
     def run(preview: bool) -> list[dict]:
         results = []
         for selected in names:
             try:
                 results.append(
-                    manage_skill(action, target, name=selected, dry_run=preview)
+                    manage_skill(
+                        action,
+                        target,
+                        name=selected,
+                        dry_run=preview,
+                        _load_bundle=load_bundle,
+                    )
                 )
             except SkillError as error:
                 done = [item["skill"] for item in results if item.get("changed")]

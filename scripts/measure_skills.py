@@ -6,8 +6,10 @@ import json
 import statistics
 import subprocess
 import time
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 if __package__:
     from .sync_skill_contracts import split_contract
@@ -40,11 +42,11 @@ SCENARIOS["code+git+github"] = [
 ]
 
 
-def compact(value):
+def compact(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def cli(*args):
+def cli(*args: str):
     output = subprocess.check_output(["mcp-client-cli", *args], timeout=60)
     response = json.loads(output)
     if not response["ok"]:
@@ -53,7 +55,7 @@ def cli(*args):
 
 
 @contextmanager
-def session(server):
+def session(server: str) -> Generator[str, None, None]:
     identifier = cli("session", "open", server)["session_id"]
     try:
         yield identifier
@@ -61,7 +63,7 @@ def session(server):
         cli("session", "close", identifier)
 
 
-def pages(server, identifier):
+def pages(server: str, identifier: str) -> Iterator[dict]:
     seen = set()
     params = {}
     while True:
@@ -78,13 +80,15 @@ def pages(server, identifier):
         cursor = result.get("nextCursor")
         if cursor is None:
             return
+        if not isinstance(cursor, str):
+            raise ValueError("Invalid skills/list cursor")
         if cursor in seen:
             raise ValueError("Repeated skills/list cursor")
         seen.add(cursor)
         params = {"cursor": cursor}
 
 
-def measure(server):
+def measure(server: str) -> Iterator[dict]:
     with session(server) as identifier:
         listing = list(pages(server, identifier))
         manifests = {
@@ -148,13 +152,18 @@ def measure(server):
         }
 
 
-def timings(server):
-    trace = [
+class Request(TypedDict):
+    method: str
+    params: NotRequired[dict[str, str]]
+
+
+def timings(server: str) -> None:
+    trace: list[Request] = [
         {"method": "skills/list"},
         {"method": "resources/read", "params": {"uri": LOCAL}},
     ]
 
-    def requests(*options):
+    def requests(*options: str) -> None:
         for step in trace:
             cli(
                 "request",
@@ -165,7 +174,7 @@ def timings(server):
                 *options,
             )
 
-    def median(run):
+    def median(run: Callable[[], None]) -> float:
         samples = []
         for _ in range(3):
             start = time.monotonic()
@@ -173,7 +182,7 @@ def timings(server):
             samples.append(time.monotonic() - start)
         return round(statistics.median(samples), 3)
 
-    def batch():
+    def batch() -> None:
         if not all(
             item["ok"] for item in cli("batch", server, "--json", compact(trace))
         ):

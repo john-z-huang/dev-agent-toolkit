@@ -31,6 +31,21 @@ class ToolkitHelperTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("安装模式", result.stderr)
 
+    def test_wheel_selector_requires_one_mode_and_one_path(self) -> None:
+        selector = LAUNCHER.parent / "scripts/select_wheel_entry.py"
+        for args in (
+            [],
+            ["--cli-only"],
+            ["--cli-only", "--mcp-only", "x.whl"],
+            ["--cli-only", "x.whl", "extra"],
+        ):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [sys.executable, selector, *args], capture_output=True, text=True
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_install_selected_commands_from_one_wheel(self) -> None:
         with tempfile.TemporaryDirectory(prefix="toolkit install ") as tmp:
             root = Path(tmp).resolve()

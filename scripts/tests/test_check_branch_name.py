@@ -3,11 +3,13 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).parents[1] / "check-branch-name.py"
 PYTHON = sys.executable
@@ -27,6 +29,15 @@ def run_checker(
 
 
 class CheckBranchNameTests(unittest.TestCase):
+    def test_git_unavailable_returns_command_error(self) -> None:
+        with (
+            tempfile.TemporaryDirectory() as empty,
+            patch.dict(os.environ, {"PATH": empty}),
+        ):
+            result = run_checker()
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("Traceback", result.stderr)
+
     def test_allows_normal_branch(self) -> None:
         result = run_checker("feat/add-validation")
         self.assertEqual(result.returncode, 0)
