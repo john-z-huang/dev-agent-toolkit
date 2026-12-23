@@ -1,12 +1,12 @@
 ---
 name: github-issues-and-pull-requests
-description: 核实 GitHub 账号和仓库，管理 Issue、推送、PR、合并及清理。
+description: 核实 GitHub 账号和仓库，起草和多轮修订 Issue 与 PR，管理推送、合并及清理。
 ---
 
 # GitHub 交付
 
 1. 访问 GitHub 前按[交付条件](hooks/github-delivery.md)核实身份、仓库和授权。
-2. 创建或修改 Issue、PR 时按[正文草稿](references/github.md#正文草稿)校验标题与正文。涉及本地提交或外发时另查 Git 和输入审核指引。
+2. 多轮起草或修订时查[Issue 与 PR 草稿](references/draft-sessions.md)。创建或修改 Issue、PR 时按[正文草稿](references/github.md#正文草稿)校验标题与正文。涉及本地提交或外发时另查 Git 和输入审核指引。
 3. 若脚本来自 MCP 资源，先核实来源、摘要、内容、本地依赖及执行授权。缺少必要校验时暂停发布。
 
 ## 适用条件

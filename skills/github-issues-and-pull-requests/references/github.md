@@ -16,6 +16,8 @@
 
 ## 正文草稿
 
+需要连续补证或反馈时按[多轮修订](draft-sessions.md)保留会话。已用 `save` 导出标题和正文时跳过创建、导入，直接按下方步骤 3 至 5 审阅和校验，显式指定 `--title-file`。
+
 1. 选[Issue 模板](../assets/issue.md)或[PR 模板](../assets/pr.md)，优先遵守用户格式。默认中文，明确要求其他语言时使用对应模板。自定义结构传 `output_format`，创建与检查沿用同一 `--template` 和 `--title-file`。
 2. 核实[草稿脚本](../scripts/github_draft.py)和 Python 3。使用指定目录或独立临时目录，父目录须存在。用 `create` 创建正文和同目录的 `.title.txt`，不覆盖文件。已有 MCP 候选时跳过创建，把核实后的 MCP Client 成功 JSON 原样传给 `from-mcp` 的标准输入，其余参数同 `create`。
 3. 核对 `quality_status`、`adoptable`、事实、章节和缺口。未导入的候选分别写入 `candidate.title` 和 `candidate.content` 对应的两个文件。默认 PR 的“关联 Issue”节单独写一行 `Closes #123`，也可用列表项。
