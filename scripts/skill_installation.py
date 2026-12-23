@@ -231,7 +231,7 @@ def _snapshot(target: Path) -> dict[str, str]:
 
 def _installed(target: Path) -> tuple[dict, dict[str, str]]:
     if not target.is_dir():
-        raise SkillError("目标尚未安装；请先运行 /bin/bash scripts/skills.sh install")
+        raise SkillError("目标尚未安装；请先运行 ./scripts/skills.sh install")
     try:
         data = _read_regular(target / MARKER)
     except FileNotFoundError:
@@ -336,9 +336,7 @@ def _skill_preflight(
     _target(str(target))
     if action == "install":
         if target.exists():
-            raise SkillError(
-                "目标已存在；受管安装请运行 /bin/bash scripts/skills.sh update"
-            )
+            raise SkillError("目标已存在；受管安装请运行 ./scripts/skills.sh update")
         return None, None
     current, snapshot = _installed(target)
     if current["skill"] != name:

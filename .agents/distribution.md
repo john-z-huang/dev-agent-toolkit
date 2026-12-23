@@ -17,7 +17,7 @@ BASH
 
 ## 维护 Skill 交付清单
 
-- 在 [skill_files.py](../packages/mcp-server-register/src/mcp_server_register/skill_files.py) 维护 `SKILL_NAMES` 和 `SKILL_SCRIPTS`。只交付各入口的 Markdown 及获准脚本。Git Skill 仅带 `commit-review.sh`，GitHub Skill 仅带 `github_draft.py` 和 `validate_github_draft.py`。
+- 在 [skill_files.py](../packages/mcp-server-register/src/mcp_server_register/skill_files.py) 维护 `SKILL_NAMES` 和 `SKILL_SCRIPTS`。只交付各入口的 Markdown 及获准脚本。Git Skill 仅带 `commit-review.sh` 和 `commit-review_compatible.sh`，GitHub Skill 仅带 `github_draft.py` 和 `validate_github_draft.py`。
 - 禁止符号链接。相对链接必须指向同一 Skill 内实际交付的文件。开发文档可链接交付内容，交付内容不得引用仓库的 `.agents/`。
 - 核对服务端包内的 `mcp_server_register/_skills/<名称>/` 快照。[独立安装器](../scripts/skill_installation.py)从源码读取资源和发行版本，父级导航只在本地生成。
 

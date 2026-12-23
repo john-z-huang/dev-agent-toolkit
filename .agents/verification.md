@@ -57,6 +57,10 @@ uv run --project packages --managed-python --locked -- python scripts/run_tests.
 BASH
 ```
 
+### 双版本 Bash 验证
+
+测试读取 `BASH_MODERN` 和 `BASH32` 指定的解释器，默认分别为 `bash` 和 `/bin/bash`。先用各自的 `--version` 核实实际版本。若默认解释器相同，只能验证两份脚本在当前版本的行为。要验证兼容性，请将这两个环境变量分别设为 Bash 4.4 以上和真实 Bash 3.2 的绝对路径，再运行上述测试。修改时先维护原名现代版，再同步同目录的 `_compatible` 版。
+
 ## OpenAI 官方 API 冒烟测试
 
 仅在获准发送最小真实请求时使用 `--live`，会产生 API 用量。

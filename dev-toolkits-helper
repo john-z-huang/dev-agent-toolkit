@@ -1,10 +1,21 @@
-#!/bin/bash
-
-# 从项目根目录定位实现，使入口不依赖调用者的工作目录。
-script_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
+#!/usr/bin/env bash
+# 现代版最低 Bash 4.4（inherit_errexit）。
+# 从脚本位置定位仓库，避免 CDPATH 影响目录或输出。
+set -eu
+location=$(dirname -- "${BASH_SOURCE[0]}")
+# 仅在业务开始前选版，保留实际解释器、参数边界和退出状态。
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    exec "$BASH" "$location/dev-toolkits-helper_compatible" "$@"
+fi
+# 目录切换失败时，命令替换必须立即停止，不得使用调用者的目录。
+shopt -s inherit_errexit
+script_dir=$(
+    CDPATH= cd -P -- "$location"
+    pwd -P
+)
 
 show_help() {
-    printf '用法：/bin/bash ./dev-toolkits-helper %s <动作> [选项]\n' "${1:-<命令组>}"
+    printf '用法：./dev-toolkits-helper %s <动作> [选项]\n' "${1:-<命令组>}"
     if [[ -z ${1:-} || $1 == mcp ]]; then
         cat <<'HELP'
 
@@ -55,15 +66,14 @@ install_toolkit_wheel() {
     done
 
     # 路径约定放在最后。没有显式 wheel 时，只选择工作区当前版本。
-    set -- "${uv_args[@]}"
-    if [[ $# -gt 0 && ${!#} == *.whl ]]; then
-        wheel=${!#}
-        set -- "${@:1:$#-1}"
+    if (( ${#uv_args[@]} )) && [[ ${uv_args[-1]} == *.whl ]]; then
+        wheel=${uv_args[-1]}
+        unset 'uv_args[-1]'
     else
         version="$(uv version --short --project "$script_dir/packages/dev-toolkits")" || exit $?
         wheel="$script_dir/dist/dev_toolkits-$version-py3-none-any.whl"
         if [[ ! -f "$wheel" ]]; then
-            printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-toolkits-helper mcp build。\n  %s\n' \
+            printf '找不到当前版本的 wheel，请先运行 ./dev-toolkits-helper mcp build。\n  %s\n' \
                 "$wheel" >&2
             exit 1
         fi
@@ -74,7 +84,7 @@ install_toolkit_wheel() {
         python="$(uv python find --system --no-python-downloads '>=3.11')" || return $?
         wheel="$("$python" -B -I -S "$script_dir/scripts/select_wheel_entry.py" "$selection" "$wheel")" || return $?
     fi
-    exec uv tool install --managed-python "$@" "$wheel"
+    exec uv tool install --managed-python "${uv_args[@]}" "$wheel"
 }
 
 case "${1:-}" in
@@ -99,13 +109,13 @@ action=$1
 shift
 case "$group $action" in
     "mcp build")
-        exec /bin/bash "$script_dir/scripts/build.sh" "$@"
+        exec "$BASH" "$script_dir/scripts/build.sh" "$@"
         ;;
     "mcp install")
         install_toolkit_wheel "$@"
         ;;
     "skills install"|"skills update"|"skills show")
-        exec /bin/bash "$script_dir/scripts/skills.sh" "$action" "$@"
+        exec "$BASH" "$script_dir/scripts/skills.sh" "$action" "$@"
         ;;
     *)
         printf '未知动作：%s %s。请查看 %s --help。\n' "$group" "$action" "$group" >&2

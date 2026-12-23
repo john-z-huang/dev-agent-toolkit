@@ -39,6 +39,7 @@ class ToolkitHelperTests(unittest.TestCase):
             scripts = checkout / "scripts"
             scripts.mkdir(parents=True)
             shutil.copy2(LAUNCHER, checkout)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             shutil.copy2(LAUNCHER.parent / "scripts/select_wheel_entry.py", scripts)
             member = checkout / "packages/dev-toolkits"
             member.mkdir(parents=True)
@@ -189,6 +190,7 @@ class ToolkitHelperTests(unittest.TestCase):
             dist.mkdir(parents=True)
             launcher = checkout / LAUNCHER.name
             shutil.copy2(LAUNCHER, launcher)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             uv = root / "uv"
             uv.write_text(
                 "#!/bin/bash\n"
@@ -243,7 +245,7 @@ class ToolkitHelperTests(unittest.TestCase):
                 result = subprocess.run(
                     [str(LAUNCHER), *args], capture_output=True, text=True, check=True
                 )
-                self.assertIn(f"/bin/bash ./{LAUNCHER.name} ", result.stdout)
+                self.assertIn(f"./{LAUNCHER.name} ", result.stdout)
                 for command in (
                     "mcp build",
                     "mcp install",
@@ -288,8 +290,13 @@ class ToolkitHelperTests(unittest.TestCase):
             shutil.copy2(
                 LAUNCHER.parent / "scripts" / "skills.sh", checkout / "scripts"
             )
+            shutil.copy2(
+                LAUNCHER.parent / "scripts" / "skills_compatible.sh",
+                checkout / "scripts",
+            )
             launcher = checkout / LAUNCHER.name
             shutil.copy2(LAUNCHER, launcher)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             uv = root / "uv"
             uv.write_text(
                 "#!/bin/bash\n"
