@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import unittest
 
+from scripts.tests.bash_runtimes import bash_pair
+
 
 GUARDS = (
     Path(__file__).resolve().parents[1]
@@ -28,14 +30,29 @@ DIGEST = "2" * 64
 )
 class CommitReviewTests(unittest.TestCase):
     def check_bash(self, body, *args, success=True):
-        result = subprocess.run(
-            ["/bin/bash", "-c", PRELUDE + body, "_", str(GUARDS), *args],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            timeout=10,
-        )
-        self.assertEqual(result.returncode == 0, success, result.stderr)
+        modern, legacy = bash_pair((4, 0))
+        compatible = GUARDS.with_name("commit-review_compatible.sh")
+        baseline = None
+        for shell, library in (
+            (modern, GUARDS),
+            (legacy, compatible),
+            (legacy, GUARDS),
+        ):
+            result = subprocess.run(
+                [shell, "-c", PRELUDE + body, "_", str(library), *args],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            self.assertEqual(
+                result.returncode == 0, success, (shell, library, result.stderr)
+            )
+            observed = result.returncode, result.stdout, result.stderr
+            if baseline is None:
+                baseline = observed
+            else:
+                self.assertEqual(observed, baseline, (shell, library))
         return result
 
     def test_scope_is_per_repository_and_ordered(self):
@@ -82,6 +99,16 @@ printf '%s\n' "$plan"
                 "b",
                 success=False,
             )
+
+    def test_manifest_requires_one_json_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "scope.json"
+            document = json.dumps(
+                {"a": {"repo": "/one", "base": HEAD, "files": {"a": DIGEST}}}
+            )
+            path.write_text(document + "\n" + document + "\n")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            self.check_bash('_cr_plan "$@"', path, digest, "a", "a", success=False)
 
     def test_start_checks_prior_commit_and_rechecks_after_confirmation(self):
         body = r"""
@@ -301,3 +328,21 @@ review_result "$1"
         ):
             with self.subTest(diff=diff):
                 self.check_bash(body, json.dumps(result | diff), success=False)
+
+    def test_prior_batches_checked_newest_first_and_empty_history(self):
+        body = r"""
+_CR_HEAD=head
+_CR_BEFORE='{}'
+_cr_ref() { :; }
+_cr_tree() { :; }
+_cr_git() { printf '%s\n' "${3%^}-parent"; }
+_cr_commit() { printf '%s %s\n' "$1" "$3"; }
+_CR_BASE=head
+_CR_PLAN='{"prior":[]}'
+_cr_before
+_CR_BASE=head-parent-parent
+_CR_PLAN='{"prior":[{"one":"-"},{"two":"-"}]}'
+_cr_before
+"""
+        result = self.check_bash(body)
+        self.assertEqual(result.stdout, 'head {"two":"-"}\nhead-parent {"one":"-"}\n')

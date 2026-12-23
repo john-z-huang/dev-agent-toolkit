@@ -1,10 +1,25 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# 现代版最低 Bash 4.4（inherit_errexit）。
+set -eu
 
-# 从项目根目录定位实现，使入口不依赖调用者的工作目录。
-script_dir="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
+# 直接拆分脚本路径，避免 dirname 的命令替换吞掉目录名末尾的换行。
+entry=${BASH_SOURCE[0]}
+[[ $entry == */* ]] || entry=./$entry
+location=${entry%/*}/
+# 仅在业务开始前选版，保留实际解释器、参数边界和退出状态。
+if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 4) )); then
+    exec "$BASH" "${location}dev-toolkits-helper_compatible" "$@"
+fi
+# 目录切换失败时，命令替换必须立即停止，不得使用调用者的目录。
+shopt -s inherit_errexit
+script_dir=$(
+    CDPATH= cd -P -- "$location"
+    # 用斜杠保留物理目录名末尾的换行。
+    printf '%s/' "$PWD"
+)
 
 show_help() {
-    printf '用法：/bin/bash ./dev-toolkits-helper %s <动作> [选项]\n' "${1:-<命令组>}"
+    printf '用法：./dev-toolkits-helper %s <动作> [选项]\n' "${1:-<命令组>}"
     if [[ -z ${1:-} || $1 == mcp ]]; then
         cat <<'HELP'
 
@@ -14,6 +29,7 @@ dev-toolkits 发行包包含 dev-toolkits-cli（本地 CLI）和 dev-toolkits-mc
     --cli-only  仅安装 dev-toolkits-cli
     --mcp-only  仅安装 dev-toolkits-mcp-server-cli
     --both      同时安装两个命令（默认）
+  -- 后的参数直接交给 uv。
   省略路径时使用 dist/ 中当前版本的 wheel。可传 --force 重装同版本。
   单选会在 dist/.install/ 保留安装副本，切换选择会替换该包原有的命令集合。
 HELP
@@ -33,48 +49,68 @@ HELP
     printf '\n在命令组或动作后加 --help 查看对应选项。\n'
 }
 
-install_toolkit_wheel() {
-    local selection="" arg version wheel python
-    local -a uv_args=()
-    # 只消费助手自己的选项，保持其余参数的顺序和引用边界。
-    for arg in "$@"; do
-        case "$arg" in
+# 仅从调用方接收固定的变量名，通过引用分别返回安装模式和 uv 参数。
+parse_install_options() {
+    local -n mode=$1 options=$2
+    shift 2
+    # 分隔符及之后的内容归 uv，选项值和空参数保持原样。
+    while (( $# )); do
+        case $1 in
+            --)
+                options+=("$@")
+                break
+                ;;
             --cli-only|--mcp-only|--both)
-                if [[ -n $selection ]]; then
+                if [[ -n $mode ]]; then
                     printf '安装模式只能选择一次：--cli-only、--mcp-only 或 --both。\n' >&2
                     return 2
                 fi
-                selection=$arg
+                mode=$1
                 ;;
             --help|-h)
-                show_help mcp
+                mode=help
                 return 0
                 ;;
-            *) uv_args+=("$arg") ;;
+            *) options+=("$1") ;;
         esac
+        shift
     done
+}
 
-    # 路径约定放在最后。没有显式 wheel 时，只选择工作区当前版本。
-    set -- "${uv_args[@]}"
-    if [[ $# -gt 0 && ${!#} == *.whl ]]; then
-        wheel=${!#}
-        set -- "${@:1:$#-1}"
+default_wheel() {
+    local version wheel
+    version=$(uv version --short --project "${script_dir}packages/dev-toolkits")
+    wheel="${script_dir}dist/dev_toolkits-$version-py3-none-any.whl"
+    if [[ ! -f $wheel ]]; then
+        printf '找不到当前版本的 wheel，请先运行 ./dev-toolkits-helper mcp build。\n  %s\n' "$wheel" >&2
+        return 1
+    fi
+    printf '%s\n' "$wheel"
+}
+
+install_toolkit_wheel() {
+    local selection='' wheel python
+    local -a uv_args=()
+    parse_install_options selection uv_args "$@"
+    if [[ $selection == help ]]; then
+        show_help mcp
+        return 0
+    fi
+
+    # 最后一个参数为显式 wheel 时只取走该元素。
+    if (( ${#uv_args[@]} )) && [[ ${uv_args[-1]} == *.whl ]]; then
+        wheel=${uv_args[-1]}
+        unset 'uv_args[-1]'
     else
-        version="$(uv version --short --project "$script_dir/packages/dev-toolkits")" || exit $?
-        wheel="$script_dir/dist/dev_toolkits-$version-py3-none-any.whl"
-        if [[ ! -f "$wheel" ]]; then
-            printf '找不到当前版本的 wheel，请先运行 /bin/bash ./dev-toolkits-helper mcp build。\n  %s\n' \
-                "$wheel" >&2
-            exit 1
-        fi
+        wheel=$(default_wheel)
     fi
 
     # 让 uv 只登记所选命令，保留原始双入口 wheel 和其他工具的可执行文件。
     if [[ -n $selection && $selection != --both ]]; then
         python="$(uv python find --system --no-python-downloads '>=3.11')" || return $?
-        wheel="$("$python" -B -I -S "$script_dir/scripts/select_wheel_entry.py" "$selection" "$wheel")" || return $?
+        wheel="$("$python" -B -I -S "${script_dir}scripts/select_wheel_entry.py" "$selection" "$wheel")" || return $?
     fi
-    exec uv tool install --managed-python "$@" "$wheel"
+    exec uv tool install --managed-python "${uv_args[@]}" "$wheel"
 }
 
 case "${1:-}" in
@@ -99,13 +135,13 @@ action=$1
 shift
 case "$group $action" in
     "mcp build")
-        exec /bin/bash "$script_dir/scripts/build.sh" "$@"
+        exec "$BASH" "${script_dir}scripts/build.sh" "$@"
         ;;
     "mcp install")
         install_toolkit_wheel "$@"
         ;;
     "skills install"|"skills update"|"skills show")
-        exec /bin/bash "$script_dir/scripts/skills.sh" "$action" "$@"
+        exec "$BASH" "${script_dir}scripts/skills.sh" "$action" "$@"
         ;;
     *)
         printf '未知动作：%s %s。请查看 %s --help。\n' "$group" "$action" "$group" >&2

@@ -37,14 +37,13 @@ import subprocess
 import sys
 
 
-def run_command(cmd, check=True):
+def run_command(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
     """执行命令并返回结果。"""
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    except (OSError, UnicodeError):
+        print(f"错误: 无法执行 {cmd[0]} 或读取结果", file=sys.stderr)
+        sys.exit(3)
     if check and result.returncode != 0:
         error_msg = result.stderr.strip() or result.stdout.strip() or "命令执行失败"
         print(
@@ -57,7 +56,7 @@ def run_command(cmd, check=True):
     return result
 
 
-def check_pr_merged(pr_number, repo=None):
+def check_pr_merged(pr_number: int, repo: str | None = None) -> dict:
     """检查指定 PR 是否已合并，返回 PR 信息字典。"""
     command = ["gh", "pr", "view", str(pr_number)]
     if repo:
@@ -71,6 +70,10 @@ def check_pr_merged(pr_number, repo=None):
         print("错误: gh 返回了无效的 PR JSON 信息", file=sys.stderr)
         sys.exit(3)
 
+    if not isinstance(pr_info, dict):
+        print("错误: gh 返回的 PR 信息不是对象", file=sys.stderr)
+        sys.exit(3)
+
     if pr_info.get("state") != "MERGED":
         print(
             f"PR #{pr_number} 尚未合并（当前状态: {pr_info.get('state', '未知')}）",
@@ -78,8 +81,11 @@ def check_pr_merged(pr_number, repo=None):
         )
         sys.exit(2)
 
-    if not pr_info.get("baseRefName") or not pr_info.get("headRefName"):
-        print(f"错误: PR #{pr_number} 缺少 base/head 分支信息", file=sys.stderr)
+    if not all(
+        isinstance(ref, str) and ref.strip() and not ref.startswith("-")
+        for ref in (pr_info.get("baseRefName"), pr_info.get("headRefName"))
+    ):
+        print(f"错误: PR #{pr_number} 缺少有效的 base/head 分支信息", file=sys.stderr)
         sys.exit(1)
 
     print(
@@ -89,7 +95,7 @@ def check_pr_merged(pr_number, repo=None):
     return pr_info
 
 
-def ensure_clean_working_tree():
+def ensure_clean_working_tree() -> None:
     """确认工作区完全干净，包括暂存、未暂存和未跟踪内容。"""
     result = run_command(["git", "status", "--porcelain"])
     if result.stdout.strip():
@@ -100,7 +106,7 @@ def ensure_clean_working_tree():
         sys.exit(1)
 
 
-def switch_to_base(base_branch):
+def switch_to_base(base_branch: str) -> None:
     """切换到 PR 实际使用的 base 分支。"""
     result = run_command(["git", "switch", base_branch], check=False)
     if result.returncode != 0:
@@ -108,13 +114,13 @@ def switch_to_base(base_branch):
     print(f"✓ 已切换到 base 分支 {base_branch}")
 
 
-def pull_latest(base_branch):
+def pull_latest(base_branch: str) -> None:
     """以 fast-forward-only 模式拉取 base 分支最新更新。"""
     run_command(["git", "pull", "--ff-only", "origin", base_branch])
     print(f"✓ 已以 fast-forward-only 模式同步 origin/{base_branch}")
 
 
-def delete_branch(branch_name, merged_head_oid=None):
+def delete_branch(branch_name: str, merged_head_oid: str | None = None) -> None:
     """删除已合并 PR 的本地 head 分支；强制删除要求调用者提供合并前记录的 SHA。"""
     current = run_command(["git", "branch", "--show-current"])
     if current.stdout.strip() == branch_name:
@@ -167,7 +173,7 @@ def delete_branch(branch_name, merged_head_oid=None):
     print(f"✓ 已强制删除本地分支 {branch_name}（本地 head SHA 与合并前记录完全一致）")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="PR 合并后清理：读取实际 base、同步 base、删除本地 head 分支",
     )

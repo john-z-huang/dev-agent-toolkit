@@ -1,4 +1,15 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# 现代版最低 Bash 4.0（mapfile）。旧解释器必须在调用方 Shell 内加载兼容库。
+if (( BASH_VERSINFO[0] < 4 )); then
+    # 只信任当前文件的同目录副本，不按 PATH 查找兼容库。
+    if [[ ${BASH_SOURCE[0]} == */* ]]; then
+        source "${BASH_SOURCE[0]%/*}/commit-review_compatible.sh"
+    else
+        source ./commit-review_compatible.sh
+    fi
+    return $?
+fi
+
 # 由受信的本地 Bash 脚本加载。只核对状态和回执，不调用业务工具，不执行暂存、提交或联网。
 # 调用方启用 set -euo pipefail，按步骤直接调用函数，不能在条件表达式或子 Shell 中加载状态。
 
@@ -50,7 +61,9 @@ _cr_plan() {
         return 1
     fi
     shift 3
-    printf '%s' "$raw" | jq -ec --arg selected "$selected" --args '
+    printf '%s' "$raw" | jq -esc --arg selected "$selected" --args '
+        # 一份清单只允许一个 JSON 对象，避免多份结果拼接成同一审阅状态。
+        select(length == 1 and (.[0] | type == "object")) | .[0] |
         # 使用调用方提供的批次次序。目标集合只用于暂存，前后集合用于核对工作树。
         $ARGS.positional as $order | .[$selected] as $s |
         ($order | index($selected)) as $i |
@@ -123,19 +136,22 @@ _cr_commit() {
 
 _cr_before() {
     # 从当前 HEAD 逐笔回查前批，直到清单内的初始提交。
-    local oid i previous files
+    local oid previous files prior
+    local -a batches=()
     _cr_ref "$_CR_HEAD"
     _cr_tree "$_CR_BEFORE"
     oid=$_CR_HEAD
-    i=$(_cr_value '.prior | length')
-    while (( i > 0 ))
-    do
-        i=$((i - 1))
-        files=$(_cr_value ".prior[$i]")
-        previous=$(_cr_git rev-parse --verify "$oid^")
-        _cr_commit "$oid" "$previous" "$files"
-        oid=$previous
-    done
+    # 一次取出逆序的紧凑 JSON，先检查 jq 成功，再逐批核实父提交。
+    # 空历史应成功且无输出，因此不用 jq -e。
+    prior=$(printf '%s\n' "$_CR_PLAN" | jq -c '.prior | reverse[]')
+    if [[ -n $prior ]]; then
+        mapfile -t batches <<< "$prior"
+        for files in "${batches[@]}"; do
+            previous=$(_cr_git rev-parse --verify "$oid^")
+            _cr_commit "$oid" "$previous" "$files"
+            oid=$previous
+        done
+    fi
     [[ $oid == "$_CR_BASE" ]]
 }
 

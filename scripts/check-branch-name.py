@@ -110,12 +110,15 @@ def report_violations(branch_names: list[str]) -> int:
 
 def current_branch() -> str | None:
     """获取当前分支名；detached HEAD 时返回 None。"""
-    result = subprocess.run(
-        ["git", "branch", "--show-current"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "branch", "--show-current"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except (OSError, UnicodeError):
+        return None
     if result.returncode != 0:
         return None
     branch_name = result.stdout.strip()

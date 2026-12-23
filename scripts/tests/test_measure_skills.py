@@ -8,6 +8,17 @@ from scripts import measure_skills
 
 
 class SkillPaginationTests(unittest.TestCase):
+    def test_invalid_or_repeated_cursor_stops_pagination(self):
+        for cursor in ([], "repeated"):
+            with (
+                patch.object(
+                    measure_skills, "cli", return_value={"nextCursor": cursor}
+                ) as client,
+                self.assertRaisesRegex(ValueError, "cursor"),
+            ):
+                list(measure_skills.pages("server", "session-id"))
+            self.assertEqual(client.call_count, 2 if cursor else 1)
+
     def test_empty_cursor_is_a_page_token(self):
         first = {"skills": list(range(6)), "nextCursor": ""}
         last = {"skills": [6]}

@@ -23,7 +23,10 @@ SKILL_SCRIPTS = {
         "scripts/github_draft.py",
         "scripts/validate_github_draft.py",
     },
-    "git-repository-workflows": {"scripts/commit-review.sh"},
+    "git-repository-workflows": {
+        "scripts/commit-review.sh",
+        "scripts/commit-review_compatible.sh",
+    },
 }
 
 

@@ -121,6 +121,20 @@ class SkillInstallationTests(unittest.TestCase):
             b"---\nname: local-mcp-tools\n---\n# Updated checkout skill\n",
         )
 
+    def test_batch_reuses_preflight_sources_only_within_one_call(self):
+        self.bundle_patch.stop()
+        with (
+            patch.object(Path, "home", return_value=self.root),
+            patch.object(
+                service, "_checkout_bundle", wraps=service._checkout_bundle
+            ) as load,
+        ):
+            for count, action in enumerate(("install", "update"), start=1):
+                service.manage_selection(
+                    action, None, name=None, all_skills=True, dry_run=False
+                )
+                self.assertEqual(load.call_count, count * len(service.SKILL_NAMES))
+
     def test_all_replaces_monolithic_installation_with_independent_skills(self):
         self.bundle_patch.stop()
         with patch.object(Path, "home", return_value=self.root):

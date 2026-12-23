@@ -13,7 +13,7 @@
 ```bash
 /opt/homebrew/bin/bash -s -- <<'BASH'
 # 预览全部入口，单项操作须加 --name 和目标名称
-/bin/bash ./dev-toolkits-helper skills install --dry-run
+"$BASH" ./dev-toolkits-helper skills install --dry-run
 BASH
 ```
 

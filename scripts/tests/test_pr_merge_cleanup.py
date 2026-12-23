@@ -18,6 +18,20 @@ SPEC.loader.exec_module(MODULE)
 
 
 class PrMergeCleanupTests(unittest.TestCase):
+    def test_invalid_pr_data_stops_before_branch_operations(self) -> None:
+        for data, code in [
+            ([], 3),
+            ({"state": "MERGED", "baseRefName": "main", "headRefName": "--all"}, 1),
+        ]:
+            result = subprocess.CompletedProcess([], 0, json.dumps(data), "")
+            with (
+                patch.object(MODULE, "run_command", return_value=result) as run,
+                self.assertRaises(SystemExit) as raised,
+            ):
+                MODULE.check_pr_merged(1)
+            self.assertEqual(raised.exception.code, code)
+            run.assert_called_once()
+
     def test_reads_base_and_head_from_merged_pr(self) -> None:
         result = subprocess.CompletedProcess(
             args=[],

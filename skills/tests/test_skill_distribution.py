@@ -28,9 +28,14 @@ class SkillDistributionTests(unittest.TestCase):
                 (directory / "scripts").mkdir(parents=True)
                 (directory / "SKILL.md").touch()
                 (directory / "scripts/commit-review.sh").touch()
+                (directory / "scripts/commit-review_compatible.sh").touch()
                 (directory / "scripts/unknown.sh").touch()
             for name, files in select(root).items():
                 self.assertNotIn("scripts/unknown.sh", files)
+                self.assertEqual(
+                    "scripts/commit-review_compatible.sh" in files,
+                    name == "git-repository-workflows",
+                )
                 self.assertEqual(
                     "scripts/commit-review.sh" in files,
                     name == "git-repository-workflows",
@@ -241,7 +246,7 @@ class SkillDistributionTests(unittest.TestCase):
             )
             scripts = project / "scripts"
             scripts.mkdir()
-            for name in ("skills.sh", "skill_installation.py"):
+            for name in ("skills.sh", "skills_compatible.sh", "skill_installation.py"):
                 shutil.copy2(ROOT / "scripts" / name, scripts)
             target = root / "skill home" / skill
 
@@ -299,7 +304,7 @@ class SkillDistributionTests(unittest.TestCase):
             elif skill == "git-repository-workflows":
                 self.assertEqual(
                     {p for p in shipped if p.startswith(("scripts/", "assets/"))},
-                    {"scripts/commit-review.sh"},
+                    {"scripts/commit-review.sh", "scripts/commit-review_compatible.sh"},
                 )
             else:
                 self.assertFalse(

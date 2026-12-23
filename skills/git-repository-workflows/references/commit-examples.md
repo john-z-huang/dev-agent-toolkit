@@ -31,7 +31,7 @@ BASH
 
 ## 纯 CLI 复用审阅结果
 
-整文件分批脚本的主体片段，不能单独执行。在可信本地脚本启用 `set -euo pipefail`，加载 `git-repository-workflows/scripts/commit-review.sh` 并通过 `review_start`。各 `review_*` 须在当前 Shell 顶层独立执行，不放入管道、条件或子 Shell。审阅库从终端读取授权，复用其 Git 和 jq 校验。
+整文件分批脚本的主体片段，不能单独执行。在可信本地脚本启用 `set -euo pipefail`，加载 `git-repository-workflows/scripts/commit-review.sh`（Bash 3.2 可直接加载同目录的 `commit-review_compatible.sh`）并通过 `review_start`。各 `review_*` 须在当前 Shell 顶层独立执行，不放入管道、条件或子 Shell。审阅库从终端读取授权，复用其 Git 和 jq 校验。
 
 ```bash
 # 本批仓库参数只定义一次，路径数组直接取自已审阅清单

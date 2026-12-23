@@ -31,6 +31,21 @@ class ToolkitHelperTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 2)
                 self.assertIn("安装模式", result.stderr)
 
+    def test_wheel_selector_requires_one_mode_and_one_path(self) -> None:
+        selector = LAUNCHER.parent / "scripts/select_wheel_entry.py"
+        for args in (
+            [],
+            ["--cli-only"],
+            ["--cli-only", "--mcp-only", "x.whl"],
+            ["--cli-only", "x.whl", "extra"],
+        ):
+            with self.subTest(args=args):
+                result = subprocess.run(
+                    [sys.executable, selector, *args], capture_output=True, text=True
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_install_selected_commands_from_one_wheel(self) -> None:
         with tempfile.TemporaryDirectory(prefix="toolkit install ") as tmp:
             root = Path(tmp).resolve()
@@ -39,6 +54,7 @@ class ToolkitHelperTests(unittest.TestCase):
             scripts = checkout / "scripts"
             scripts.mkdir(parents=True)
             shutil.copy2(LAUNCHER, checkout)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             shutil.copy2(LAUNCHER.parent / "scripts/select_wheel_entry.py", scripts)
             member = checkout / "packages/dev-toolkits"
             member.mkdir(parents=True)
@@ -189,6 +205,7 @@ class ToolkitHelperTests(unittest.TestCase):
             dist.mkdir(parents=True)
             launcher = checkout / LAUNCHER.name
             shutil.copy2(LAUNCHER, launcher)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             uv = root / "uv"
             uv.write_text(
                 "#!/bin/bash\n"
@@ -243,7 +260,7 @@ class ToolkitHelperTests(unittest.TestCase):
                 result = subprocess.run(
                     [str(LAUNCHER), *args], capture_output=True, text=True, check=True
                 )
-                self.assertIn(f"/bin/bash ./{LAUNCHER.name} ", result.stdout)
+                self.assertIn(f"./{LAUNCHER.name} ", result.stdout)
                 for command in (
                     "mcp build",
                     "mcp install",
@@ -288,8 +305,13 @@ class ToolkitHelperTests(unittest.TestCase):
             shutil.copy2(
                 LAUNCHER.parent / "scripts" / "skills.sh", checkout / "scripts"
             )
+            shutil.copy2(
+                LAUNCHER.parent / "scripts" / "skills_compatible.sh",
+                checkout / "scripts",
+            )
             launcher = checkout / LAUNCHER.name
             shutil.copy2(LAUNCHER, launcher)
+            shutil.copy2(LAUNCHER.with_name(LAUNCHER.name + "_compatible"), checkout)
             uv = root / "uv"
             uv.write_text(
                 "#!/bin/bash\n"

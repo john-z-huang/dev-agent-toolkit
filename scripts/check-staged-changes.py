@@ -24,7 +24,11 @@ import sys
 
 
 def run_command(command: list[str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, capture_output=True, text=True, check=False)
+    try:
+        return subprocess.run(command, capture_output=True, text=True, check=False)
+    except (OSError, UnicodeError):
+        print(f"错误: 无法执行 {command[0]} 或读取结果", file=sys.stderr)
+        raise SystemExit(2) from None
 
 
 def report_command_failure(
@@ -56,13 +60,13 @@ def main(argv: list[str] | None = None) -> int:
         report_command_failure("暂存区空白检查", diff_check)
         return 1
 
-    if args.test_command:
+    if args.test_command is not None:
         try:
             test_command = shlex.split(args.test_command)
         except ValueError as error:
             print(f"错误: 测试命令格式无效: {error}", file=sys.stderr)
             return 2
-        if not test_command:
+        if not test_command or not test_command[0]:
             print("错误: 测试命令不能为空", file=sys.stderr)
             return 2
 

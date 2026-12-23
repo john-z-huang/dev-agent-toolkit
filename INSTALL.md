@@ -4,6 +4,10 @@
 
 内联示例采用本机 Homebrew Bash。其他环境请按实测版本调整路径和语法；已有脚本按其解释器约定运行。
 
+先用 `bash --version` 核实版本。下例在 Bash 中用 `"$BASH"` 复用当前解释器，从其他 Shell 调用时换成已核实的 Bash 绝对路径。助手、构建和 Skill 安装脚本的原名入口在 Bash 4.4 及以上运行现代版，3.2 至 4.3 在执行业务前转到同目录的兼容版。助手沿用当前解释器调用对应子脚本。业务失败不会换版重试。
+
+仅有 Bash 3.2 时也可直接执行 `"$BASH" ./dev-toolkits-helper_compatible --help`。独立部署兼容助手时保留 `scripts/build_compatible.sh`、`scripts/skills_compatible.sh` 及原有业务依赖。Git 审阅库使用当前 Shell 的 `source`，其现代版最低为 Bash 4.0。
+
 准备 Git、Bash 和 [uv](https://docs.astral.sh/uv/)。项目要求 Python 3.11 或更新版本。构建和安装工具时由 uv 管理 Python。只安装一个命令或管理本地 Skill 时，uv 还需能在本机找到符合要求的 Python。
 
 已有源码时跳过克隆。
@@ -26,7 +30,7 @@ BASH
    ```bash
    /opt/homebrew/bin/bash -s -- <<'BASH'
    # 在 dist/ 下生成源码包和包含两个命令的 wheel
-   /bin/bash ./dev-toolkits-helper mcp build
+   "$BASH" ./dev-toolkits-helper mcp build
    BASH
    ```
 
@@ -43,7 +47,7 @@ BASH
    ```bash
    /opt/homebrew/bin/bash -s -- <<'BASH'
    # 把所选命令安装到 uv 的 dev-toolkits 工具环境
-   /bin/bash ./dev-toolkits-helper mcp install --both
+   "$BASH" ./dev-toolkits-helper mcp install --both
    BASH
    ```
 
@@ -119,7 +123,7 @@ BASH
 ```bash
 /opt/homebrew/bin/bash -s -- <<'BASH'
 # 只预览安装范围，不写入目标目录
-/bin/bash ./dev-toolkits-helper skills install --dry-run
+"$BASH" ./dev-toolkits-helper skills install --dry-run
 BASH
 ```
 
@@ -129,8 +133,8 @@ BASH
 /opt/homebrew/bin/bash -s -- <<'BASH'
 # 安装预览中选定的 Skill，成功后检查版本和路径
 set -e
-/bin/bash ./dev-toolkits-helper skills install
-/bin/bash ./dev-toolkits-helper skills show
+"$BASH" ./dev-toolkits-helper skills install
+"$BASH" ./dev-toolkits-helper skills show
 BASH
 ```
 

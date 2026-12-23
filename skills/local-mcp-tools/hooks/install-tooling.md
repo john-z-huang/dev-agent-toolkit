@@ -13,7 +13,7 @@
 ```bash
 /opt/homebrew/bin/bash -s -- <<'BASH'
 # 构建同时包含两个命令的源码包和 wheel
-/bin/bash ./dev-toolkits-helper mcp build
+"$BASH" ./dev-toolkits-helper mcp build
 BASH
 ```
 
@@ -30,7 +30,7 @@ BASH
 ```bash
 /opt/homebrew/bin/bash -s -- <<'BASH'
 # 以双入口为例，确认所选范围后才执行安装
-/bin/bash ./dev-toolkits-helper mcp install --both
+"$BASH" ./dev-toolkits-helper mcp install --both
 BASH
 ```
 
