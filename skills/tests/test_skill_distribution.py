@@ -143,6 +143,14 @@ class SkillDistributionTests(unittest.TestCase):
                 path.read_text(), r"格式化|静态检查|Ruff|Prettier|ESLint"
             )
 
+    def test_shared_hook_identifiers_match_distributed_content(self):
+        for name, files in CATALOG.items():
+            entry = files["SKILL.md"].read_text()
+            for hook in ("completion.md", "recovery.md"):
+                data = files[f"hooks/{hook}"].read_bytes()
+                digest = hashlib.sha256(data).hexdigest()[:16]
+                self.assertIn(f"`{hook}={digest}`", entry, name)
+
     def test_common_contracts_and_independent_hooks(self):
         generate = run_path(str(ROOT / "scripts/sync_skill_contracts.py"))[
             "generated_files"

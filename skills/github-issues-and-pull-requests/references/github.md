@@ -2,9 +2,9 @@
 
 ## 多账号核验
 
-1. 从仓库根目录和对应 remote 核实 `HOST/OWNER/REPO`，Fork 分别核实源与目标。先用 `gh auth status --active` 查本机账号，再核实所有者或目标仓库的 `viewerPermission`。公开可读不能证明可写。
-2. 核实环境凭据和工具实际使用的身份。独立凭据的 MCP 或 Connector 单独核对。本机切换不改变其他连接。
-3. 当前账号不适用时，用 `gh auth status --hostname HOST --no-refresh` 查候选。获准后用 `gh auth switch --hostname HOST --user LOGIN` 切换，再查活动账号和权限。
+1. 按用户指定的 URL 或仓库全名核实 `HOST/OWNER/REPO`。涉及本地仓库时核对根目录和 remote，Fork 分别核实源与目标。
+2. 宿主连接器或独立凭据的 MCP 以对应连接身份为准。先核对账号与目标，只读查询用成功回执验证读取权限。写入前另核实所有者或目标仓库的 `viewerPermission` 等权限依据。公开可读不能证明可写。本机切换不改变其他连接。
+3. 仅直接使用 gh 或依赖 gh 的工具先运行 `gh auth status --active`，核实环境凭据、实际账号及目标仓库权限。当前账号不适用时，用 `gh auth status --hostname HOST --no-refresh` 查候选。获准后用 `gh auth switch --hostname HOST --user LOGIN` 切换，再查活动账号和权限。
 4. 身份无法确认时暂停。区分网络、认证、权限与工具缺失。只有已核实所有候选均无权限时才按权限不足请用户介入。禁止索取或输出令牌。
 
 使用已授权的工具或 Connector，禁止浏览器和浏览器自动化。补查时显式指定仓库。REST 显式 GET，GraphQL 仅用已核实的 query。保护规则、首次配置 upstream 或账号修复等能力缺口按[补充规则](../SKILL.md#项目-mcp-调用)处理。修改另核授权并回读，查询失败不能视为没有规则。
