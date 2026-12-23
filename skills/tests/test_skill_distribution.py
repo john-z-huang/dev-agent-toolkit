@@ -125,6 +125,24 @@ class SkillDistributionTests(unittest.TestCase):
             },
         )
 
+    def test_lint_format_references_are_separate_from_runtime(self):
+        files = CATALOG["code-lint-format"]
+        for path, commands in {
+            "references/python.md": (
+                "ruff format --check",
+                "ruff check --no-fix",
+                "ty check",
+            ),
+            "references/node.md": ("prettier --write", "eslint .", "tsc --noEmit"),
+        }.items():
+            self.assertIn(f"({path})", files["SKILL.md"].read_text())
+            for command in commands:
+                self.assertIn(command, files[path].read_text())
+        for path in CATALOG["shell-commands-and-runtimes"].values():
+            self.assertNotRegex(
+                path.read_text(), r"格式化|静态检查|Ruff|Prettier|ESLint"
+            )
+
     def test_common_contracts_and_independent_hooks(self):
         generate = run_path(str(ROOT / "scripts/sync_skill_contracts.py"))[
             "generated_files"
@@ -146,6 +164,7 @@ class SkillDistributionTests(unittest.TestCase):
             ],
             "project-versioning": ["hooks/project-version.md"],
             "shell-commands-and-runtimes": ["hooks/environment.md"],
+            "code-lint-format": ["hooks/lint-format.md"],
             "api-input-review-and-content-generation": ["hooks/external-api.md"],
             "session-history": ["hooks/session-facts.md"],
         }

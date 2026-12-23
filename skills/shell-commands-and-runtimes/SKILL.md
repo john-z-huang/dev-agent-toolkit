@@ -1,6 +1,6 @@
 ---
 name: shell-commands-and-runtimes
-description: 准备 Shell、Python、Node.js 和 Modal 环境，执行命令、格式化和静态检查。
+description: 准备 Shell、Python、Node.js 和 Modal 环境，核实命令执行条件。
 ---
 
 # 命令与运行环境

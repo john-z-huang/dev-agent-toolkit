@@ -12,6 +12,7 @@ SKILL_NAMES = (
     "code-analysis-and-editing",
     "project-versioning",
     "shell-commands-and-runtimes",
+    "code-lint-format",
     "api-input-review-and-content-generation",
     "session-history",
     "local-cli-tools",
