@@ -1,6 +1,6 @@
 [project]
 name = "mcp-server-protocol-impl"
-version = "0.6.1"
+version = "0.6.2"
 description = "Reusable MCP server registration, result handling and resource extensions"
 requires-python = ">=3.11"
 dependencies = [

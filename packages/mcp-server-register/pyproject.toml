@@ -1,6 +1,6 @@
 [project]
 name = "mcp-server-register"
-version = "0.6.1"
+version = "0.6.2"
 description = "MCP server registration, instructions and tool schemas"
 requires-python = ">=3.11"
 dependencies = [

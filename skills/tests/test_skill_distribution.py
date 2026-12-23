@@ -114,6 +114,17 @@ class SkillDistributionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 list(generated_files(root))
 
+    def test_shell_runtime_skill_only_distributes_entry_and_hooks(self):
+        self.assertEqual(
+            set(CATALOG["shell-commands-and-runtimes"]),
+            {
+                "SKILL.md",
+                "hooks/environment.md",
+                "hooks/recovery.md",
+                "hooks/completion.md",
+            },
+        )
+
     def test_common_contracts_and_independent_hooks(self):
         generate = run_path(str(ROOT / "scripts/sync_skill_contracts.py"))[
             "generated_files"

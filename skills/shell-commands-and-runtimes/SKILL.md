@@ -5,9 +5,7 @@ description: 准备 Shell、Python、Node.js 和 Modal 环境，执行命令、�
 
 # 命令与运行环境
 
-从首次查询开始，生成、展示或执行命令前核对[执行环境](hooks/environment.md)。本机终端工具支持 `shell` 时每次指定 `/bin/bash`，按[终端写法](references/shell-environment.md#直接在终端运行)传入带引号的 here-document。
-
-只查当前任务涉及的[权限与路径](references/environment.md)、[Python 与 Modal](references/python-environment.md)或[Node.js](references/node-environment.md)。
+从首次查询开始，生成、展示或运行命令前按[执行环境](hooks/environment.md)核实前提。
 
 ## 适用条件
 
